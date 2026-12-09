@@ -15,7 +15,7 @@ namespace BaseAndCraftingQoL
     {
         public const string PluginGuid = "com.wwwubster.baseandcraftingqol";
         public const string PluginName = "Base And Crafting QoL";
-        public const string PluginVersion = "1.0.2";
+        public const string PluginVersion = "1.0.7";
 
         // 1. Base Optimizer
         internal static ConfigEntry<bool> BaseOptimizerEnabled;
@@ -85,7 +85,7 @@ namespace BaseAndCraftingQoL
 
             HotTubBuffEnabled = Config.Bind("6_HotTubBuff", "Enabled", true, "Enable Hot Tub granting your highest achieved Comfort.");
             RequireHotTubLit = Config.Bind("6_HotTubBuff", "RequireHotTubLit", true, "Require the hot tub to be lit.");
-            HotTubSoakRadius = Config.Bind("6_HotTubBuff", "SoakRadius", 2.0f, "Horizontal soak detection radius (m).");
+            HotTubSoakRadius = Config.Bind("6_HotTubBuff", "SoakRadius", 2.5f, "Horizontal soak detection radius (m) from the hot tub center.");
 
             FastTeleportEnabled = Config.Bind("7_FastTeleport", "Enabled", true, "Remove artificial 2s/8s portal teleport delays.");
             MinFadeDelay = Config.Bind("7_FastTeleport", "MinFadeDelay", 0.15f, "Initial delay (seconds) before moving to destination.");
@@ -576,8 +576,16 @@ namespace BaseAndCraftingQoL
 
             foreach (Fireplace fp in ActiveHotTubs)
             {
-                if (requireLit && !fp.IsBurning()) continue;
-                if (Utils.DistanceXZ(playerPos, fp.transform.position) <= radius && Mathf.Abs(playerPos.y - fp.transform.position.y) <= 2.0f)
+                if (requireLit)
+                {
+                    ZNetView nv = fp.GetComponentInParent<ZNetView>();
+                    bool hasFuel = nv != null && nv.IsValid() && nv.GetZDO().GetFloat(ZDOVars.s_fuel, 0f) > 0f;
+                    if (!fp.IsBurning() && !hasFuel)
+                        continue;
+                }
+                Piece piece = fp.GetComponentInParent<Piece>();
+                Vector3 tubCenter = piece != null ? piece.transform.position : fp.transform.position;
+                if (Utils.DistanceXZ(playerPos, tubCenter) <= radius && Mathf.Abs(playerPos.y - tubCenter.y) <= 2.2f)
                     return true;
             }
             return false;

@@ -40,7 +40,7 @@ namespace MapAndMarkers
             ("Bed", new[] { Minimap.PinType.Bed }),
             ("Boss", new[] { Minimap.PinType.Boss }),
             ("Player", new[] { Minimap.PinType.Player }),
-            ("Hildir", new[] { Minimap.PinType.Hildir1, Minimap.PinType.Hildir2, Minimap.PinType.Hildir3 })
+            ("Quest", new[] { Minimap.PinType.Hildir1, Minimap.PinType.Hildir2, Minimap.PinType.Hildir3 })
         };
 
         // Cross Death Pin

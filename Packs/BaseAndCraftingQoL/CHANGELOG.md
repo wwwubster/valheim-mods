@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.7
+- Fixed Hot Tub soak detection to measure from the Hot Tub `Piece` center (default `SoakRadius = 2.5m`) instead of the rear firebox `Fireplace` child object, so standing anywhere in the tub grants your max achieved Comfort.
+- Embedded in-game screenshots in `README.md`.
+
 ## 1.0.6
 - Added `CHANGELOG.md` to package.
 
