@@ -13,7 +13,7 @@ namespace SleepTimeSkip
     {
         public const string PluginGuid = "com.wwwubster.sleeptimeskip";
         public const string PluginName = "Sleep Time Skip & Majority Sleep (Server-Side)";
-        public const string PluginVersion = "1.0.3";
+        public const string PluginVersion = "1.0.8";
 
         // 1. Sleep Time Skip
         internal static ConfigEntry<float> SleepTimeMultiplier;
@@ -153,7 +153,16 @@ namespace SleepTimeSkip
                 return false;
             }
 
-            // Threshold met! Start or tick countdown.
+            // Threshold met! Keep returning true while sleeping or once countdown hits 0.
+            bool currentlySleeping = GameSleepingField != null && Game.instance != null && (bool)GameSleepingField.GetValue(Game.instance);
+            if (currentlySleeping || _partialSleepTimer == 0f)
+            {
+                _lastSleepingCount = sleeping;
+                _lastTotalCount = total;
+                __result = true;
+                return false;
+            }
+
             if (_partialSleepTimer < 0f)
             {
                 _partialSleepTimer = Mathf.Max(0f, SleepTimeSkipPlugin.SleepCountdownSeconds.Value);
@@ -161,7 +170,7 @@ namespace SleepTimeSkip
             }
             else
             {
-                _partialSleepTimer -= Time.deltaTime;
+                _partialSleepTimer = Mathf.Max(0f, _partialSleepTimer - Time.deltaTime);
             }
 
             if (!_announcedCountdown && _partialSleepTimer > 0.5f)
@@ -175,7 +184,7 @@ namespace SleepTimeSkip
 
             if (_partialSleepTimer <= 0f)
             {
-                ResetPartialSleep();
+                _partialSleepTimer = 0f;
                 __result = true;
                 return false;
             }
@@ -231,6 +240,7 @@ namespace SleepTimeSkip
             if (!isSleeping && _wasSleeping)
             {
                 _wasSleeping = false;
+                ResetPartialSleep();
                 double sleptSeconds = Math.Max(0.0, ZNet.instance.GetTimeSeconds() - _sleepStartNetTime);
                 float mult = Mathf.Max(1.0f, SleepTimeSkipPlugin.SleepTimeMultiplier.Value);
                 if (sleptSeconds > 1.0)
