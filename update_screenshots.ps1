@@ -44,7 +44,7 @@ $preloader = "C:\Users\Eric\AppData\Roaming\r2modmanPlus-local\Valheim\profiles\
 $argList = "--doorstop-enable true --doorstop-target-assembly `"$preloader`" -savedir `"$saveDir`" -screen-width 1920 -screen-height 1080 -screen-fullscreen 0 -console"
 
 $proc = Start-Process -FilePath $valheimExe -ArgumentList $argList -WorkingDirectory "C:\Program Files (x86)\Steam\steamapps\common\Valheim" -PassThru
-$exited = $proc.WaitForExit(120000)
+$exited = $proc.WaitForExit(180000)
 if (-not $exited) {
     Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
     Start-Sleep -Seconds 2
