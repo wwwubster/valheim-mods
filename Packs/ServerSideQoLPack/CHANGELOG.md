@@ -1,0 +1,4 @@
+# Changelog
+
+## 1.0.0
+- Initial release of wwwubster's Server-Side QoL Pack (`ServerSleepTimeSkip 1.0.8` + `BepInExPack_Valheim 5.4.2360`).

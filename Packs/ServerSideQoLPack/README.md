@@ -1,0 +1,7 @@
+# wwwubster's Server-Side QoL Pack
+
+A 100% server-side Valheim quality-of-life modpack for hosts and dedicated servers. Vanilla/unmodded clients can join normally without downloading anything from this pack.
+
+## Included Mods
+- **ServerSleepTimeSkip** (`wwwubster-ServerSleepTimeSkip` `1.0.8`): Majority/percentage sleep voting with countdown, plus `1:1` overnight progression for taming and optional multiplier for fermenters, smelters, crops, bees, and breeding.
+- **Dependencies**: `denikson-BepInExPack_Valheim` (`5.4.2360`)
