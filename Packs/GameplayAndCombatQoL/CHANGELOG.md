@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.14
+- Added `Attack Animation Cancel` GIF and `Status DoT Survival` screenshot to `README.md`.
+
 ## 1.0.13
 - Labeled screenshots by feature in `README.md`.
 

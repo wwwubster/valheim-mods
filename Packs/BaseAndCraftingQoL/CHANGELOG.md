@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.16
+- Added `Dismantle Vehicles` action GIF and clean `Fermenter Timer` screenshot in `README.md`.
+
 ## 1.0.15
 - Labeled screenshots by feature in `README.md`.
 

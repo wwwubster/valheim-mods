@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.5
+- Updated `wwwubster-BaseAndCraftingQoL` (`1.0.16`) and `wwwubster-GameplayAndCombatQoL` (`1.0.14`).
+
 ## 1.0.4
 - Updated `wwwubster` mod dependencies to latest (`BaseAndCraftingQoL 1.0.15`, `GameplayAndCombatQoL 1.0.13`, `MapAndMarkers 1.0.13`).
 
