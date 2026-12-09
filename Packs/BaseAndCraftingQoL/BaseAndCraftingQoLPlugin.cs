@@ -15,7 +15,7 @@ namespace BaseAndCraftingQoL
     {
         public const string PluginGuid = "com.wwwubster.baseandcraftingqol";
         public const string PluginName = "Base And Crafting QoL";
-        public const string PluginVersion = "1.0.13";
+        public const string PluginVersion = "1.0.18";
 
         // 1. Base Optimizer
         internal static ConfigEntry<bool> BaseOptimizerEnabled;
@@ -373,6 +373,12 @@ namespace BaseAndCraftingQoL
                         remaining -= dropCount;
                     }
                 }
+            }
+            WearNTear wnt = __instance.GetComponentInParent<WearNTear>() ?? __instance.GetComponentInChildren<WearNTear>();
+            if ((wnt == null || wnt.m_destroyedEffect == null || !wnt.m_destroyedEffect.HasEffects())
+                && __instance.m_placeEffect != null && __instance.m_placeEffect.HasEffects())
+            {
+                __instance.m_placeEffect.Create(__instance.transform.position, __instance.transform.rotation, null);
             }
             return false;
         }

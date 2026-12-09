@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.18
+- Ensured dismantled vehicles always play destruction/construction effects (`WearNTear.m_destroyedEffect` or `Piece.m_placeEffect` fallback) and updated `Dismantle Vehicles` GIF to show the destruction puff.
+
 ## 1.0.17
 - Updated `README.md` with sunny open-terrain action GIFs for Dismantle Vehicles (with Hammer equipped), Smelter Overfill, and Fermenter Timer.
 

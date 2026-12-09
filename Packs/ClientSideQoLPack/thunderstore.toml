@@ -4,14 +4,14 @@ schemaVersion = "0.0.1"
 [package]
 namespace = "wwwubster"
 name = "wwwubsters_Client_Side_QoL_Pack"
-versionNumber = "1.0.6"
+versionNumber = "1.0.7"
 description = "wwwubster's Client-Side QoL Pack: curated client-side Valheim QoL modpack combining BaseAndCraftingQoL, GameplayAndCombatQoL, MapAndMarkers, and community favorites."
 websiteUrl = "https://github.com/wwwubster/valheim-mods"
 containsNsfwContent = false
 
 [package.dependencies]
 denikson-BepInExPack_Valheim = "5.4.2360"
-wwwubster-BaseAndCraftingQoL = "1.0.17"
+wwwubster-BaseAndCraftingQoL = "1.0.18"
 wwwubster-GameplayAndCombatQoL = "1.0.15"
 wwwubster-MapAndMarkers = "1.0.14"
 Advize-PlantEverything = "1.21.4"
