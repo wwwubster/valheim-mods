@@ -18,7 +18,7 @@ namespace GameplayAndCombatQoL
     {
         public const string PluginGuid = "com.wwwubster.gameplayandcombatqol";
         public const string PluginName = "Gameplay And Combat QoL";
-        public const string PluginVersion = "1.0.8";
+        public const string PluginVersion = "1.0.9";
 
         // 1. Forsaken Power Selector
         internal static ConfigEntry<bool> ForsakenEnabled;
@@ -494,6 +494,7 @@ namespace GameplayAndCombatQoL
         private static readonly MethodInfo TakeInputMethod = AccessTools.Method(typeof(Player), "TakeInput");
         private static readonly FieldInfo CurrentAttackField = AccessTools.Field(typeof(Humanoid), "m_currentAttack");
         private static readonly FieldInfo ZAnimField = AccessTools.Field(typeof(Character), "m_zanim");
+        private static readonly FieldInfo AnimatorField = AccessTools.Field(typeof(Character), "m_animator");
         private static readonly FieldInfo CachedAttackField = AccessTools.Field(typeof(Player), "m_cachedAttack");
         private static readonly FieldInfo CachedFrameField = AccessTools.Field(typeof(Player), "m_cachedFrame");
         private static float _cancelGraceUntil;
@@ -505,6 +506,14 @@ namespace GameplayAndCombatQoL
             if (GameplayAndCombatQoLPlugin.CancelOnBlock.Value && ZInput.GetButtonDown("Block")) return true;
             if (GameplayAndCombatQoLPlugin.CancelOnJump.Value && ZInput.GetButtonDown("Jump")) return true;
             return false;
+        }
+
+        [HarmonyPatch(typeof(Humanoid), nameof(Humanoid.StartAttack))]
+        [HarmonyPrefix]
+        private static void StartAttackPrefix(Humanoid __instance)
+        {
+            if (__instance == Player.m_localPlayer)
+                _cancelGraceUntil = 0f;
         }
 
         [HarmonyPatch(typeof(Player), "Update")]
@@ -520,20 +529,22 @@ namespace GameplayAndCombatQoL
             {
                 if (CurrentAttackField?.GetValue(__instance) is Attack attack)
                 {
-                    attack.Stop();
+                    attack.Abort();
                     CurrentAttackField.SetValue(__instance, null);
                 }
                 if (ZAnimField?.GetValue(__instance) is ZSyncAnimation zanim)
                     zanim.SetTrigger("attack_abort");
+                if (AnimatorField?.GetValue(__instance) is Animator anim)
+                    anim.CrossFadeInFixedTime("Movement", 0.05f, 0);
                 CachedAttackField?.SetValue(__instance, false);
                 CachedFrameField?.SetValue(__instance, -1);
-                _cancelGraceUntil = Time.time + 0.1f;
+                _cancelGraceUntil = Time.time + 0.35f;
             }
         }
 
-        [HarmonyPatch(typeof(Player), nameof(Player.InAttack))]
+        [HarmonyPatch(typeof(Humanoid), nameof(Humanoid.InAttack))]
         [HarmonyPostfix]
-        private static void InAttackPostfix(Player __instance, ref bool __result)
+        private static void InAttackPostfix(Humanoid __instance, ref bool __result)
         {
             if (GameplayAndCombatQoLPlugin.AttackCancelEnabled.Value && __result && __instance == Player.m_localPlayer && Time.time < _cancelGraceUntil)
                 __result = false;

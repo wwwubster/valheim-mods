@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.9
+- Fixed Attack Animation Cancel: calls `Attack.Abort()` instead of `Stop()`, crossfades `m_animator` out of the attack state (`Movement`), and patches `Humanoid.InAttack` with a `0.35s` cancel grace window (reset on `StartAttack`).
+
 ## 1.0.8
 - Fixed Status DoT Survival so direct poison/elemental hits from enemies can still kill you; only status-effect DoT ticks (`SE_Poison`, `SE_Burning`, `SE_Smoke`, `SE_Frost` with no attacker) are clamped at 1 HP.
 
