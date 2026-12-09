@@ -1,0 +1,22 @@
+# Changelog
+
+## 1.0.7
+- Added `CHANGELOG.md` to package.
+
+## 1.0.6
+- Switched plugin GUID and config name to `com.wwwubster.sleeptimeskip`.
+
+## 1.0.5
+- Added procedural crescent-moon logo and GitHub repository URL.
+
+## 1.0.4
+- Updated README and package description to reflect Majority/Partial Sleep and 1:1 overnight progression.
+
+## 1.0.3
+- Changed default `SleepTimeMultiplier` to `1.0` (exact 1:1 in-game time elapsed overnight, advancing taming `s_tameTimeLeft` 1:1 alongside vanilla `ZNet` timers).
+
+## 1.0.2
+- Added 100% server-side Majority/Partial Sleep (`EnablePartialSleep`, `RequiredSleepPercentage = 0.5`, 5s countdown broadcast).
+
+## 1.0.0
+- Initial release of server-side Sleep Time Skip.

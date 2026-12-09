@@ -1,0 +1,12 @@
+bin/
+obj/
+build/
+packages/
+package_stage/
+test_save/
+test_results.txt
+ModTestRunner/
+*.zip
+*.user
+*.suo
+.vs/

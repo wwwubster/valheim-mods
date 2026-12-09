@@ -1,0 +1,789 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Reflection;
+using System.Reflection.Emit;
+using BepInEx;
+using BepInEx.Configuration;
+using HarmonyLib;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace GameplayAndCombatQoL
+{
+    [BepInPlugin(PluginGuid, PluginName, PluginVersion)]
+    public class GameplayAndCombatQoLPlugin : BaseUnityPlugin
+    {
+        public const string PluginGuid = "com.wwwubster.gameplayandcombatqol";
+        public const string PluginName = "Gameplay And Combat QoL";
+        public const string PluginVersion = "1.0.0";
+
+        // 1. Forsaken Power Selector
+        internal static ConfigEntry<bool> ForsakenEnabled;
+        internal static ConfigEntry<bool> RequireSpawnStoneActivation;
+        internal static ConfigEntry<bool> AllowSwitchWhileOnCooldown;
+        internal static ConfigEntry<bool> AllowPopWhenEncumberedOrNoStamina;
+        internal static ConfigEntry<float> ButtonOffsetX;
+        internal static ConfigEntry<float> ButtonOffsetY;
+
+        // 2. Attack Cancel
+        internal static ConfigEntry<bool> AttackCancelEnabled;
+        internal static ConfigEntry<bool> CancelOnBlock;
+        internal static ConfigEntry<bool> CancelOnDodge;
+        internal static ConfigEntry<bool> CancelOnJump;
+        internal static ConfigEntry<KeyCode> CancelHotkey;
+
+        // 3. Auto Re-equip Swim
+        internal static ConfigEntry<bool> AutoReequipSwimEnabled;
+        internal static ConfigEntry<float> ReequipDelay;
+        internal static ConfigEntry<bool> TriggerEquipEffects;
+
+        // 4. Status DoT Survival
+        internal static ConfigEntry<bool> StatusDotSurvivalEnabled;
+        internal static ConfigEntry<float> MinimumHP;
+        internal static ConfigEntry<bool> ProtectPoison;
+        internal static ConfigEntry<bool> ProtectBurning;
+        internal static ConfigEntry<bool> ProtectFreezing;
+        internal static ConfigEntry<bool> ProtectSmoke;
+
+        // 5. Skill Recovery & Peak
+        internal static ConfigEntry<bool> SkillRecoveryEnabled;
+        internal static ConfigEntry<float> RecoveryXPMultiplier;
+
+        private Harmony _harmony;
+
+        private void Awake()
+        {
+            ForsakenEnabled = Config.Bind("1_ForsakenPower", "Enabled", true, "Enable Forsaken Power inventory selector and encumbered activation.");
+            RequireSpawnStoneActivation = Config.Bind("1_ForsakenPower", "RequireSpawnStoneActivation", true, "Only show/unlock Forsaken Powers you have clicked at the spawn area Boss Stones.");
+            AllowSwitchWhileOnCooldown = Config.Bind("1_ForsakenPower", "AllowSwitchWhileOnCooldown", true, "Allow switching Forsaken Power while on cooldown (timer preserved).");
+            AllowPopWhenEncumberedOrNoStamina = Config.Bind("1_ForsakenPower", "AllowPopWhenEncumberedOrNoStamina", true, "Allow activating Forsaken Power even when encumbered or out of stamina.");
+            ButtonOffsetX = Config.Bind("1_ForsakenPower", "ButtonOffsetX", 0f, "Horizontal offset of the inventory Forsaken Power button.");
+            ButtonOffsetY = Config.Bind("1_ForsakenPower", "ButtonOffsetY", 8f, "Vertical offset of the inventory Forsaken Power button.");
+
+            AttackCancelEnabled = Config.Bind("2_AttackCancel", "Enabled", true, "Enable attack animation cancelling.");
+            CancelOnBlock = Config.Bind("2_AttackCancel", "CancelOnBlock", true, "Block (right-click) cancels an active attack swing.");
+            CancelOnDodge = Config.Bind("2_AttackCancel", "CancelOnDodge", true, "Dodge (Block + Jump) cancels an active attack swing.");
+            CancelOnJump = Config.Bind("2_AttackCancel", "CancelOnJump", false, "Jump cancels an active attack swing.");
+            CancelHotkey = Config.Bind("2_AttackCancel", "CancelHotkey", KeyCode.None, "Optional dedicated hotkey to cancel an attack.");
+
+            AutoReequipSwimEnabled = Config.Bind("3_AutoReequipSwim", "Enabled", true, "Auto re-equip drawn hand items after swimming.");
+            ReequipDelay = Config.Bind("3_AutoReequipSwim", "ReequipDelay", 0.25f, "Delay (seconds) after exiting water before re-equipping.");
+            TriggerEquipEffects = Config.Bind("3_AutoReequipSwim", "TriggerEquipEffects", true, "Play equip animation/sound when re-equipping.");
+
+            StatusDotSurvivalEnabled = Config.Bind("4_StatusDotSurvival", "Enabled", true, "Prevent status effect DoTs from killing you.");
+            MinimumHP = Config.Bind("4_StatusDotSurvival", "MinimumHP", 1f, "Minimum HP status DoTs can reduce you to.");
+            ProtectPoison = Config.Bind("4_StatusDotSurvival", "ProtectPoison", true, "Prevent Poison DoT from reducing HP below MinimumHP.");
+            ProtectBurning = Config.Bind("4_StatusDotSurvival", "ProtectBurning", true, "Prevent Burning DoT from reducing HP below MinimumHP.");
+            ProtectFreezing = Config.Bind("4_StatusDotSurvival", "ProtectFreezing", true, "Prevent Freezing DoT from reducing HP below MinimumHP.");
+            ProtectSmoke = Config.Bind("4_StatusDotSurvival", "ProtectSmoke", true, "Prevent Smoke DoT from reducing HP below MinimumHP.");
+
+            SkillRecoveryEnabled = Config.Bind("5_SkillRecovery", "Enabled", true, "Track peak skill levels and boost XP gain until recovered.");
+            RecoveryXPMultiplier = Config.Bind("5_SkillRecovery", "RecoveryXPMultiplier", 3.0f, "XP multiplier when a skill is below its greatest ever level.");
+
+            _harmony = new Harmony(PluginGuid);
+            _harmony.PatchAll(typeof(ForsakenInventoryPatches));
+            _harmony.PatchAll(typeof(GuardianPowerPatches));
+            _harmony.PatchAll(typeof(AttackCancelPatches));
+            _harmony.PatchAll(typeof(StatusDotPatches));
+            _harmony.PatchAll(typeof(SkillsPatches));
+
+            Logger.LogInfo($"{PluginName} v{PluginVersion} loaded.");
+        }
+
+        private void Update()
+        {
+            if (AutoReequipSwimEnabled.Value)
+                SwimReequipTracker.Update();
+        }
+
+        private void OnDestroy()
+        {
+            _harmony?.UnpatchSelf();
+        }
+    }
+
+    #region 1. Forsaken Power Selector
+    internal static class ForsakenPowerCatalog
+    {
+        private static readonly string[] KnownPowers =
+        {
+            "GP_Eikthyr", "GP_TheElder", "GP_Bonemass", "GP_Moder",
+            "GP_Yagluth", "GP_Queen", "GP_Ashlands", "GP_DeepNorth"
+        };
+
+        public readonly struct PowerEntry
+        {
+            public readonly StatusEffect Effect;
+            public readonly bool Unlocked;
+            public PowerEntry(StatusEffect effect, bool unlocked) { Effect = effect; Unlocked = unlocked; }
+        }
+
+        public static List<PowerEntry> GetAvailablePowers(Player player)
+        {
+            var results = new List<PowerEntry>();
+            if (ObjectDB.instance == null || ObjectDB.instance.m_StatusEffects == null)
+                return results;
+
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (string powerName in KnownPowers)
+            {
+                StatusEffect se = ObjectDB.instance.GetStatusEffect(powerName.GetStableHashCode());
+                if (se == null) continue;
+                seen.Add(powerName);
+                results.Add(new PowerEntry(se, IsPowerUnlocked(player, powerName)));
+            }
+
+            foreach (StatusEffect se in ObjectDB.instance.m_StatusEffects)
+            {
+                if (se == null || string.IsNullOrEmpty(se.name) || !se.name.StartsWith("GP_", StringComparison.Ordinal))
+                    continue;
+                if (!seen.Add(se.name)) continue;
+                results.Add(new PowerEntry(se, IsPowerUnlocked(player, se.name)));
+            }
+
+            return results;
+        }
+
+        private static bool IsPowerUnlocked(Player player, string powerName)
+        {
+            if (!GameplayAndCombatQoLPlugin.RequireSpawnStoneActivation.Value)
+                return true;
+            if (player == null)
+                return false;
+            return player.HaveUniqueKey(powerName) || string.Equals(player.GetGuardianPowerName(), powerName, StringComparison.Ordinal);
+        }
+    }
+
+    internal class ForsakenPowerUI : MonoBehaviour
+    {
+        private static readonly FieldInfo TooltipSelectableField = AccessTools.Field(typeof(UITooltip), "m_selectable");
+        private Button _toggleButton;
+        private Image _toggleIcon;
+        private TMP_Text _toggleLabel;
+        private UITooltip _toggleTooltip;
+        private GameObject _pickerPanel;
+        private Transform _listRoot;
+        private Button _templateButton;
+        private GameObject _tooltipPrefab;
+
+        public void Initialize(InventoryGui gui)
+        {
+            if (gui == null || gui.m_player == null || gui.m_tabCraft == null) return;
+            _templateButton = gui.m_tabCraft;
+            _tooltipPrefab = gui.GetComponentsInChildren<UITooltip>(true).Select(t => t.m_tooltipPrefab).FirstOrDefault(p => p != null);
+            CreateToggleButton(gui.m_player);
+            CreatePickerPanel(gui);
+            RefreshToggleButton();
+        }
+
+        private void CreateToggleButton(RectTransform playerPanel)
+        {
+            GameObject btnGo = Instantiate(_templateButton.gameObject, playerPanel);
+            btnGo.name = "ForsakenPowerToggleButton";
+            var existingLayout = btnGo.GetComponent<LayoutElement>();
+            if (existingLayout != null) Destroy(existingLayout);
+
+            var rt = btnGo.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(1f, 1f);
+            rt.anchorMax = new Vector2(1f, 1f);
+            rt.pivot = new Vector2(1f, 0f);
+            rt.sizeDelta = new Vector2(190f, 34f);
+            rt.anchoredPosition = new Vector2(GameplayAndCombatQoLPlugin.ButtonOffsetX.Value, GameplayAndCombatQoLPlugin.ButtonOffsetY.Value);
+
+            _toggleButton = btnGo.GetComponent<Button>();
+            _toggleButton.onClick = new Button.ButtonClickedEvent();
+            _toggleButton.onClick.AddListener(TogglePickerPanel);
+            _toggleButton.interactable = true;
+
+            _toggleIcon = CreateButtonIcon(btnGo.transform, 24f, 6f);
+            _toggleLabel = btnGo.GetComponentInChildren<TMP_Text>(true);
+            if (_toggleLabel != null) { ConfigureButtonLabel(_toggleLabel, 34f); _toggleLabel.text = "Forsaken Power"; }
+            _toggleTooltip = EnsureTooltip(btnGo, _toggleButton);
+        }
+
+        private void CreatePickerPanel(InventoryGui gui)
+        {
+            _pickerPanel = new GameObject("ForsakenPowerPickerPanel", typeof(RectTransform), typeof(Image), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
+            _pickerPanel.transform.SetParent(gui.m_player, false);
+
+            var rt = _pickerPanel.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(1f, 1f);
+            rt.anchorMax = new Vector2(1f, 1f);
+            rt.pivot = new Vector2(1f, 1f);
+            rt.sizeDelta = new Vector2(230f, 0f);
+            rt.anchoredPosition = new Vector2(GameplayAndCombatQoLPlugin.ButtonOffsetX.Value, GameplayAndCombatQoLPlugin.ButtonOffsetY.Value - 2f);
+
+            var bg = _pickerPanel.GetComponent<Image>();
+            Sprite panelSprite = gui.m_infoPanel != null ? gui.m_infoPanel.GetComponent<Image>()?.sprite : null;
+            if (panelSprite == null) panelSprite = _templateButton.GetComponent<Image>()?.sprite;
+            bg.sprite = panelSprite;
+            bg.type = Image.Type.Sliced;
+            bg.color = new Color(0.08f, 0.08f, 0.08f, 0.96f);
+
+            var layout = _pickerPanel.GetComponent<VerticalLayoutGroup>();
+            layout.padding = new RectOffset(8, 8, 8, 8);
+            layout.spacing = 4f;
+            layout.childAlignment = TextAnchor.UpperCenter;
+            layout.childControlWidth = true;
+            layout.childControlHeight = false;
+            layout.childForceExpandWidth = true;
+            layout.childForceExpandHeight = false;
+
+            var fitter = _pickerPanel.GetComponent<ContentSizeFitter>();
+            fitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+            fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+            _listRoot = _pickerPanel.transform;
+            _pickerPanel.SetActive(false);
+        }
+
+        public void OnInventoryShown()
+        {
+            if (_toggleButton != null)
+            {
+                _toggleButton.gameObject.SetActive(GameplayAndCombatQoLPlugin.ForsakenEnabled.Value);
+                _toggleButton.GetComponent<RectTransform>().anchoredPosition = new Vector2(GameplayAndCombatQoLPlugin.ButtonOffsetX.Value, GameplayAndCombatQoLPlugin.ButtonOffsetY.Value);
+            }
+            if (_pickerPanel != null)
+            {
+                _pickerPanel.GetComponent<RectTransform>().anchoredPosition = new Vector2(GameplayAndCombatQoLPlugin.ButtonOffsetX.Value, GameplayAndCombatQoLPlugin.ButtonOffsetY.Value - 2f);
+                _pickerPanel.SetActive(false);
+            }
+            if (GameplayAndCombatQoLPlugin.ForsakenEnabled.Value)
+                RefreshToggleButton();
+        }
+
+        public void OnInventoryHidden()
+        {
+            if (_pickerPanel != null) _pickerPanel.SetActive(false);
+        }
+
+        private void TogglePickerPanel()
+        {
+            if (_pickerPanel == null) return;
+            bool nextState = !_pickerPanel.activeSelf;
+            if (nextState)
+            {
+                RebuildPowerList();
+                _pickerPanel.SetActive(true);
+                _pickerPanel.transform.SetAsLastSibling();
+            }
+            else _pickerPanel.SetActive(false);
+        }
+
+        private void RefreshToggleButton()
+        {
+            Player player = Player.m_localPlayer;
+            if (player == null || _toggleLabel == null) return;
+
+            player.GetGuardianPowerHUD(out StatusEffect currentSe, out float cooldown);
+            if (currentSe != null)
+            {
+                string localizedName = LocalizeText(currentSe.m_name);
+                _toggleLabel.text = localizedName;
+                if (_toggleIcon != null) { _toggleIcon.sprite = currentSe.m_icon; _toggleIcon.enabled = currentSe.m_icon != null; }
+                if (_toggleTooltip != null)
+                {
+                    string tip = LocalizeText(currentSe.GetTooltipString());
+                    if (cooldown > 0f) tip += $"\n\nCooldown: {Mathf.CeilToInt(cooldown)}s";
+                    tip += "\n\nClick to change Forsaken Power.";
+                    _toggleTooltip.Set(localizedName, tip, null, Vector2.zero);
+                }
+            }
+            else
+            {
+                _toggleLabel.text = "No Power";
+                if (_toggleIcon != null) { _toggleIcon.sprite = null; _toggleIcon.enabled = false; }
+                _toggleTooltip?.Set("Forsaken Power", "No Forsaken Power equipped.\n\nClick to select a Forsaken Power.", null, Vector2.zero);
+            }
+        }
+
+        private void RebuildPowerList()
+        {
+            if (_listRoot == null || _templateButton == null) return;
+            for (int i = _listRoot.childCount - 1; i >= 0; i--) Destroy(_listRoot.GetChild(i).gameObject);
+
+            Player player = Player.m_localPlayer;
+            if (player == null) return;
+
+            string currentPower = player.GetGuardianPowerName() ?? string.Empty;
+            int addedCount = 0;
+            foreach (ForsakenPowerCatalog.PowerEntry entry in ForsakenPowerCatalog.GetAvailablePowers(player))
+            {
+                if (!entry.Unlocked) continue;
+                CreatePowerRow(entry, currentPower);
+                addedCount++;
+            }
+            if (addedCount == 0) CreateEmptyRow("No powers unlocked yet");
+        }
+
+        private void CreatePowerRow(ForsakenPowerCatalog.PowerEntry entry, string currentPower)
+        {
+            StatusEffect se = entry.Effect;
+            bool isActive = string.Equals(se.name, currentPower, StringComparison.Ordinal);
+
+            GameObject rowGo = Instantiate(_templateButton.gameObject, _listRoot);
+            rowGo.name = $"Power_{se.name}";
+            var layout = rowGo.GetComponent<LayoutElement>() ?? rowGo.AddComponent<LayoutElement>();
+            layout.preferredHeight = 34f;
+            layout.minHeight = 34f;
+
+            var btn = rowGo.GetComponent<Button>();
+            btn.onClick = new Button.ButtonClickedEvent();
+            btn.interactable = true;
+
+            Image bg = rowGo.GetComponent<Image>();
+            if (bg != null && isActive) bg.color = new Color(0.85f, 0.72f, 0.35f, 1f);
+
+            Image icon = CreateButtonIcon(rowGo.transform, 24f, 6f);
+            icon.sprite = se.m_icon;
+            icon.enabled = se.m_icon != null;
+
+            string localizedName = LocalizeText(se.m_name);
+            TMP_Text label = rowGo.GetComponentInChildren<TMP_Text>(true);
+            if (label != null)
+            {
+                ConfigureButtonLabel(label, 34f);
+                label.text = isActive ? $"{localizedName} (Active)" : localizedName;
+                label.color = isActive ? new Color(1f, 0.92f, 0.6f, 1f) : Color.white;
+            }
+
+            UITooltip tooltip = EnsureTooltip(rowGo, btn);
+            tooltip?.Set(localizedName, LocalizeText(se.GetTooltipString()), null, Vector2.zero);
+
+            string powerName = se.name;
+            btn.onClick.AddListener(() => SelectPower(powerName));
+        }
+
+        private void CreateEmptyRow(string message)
+        {
+            GameObject rowGo = Instantiate(_templateButton.gameObject, _listRoot);
+            rowGo.name = "Power_Empty";
+            var layout = rowGo.GetComponent<LayoutElement>() ?? rowGo.AddComponent<LayoutElement>();
+            layout.preferredHeight = 34f;
+            layout.minHeight = 34f;
+            var btn = rowGo.GetComponent<Button>();
+            btn.onClick = new Button.ButtonClickedEvent();
+            btn.interactable = false;
+            TMP_Text label = rowGo.GetComponentInChildren<TMP_Text>(true);
+            if (label != null) { ConfigureButtonLabel(label, 8f); label.text = message; }
+        }
+
+        private void SelectPower(string powerName)
+        {
+            Player player = Player.m_localPlayer;
+            if (player == null) return;
+
+            if (!GameplayAndCombatQoLPlugin.AllowSwitchWhileOnCooldown.Value && player.m_guardianPowerCooldown > 0f)
+            {
+                player.Message(MessageHud.MessageType.Center, "Cannot change Forsaken Power while on cooldown");
+                return;
+            }
+
+            player.SetGuardianPower(powerName);
+            StatusEffect se = ObjectDB.instance != null ? ObjectDB.instance.GetStatusEffect(powerName.GetStableHashCode()) : null;
+            string displayName = se != null ? LocalizeText(se.m_name) : powerName;
+            player.Message(MessageHud.MessageType.TopLeft, $"Forsaken Power: {displayName}");
+            RefreshToggleButton();
+            if (_pickerPanel != null) _pickerPanel.SetActive(false);
+        }
+
+        private static Image CreateButtonIcon(Transform parent, float size, float leftPadding)
+        {
+            var iconGo = new GameObject("PowerIcon", typeof(RectTransform), typeof(Image));
+            iconGo.transform.SetParent(parent, false);
+            var rt = iconGo.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0f, 0.5f);
+            rt.anchorMax = new Vector2(0f, 0.5f);
+            rt.pivot = new Vector2(0f, 0.5f);
+            rt.sizeDelta = new Vector2(size, size);
+            rt.anchoredPosition = new Vector2(leftPadding, 0f);
+            var img = iconGo.GetComponent<Image>();
+            img.preserveAspect = true;
+            img.raycastTarget = false;
+            return img;
+        }
+
+        private static void ConfigureButtonLabel(TMP_Text label, float leftInset)
+        {
+            RectTransform rt = label.rectTransform;
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.offsetMin = new Vector2(leftInset, 2f);
+            rt.offsetMax = new Vector2(-6f, -2f);
+            label.alignment = TextAlignmentOptions.MidlineLeft;
+            label.enableAutoSizing = true;
+            label.fontSizeMin = 10f;
+            label.fontSizeMax = 16f;
+        }
+
+        private UITooltip EnsureTooltip(GameObject go, Selectable selectable)
+        {
+            var tooltip = go.GetComponent<UITooltip>() ?? go.AddComponent<UITooltip>();
+            if (tooltip.m_tooltipPrefab == null && _tooltipPrefab != null) tooltip.m_tooltipPrefab = _tooltipPrefab;
+            if (TooltipSelectableField != null && TooltipSelectableField.GetValue(tooltip) == null) TooltipSelectableField.SetValue(tooltip, selectable);
+            return tooltip;
+        }
+
+        private static string LocalizeText(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return string.Empty;
+            return Localization.instance != null ? Localization.instance.Localize(text) : text;
+        }
+    }
+
+    internal static class ForsakenInventoryPatches
+    {
+        [HarmonyPatch(typeof(InventoryGui), "Awake")]
+        [HarmonyPostfix]
+        private static void AwakePostfix(InventoryGui __instance)
+        {
+            if (__instance != null && GameplayAndCombatQoLPlugin.ForsakenEnabled.Value && __instance.GetComponent<ForsakenPowerUI>() == null)
+            {
+                __instance.gameObject.AddComponent<ForsakenPowerUI>().Initialize(__instance);
+            }
+        }
+
+        [HarmonyPatch(typeof(InventoryGui), nameof(InventoryGui.Show))]
+        [HarmonyPostfix]
+        private static void ShowPostfix(InventoryGui __instance) => __instance?.GetComponent<ForsakenPowerUI>()?.OnInventoryShown();
+
+        [HarmonyPatch(typeof(InventoryGui), nameof(InventoryGui.Hide))]
+        [HarmonyPostfix]
+        private static void HidePostfix(InventoryGui __instance) => __instance?.GetComponent<ForsakenPowerUI>()?.OnInventoryHidden();
+    }
+
+    internal static class GuardianPowerPatches
+    {
+        private static readonly MethodInfo CanMoveMethod = AccessTools.Method(typeof(Character), nameof(Character.CanMove));
+        private static readonly MethodInfo CanMoveOrEncumberedMethod = AccessTools.Method(typeof(GuardianPowerPatches), nameof(CanMoveOrEncumbered));
+
+        public static bool CanMoveOrEncumbered(Character character)
+        {
+            if (character.CanMove()) return true;
+            if (GameplayAndCombatQoLPlugin.ForsakenEnabled.Value &&
+                GameplayAndCombatQoLPlugin.AllowPopWhenEncumberedOrNoStamina.Value &&
+                character is Player player)
+            {
+                return !player.IsDead() && !player.IsSleeping() && !player.IsTeleporting();
+            }
+            return false;
+        }
+
+        [HarmonyPatch(typeof(Player), nameof(Player.StartGuardianPower))]
+        [HarmonyTranspiler]
+        private static IEnumerable<CodeInstruction> StartGuardianPowerTranspiler(IEnumerable<CodeInstruction> instructions)
+        {
+            foreach (CodeInstruction code in instructions)
+            {
+                if ((code.opcode == OpCodes.Callvirt || code.opcode == OpCodes.Call) && Equals(code.operand, CanMoveMethod))
+                    yield return new CodeInstruction(OpCodes.Call, CanMoveOrEncumberedMethod);
+                else
+                    yield return code;
+            }
+        }
+    }
+    #endregion
+
+    #region 2. Attack Animation Cancel
+    internal static class AttackCancelPatches
+    {
+        private static readonly MethodInfo TakeInputMethod = AccessTools.Method(typeof(Player), "TakeInput");
+        private static readonly FieldInfo CurrentAttackField = AccessTools.Field(typeof(Humanoid), "m_currentAttack");
+        private static readonly FieldInfo ZAnimField = AccessTools.Field(typeof(Character), "m_zanim");
+        private static readonly FieldInfo CachedAttackField = AccessTools.Field(typeof(Player), "m_cachedAttack");
+        private static readonly FieldInfo CachedFrameField = AccessTools.Field(typeof(Player), "m_cachedFrame");
+        private static float _cancelGraceUntil;
+
+        private static bool ShouldCancelAttack()
+        {
+            if (GameplayAndCombatQoLPlugin.CancelHotkey.Value != KeyCode.None && Input.GetKeyDown(GameplayAndCombatQoLPlugin.CancelHotkey.Value)) return true;
+            if (GameplayAndCombatQoLPlugin.CancelOnDodge.Value && ZInput.GetButton("Block") && ZInput.GetButtonDown("Jump")) return true;
+            if (GameplayAndCombatQoLPlugin.CancelOnBlock.Value && ZInput.GetButtonDown("Block")) return true;
+            if (GameplayAndCombatQoLPlugin.CancelOnJump.Value && ZInput.GetButtonDown("Jump")) return true;
+            return false;
+        }
+
+        [HarmonyPatch(typeof(Player), "Update")]
+        [HarmonyPrefix]
+        private static void PlayerUpdatePrefix(Player __instance)
+        {
+            if (!GameplayAndCombatQoLPlugin.AttackCancelEnabled.Value || __instance == null || __instance != Player.m_localPlayer)
+                return;
+            if (TakeInputMethod != null && !(bool)TakeInputMethod.Invoke(__instance, null))
+                return;
+
+            if (__instance.InAttack() && ShouldCancelAttack())
+            {
+                if (CurrentAttackField?.GetValue(__instance) is Attack attack)
+                {
+                    attack.Stop();
+                    CurrentAttackField.SetValue(__instance, null);
+                }
+                if (ZAnimField?.GetValue(__instance) is ZSyncAnimation zanim)
+                    zanim.SetTrigger("attack_abort");
+                CachedAttackField?.SetValue(__instance, false);
+                CachedFrameField?.SetValue(__instance, -1);
+                _cancelGraceUntil = Time.time + 0.1f;
+            }
+        }
+
+        [HarmonyPatch(typeof(Player), nameof(Player.InAttack))]
+        [HarmonyPostfix]
+        private static void InAttackPostfix(Player __instance, ref bool __result)
+        {
+            if (GameplayAndCombatQoLPlugin.AttackCancelEnabled.Value && __result && __instance == Player.m_localPlayer && Time.time < _cancelGraceUntil)
+                __result = false;
+        }
+    }
+    #endregion
+
+    #region 3. Auto Re-equip After Swim
+    internal static class SwimReequipTracker
+    {
+        private static readonly FieldInfo RightItemField = AccessTools.Field(typeof(Humanoid), "m_rightItem");
+        private static readonly FieldInfo LeftItemField = AccessTools.Field(typeof(Humanoid), "m_leftItem");
+
+        private static bool _wasSwimming;
+        private static ItemDrop.ItemData _lastDryRight;
+        private static ItemDrop.ItemData _lastDryLeft;
+        private static ItemDrop.ItemData _pendingRight;
+        private static ItemDrop.ItemData _pendingLeft;
+        private static float _reequipTimer = -1f;
+
+        public static void Update()
+        {
+            Player player = Player.m_localPlayer;
+            if (player == null || player.IsDead())
+            {
+                _wasSwimming = false;
+                _lastDryRight = _lastDryLeft = _pendingRight = _pendingLeft = null;
+                _reequipTimer = -1f;
+                return;
+            }
+
+            bool isSwimming = player.IsSwimming();
+            if (!isSwimming)
+            {
+                if (_wasSwimming && (_pendingRight != null || _pendingLeft != null))
+                    _reequipTimer = Math.Max(0f, GameplayAndCombatQoLPlugin.ReequipDelay.Value);
+
+                if (_reequipTimer >= 0f)
+                {
+                    _reequipTimer -= Time.deltaTime;
+                    if (_reequipTimer <= 0f)
+                    {
+                        _reequipTimer = -1f;
+                        TryReequip(player);
+                    }
+                }
+                else
+                {
+                    _lastDryRight = RightItemField?.GetValue(player) as ItemDrop.ItemData;
+                    _lastDryLeft = LeftItemField?.GetValue(player) as ItemDrop.ItemData;
+                }
+            }
+            else if (!_wasSwimming)
+            {
+                _pendingRight = _lastDryRight;
+                _pendingLeft = _lastDryLeft;
+                _reequipTimer = -1f;
+            }
+
+            _wasSwimming = isSwimming;
+        }
+
+        private static void TryReequip(Player player)
+        {
+            ItemDrop.ItemData rightToEquip = _pendingRight;
+            ItemDrop.ItemData leftToEquip = _pendingLeft;
+            _pendingRight = _pendingLeft = null;
+
+            if (player.IsSwimming() || player.IsSleeping() || player.IsTeleporting())
+                return;
+
+            Inventory inv = player.GetInventory();
+            if (inv == null) return;
+
+            if (RightItemField?.GetValue(player) != null || LeftItemField?.GetValue(player) != null)
+                return;
+
+            bool fx = GameplayAndCombatQoLPlugin.TriggerEquipEffects.Value;
+            if (rightToEquip != null && inv.ContainsItem(rightToEquip))
+                player.EquipItem(rightToEquip, fx);
+            if (leftToEquip != null && inv.ContainsItem(leftToEquip) && !player.IsItemEquiped(leftToEquip))
+                player.EquipItem(leftToEquip, fx);
+        }
+    }
+    #endregion
+
+    #region 4. Status DoT Survival
+    internal static class StatusDotPatches
+    {
+        private static bool IsProtectedStatusHit(HitData.HitType hitType) => hitType switch
+        {
+            HitData.HitType.Poisoned => GameplayAndCombatQoLPlugin.ProtectPoison.Value,
+            HitData.HitType.Burning => GameplayAndCombatQoLPlugin.ProtectBurning.Value,
+            HitData.HitType.Freezing => GameplayAndCombatQoLPlugin.ProtectFreezing.Value,
+            HitData.HitType.Smoke => GameplayAndCombatQoLPlugin.ProtectSmoke.Value,
+            _ => false
+        };
+
+        [HarmonyPatch(typeof(Character), nameof(Character.ApplyDamage))]
+        [HarmonyPrefix]
+        private static bool ApplyDamagePrefix(Character __instance, HitData hit)
+        {
+            if (!GameplayAndCombatQoLPlugin.StatusDotSurvivalEnabled.Value || __instance == null || __instance != Player.m_localPlayer || hit == null)
+                return true;
+
+            if (!IsProtectedStatusHit(hit.m_hitType))
+                return true;
+
+            float minHp = Math.Max(0.1f, GameplayAndCombatQoLPlugin.MinimumHP.Value);
+            float currentHp = __instance.GetHealth();
+            if (currentHp <= minHp)
+                return false;
+
+            float totalDamage = hit.GetTotalDamage();
+            float maxAllowed = currentHp - minHp;
+            if (totalDamage > maxAllowed && totalDamage > 0f)
+                hit.m_damage.Modify(maxAllowed / totalDamage);
+
+            return true;
+        }
+    }
+    #endregion
+
+    #region 5. Skill Recovery & Peak
+    internal static class PeakSkillStore
+    {
+        private const string KeyPrefix = "SkillRecovery_Peak_";
+
+        public static float GetPeak(Player player, Skills.SkillType skillType, float currentLevel)
+        {
+            if (player == null || player.m_customData == null) return currentLevel;
+            string key = KeyPrefix + (int)skillType;
+            if (player.m_customData.TryGetValue(key, out string raw) &&
+                float.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out float stored))
+            {
+                if (currentLevel > stored) { SetPeak(player, skillType, currentLevel); return currentLevel; }
+                return stored;
+            }
+            SetPeak(player, skillType, currentLevel);
+            return currentLevel;
+        }
+
+        public static void UpdatePeakIfHigher(Player player, Skills.SkillType skillType, float level)
+        {
+            if (player == null || player.m_customData == null) return;
+            string key = KeyPrefix + (int)skillType;
+            if (player.m_customData.TryGetValue(key, out string raw) &&
+                float.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out float stored) &&
+                stored >= level)
+                return;
+            SetPeak(player, skillType, level);
+        }
+
+        private static void SetPeak(Player player, Skills.SkillType skillType, float level)
+        {
+            player.m_customData[KeyPrefix + (int)skillType] = level.ToString("R", CultureInfo.InvariantCulture);
+        }
+    }
+
+    internal static class SkillsPatches
+    {
+        private static readonly FieldInfo SkillDataField = AccessTools.Field(typeof(Skills), "m_skillData");
+        private static readonly FieldInfo SkillsPlayerField = AccessTools.Field(typeof(Skills), "m_player");
+        private static readonly FieldInfo DialogElementsField = AccessTools.Field(typeof(SkillsDialog), "m_elements");
+        private static readonly FieldInfo TooltipTextField = AccessTools.Field(typeof(UITooltip), "m_text");
+
+        private static Player GetOwnerPlayer(Skills skills) => SkillsPlayerField?.GetValue(skills) as Player;
+
+        [HarmonyPatch(typeof(Skills), nameof(Skills.LowerAllSkills))]
+        [HarmonyPrefix]
+        private static void LowerAllSkillsPrefix(Skills __instance)
+        {
+            if (!GameplayAndCombatQoLPlugin.SkillRecoveryEnabled.Value) return;
+            Player player = GetOwnerPlayer(__instance);
+            if (player == null || player != Player.m_localPlayer || SkillDataField == null) return;
+            if (SkillDataField.GetValue(__instance) is not Dictionary<Skills.SkillType, Skills.Skill> skillData) return;
+
+            foreach (var kvp in skillData)
+            {
+                if (kvp.Value != null)
+                    PeakSkillStore.UpdatePeakIfHigher(player, kvp.Key, kvp.Value.m_level);
+            }
+        }
+
+        [HarmonyPatch(typeof(Skills), nameof(Skills.RaiseSkill))]
+        [HarmonyPrefix]
+        private static void RaiseSkillPrefix(Skills __instance, Skills.SkillType skillType, ref float factor)
+        {
+            if (!GameplayAndCombatQoLPlugin.SkillRecoveryEnabled.Value) return;
+            Player player = GetOwnerPlayer(__instance);
+            if (player == null || player != Player.m_localPlayer) return;
+
+            float current = __instance.GetSkillLevel(skillType);
+            float peak = PeakSkillStore.GetPeak(player, skillType, current);
+            if (current < peak)
+                factor *= Math.Max(1f, GameplayAndCombatQoLPlugin.RecoveryXPMultiplier.Value);
+        }
+
+        [HarmonyPatch(typeof(Skills), nameof(Skills.RaiseSkill))]
+        [HarmonyPostfix]
+        private static void RaiseSkillPostfix(Skills __instance, Skills.SkillType skillType)
+        {
+            if (!GameplayAndCombatQoLPlugin.SkillRecoveryEnabled.Value) return;
+            Player player = GetOwnerPlayer(__instance);
+            if (player == null || player != Player.m_localPlayer) return;
+            PeakSkillStore.UpdatePeakIfHigher(player, skillType, __instance.GetSkillLevel(skillType));
+        }
+
+        [HarmonyPatch(typeof(SkillsDialog), nameof(SkillsDialog.Setup))]
+        [HarmonyPostfix]
+        private static void SkillsDialogSetupPostfix(SkillsDialog __instance, Player player)
+        {
+            if (!GameplayAndCombatQoLPlugin.SkillRecoveryEnabled.Value || __instance == null || player == null || DialogElementsField == null) return;
+            if (DialogElementsField.GetValue(__instance) is not List<GameObject> elements) return;
+
+            Skills skills = player.GetSkills();
+            if (skills == null) return;
+            List<Skills.Skill> skillList = skills.GetSkillList();
+            int count = Math.Min(elements.Count, skillList.Count);
+            float mult = Math.Max(1f, GameplayAndCombatQoLPlugin.RecoveryXPMultiplier.Value);
+
+            for (int i = 0; i < count; i++)
+            {
+                GameObject elem = elements[i];
+                Skills.Skill skill = skillList[i];
+                if (elem == null || skill == null || skill.m_info == null) continue;
+
+                float current = skill.m_level;
+                float peak = PeakSkillStore.GetPeak(player, skill.m_info.m_skill, current);
+                int currentInt = Mathf.FloorToInt(current);
+                int peakInt = Mathf.FloorToInt(peak);
+
+                if (peakInt > currentInt)
+                {
+                    Transform levelTf = Utils.FindChild(elem.transform, "leveltext");
+                    TMP_Text levelText = levelTf != null ? levelTf.GetComponent<TMP_Text>() : null;
+                    if (levelText != null)
+                        levelText.text = $"{currentInt} <color=#7fd4ff>(Peak {peakInt})</color>";
+
+                    UITooltip tooltip = elem.GetComponentInChildren<UITooltip>(true);
+                    if (tooltip != null && TooltipTextField != null)
+                    {
+                        string baseTip = TooltipTextField.GetValue(tooltip) as string ?? string.Empty;
+                        string extra = $"\nGreatest Level: {peakInt} ({mult:0.#}x XP until recovered)";
+                        if (!baseTip.Contains("Greatest Level:"))
+                            TooltipTextField.SetValue(tooltip, baseTip + extra);
+                    }
+                }
+            }
+        }
+    }
+    #endregion
+}

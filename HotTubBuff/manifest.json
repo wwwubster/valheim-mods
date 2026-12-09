@@ -1,0 +1,9 @@
+{
+  "name": "HotTubBuff",
+  "version_number": "1.0.0",
+  "website_url": "",
+  "description": "Sitting or soaking in a lit Hot Tub heals you over time and grants a large bonus to Comfort.",
+  "dependencies": [
+    "denikson-BepInExPack_Valheim-5.4.2360"
+  ]
+}

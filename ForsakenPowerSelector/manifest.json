@@ -1,0 +1,9 @@
+{
+  "name": "ForsakenPowerSelector",
+  "version_number": "1.1.0",
+  "website_url": "",
+  "description": "Allows you to view and switch your active Forsaken Power from your inventory (no spoilers, 100% client-side), and activate it even when encumbered or out of stamina.",
+  "dependencies": [
+    "denikson-BepInExPack_Valheim-5.4.2360"
+  ]
+}

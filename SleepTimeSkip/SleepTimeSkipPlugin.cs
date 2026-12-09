@@ -1,0 +1,304 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using BepInEx;
+using BepInEx.Configuration;
+using HarmonyLib;
+using UnityEngine;
+
+namespace SleepTimeSkip
+{
+    [BepInPlugin(PluginGuid, PluginName, PluginVersion)]
+    public class SleepTimeSkipPlugin : BaseUnityPlugin
+    {
+        public const string PluginGuid = "com.wwwubster.sleeptimeskip";
+        public const string PluginName = "Sleep Time Skip & Majority Sleep (Server-Side)";
+        public const string PluginVersion = "1.0.3";
+
+        // 1. Sleep Time Skip
+        internal static ConfigEntry<float> SleepTimeMultiplier;
+        internal static ConfigEntry<bool> AffectFermentersAndSmelters;
+        internal static ConfigEntry<bool> AffectBeesAndSap;
+        internal static ConfigEntry<bool> AffectPlants;
+        internal static ConfigEntry<bool> AffectPickables;
+        internal static ConfigEntry<bool> AffectBreedingAndEggs;
+        internal static ConfigEntry<bool> AffectTaming;
+
+        // 2. Partial / Majority Sleep
+        internal static ConfigEntry<bool> EnablePartialSleep;
+        internal static ConfigEntry<float> RequiredSleepPercentage;
+        internal static ConfigEntry<float> SleepCountdownSeconds;
+        internal static ConfigEntry<bool> BroadcastSleepMessages;
+
+        private Harmony _harmony;
+
+        private void Awake()
+        {
+            SleepTimeMultiplier = Config.Bind(
+                "TimeSkip",
+                "SleepTimeMultiplier",
+                1.0f,
+                "Effective time multiplier during sleep (1.0 = exact 1:1 in-game time elapsed overnight, ~900s; >1.0 speeds up timers further)."
+            );
+
+            AffectFermentersAndSmelters = Config.Bind("Categories", "AffectFermentersAndSmelters", true, "Advance Fermenter and Smelter timers on sleep.");
+            AffectBeesAndSap = Config.Bind("Categories", "AffectBeesAndSap", true, "Advance Beehive and Sap Collector timers on sleep.");
+            AffectPlants = Config.Bind("Categories", "AffectPlants", true, "Advance planted crops and saplings on sleep.");
+            AffectPickables = Config.Bind("Categories", "AffectPickables", true, "Advance pickable respawn timers on sleep.");
+            AffectBreedingAndEggs = Config.Bind("Categories", "AffectBreedingAndEggs", true, "Advance pregnancy, egg hatching, and baby growth timers on sleep.");
+            AffectTaming = Config.Bind("Categories", "AffectTaming", true, "Advance taming timers on sleep.");
+
+            EnablePartialSleep = Config.Bind(
+                "MajoritySleep",
+                "EnablePartialSleep",
+                true,
+                "Allow skipping night when at least RequiredSleepPercentage of online players are in bed."
+            );
+
+            RequiredSleepPercentage = Config.Bind(
+                "MajoritySleep",
+                "RequiredSleepPercentage",
+                0.5f,
+                "Fraction of online players required in bed to skip night (e.g. 0.5 = 50% rounded up)."
+            );
+
+            SleepCountdownSeconds = Config.Bind(
+                "MajoritySleep",
+                "SleepCountdownSeconds",
+                5.0f,
+                "Grace countdown (seconds) before skipping night when only part of the server is in bed."
+            );
+
+            BroadcastSleepMessages = Config.Bind(
+                "MajoritySleep",
+                "BroadcastSleepMessages",
+                true,
+                "Broadcast sleep count and countdown messages to players."
+            );
+
+            _harmony = new Harmony(PluginGuid);
+            _harmony.PatchAll(typeof(SleepPatches));
+
+            Logger.LogInfo($"{PluginName} v{PluginVersion} loaded (runs server-side only; clients do not need this mod).");
+        }
+
+        private void OnDestroy()
+        {
+            _harmony?.UnpatchSelf();
+        }
+    }
+
+    internal static class SleepPatches
+    {
+        private static readonly FieldInfo GameSleepingField = AccessTools.Field(typeof(Game), "m_sleeping");
+        private static readonly FieldInfo ZdoObjectsField = AccessTools.Field(typeof(ZDOMan), "m_objectsByID");
+
+        private static bool _wasSleeping;
+        private static double _sleepStartNetTime;
+        private static int _lastSleepingCount = -1;
+        private static int _lastTotalCount = -1;
+        private static float _partialSleepTimer = -1f;
+        private static bool _announcedCountdown;
+
+        [HarmonyPatch(typeof(Game), "EverybodyIsTryingToSleep")]
+        [HarmonyPrefix]
+        private static bool EverybodyIsTryingToSleepPrefix(ref bool __result)
+        {
+            if (!SleepTimeSkipPlugin.EnablePartialSleep.Value)
+                return true;
+
+            if (ZNet.instance == null || !ZNet.instance.IsServer())
+                return true;
+
+            List<ZDO> charZdos = ZNet.instance.GetAllCharacterZDOS();
+            if (charZdos == null || charZdos.Count == 0)
+            {
+                ResetPartialSleep();
+                __result = false;
+                return false;
+            }
+
+            int total = charZdos.Count;
+            int sleeping = 0;
+            foreach (ZDO zdo in charZdos)
+            {
+                if (zdo != null && zdo.GetBool(ZDOVars.s_inBed, false))
+                    sleeping++;
+            }
+
+            if (sleeping == total)
+            {
+                ResetPartialSleep();
+                __result = true;
+                return false;
+            }
+
+            int required = Mathf.Clamp(
+                Mathf.CeilToInt(total * Mathf.Clamp(SleepTimeSkipPlugin.RequiredSleepPercentage.Value, 0.01f, 1.0f)),
+                1,
+                total
+            );
+
+            if (sleeping < required)
+            {
+                if (sleeping > 0 && (sleeping != _lastSleepingCount || total != _lastTotalCount))
+                {
+                    Broadcast($"Sleep vote: {sleeping}/{total} in bed (need {required})");
+                }
+                _lastSleepingCount = sleeping;
+                _lastTotalCount = total;
+                _partialSleepTimer = -1f;
+                _announcedCountdown = false;
+                __result = false;
+                return false;
+            }
+
+            // Threshold met! Start or tick countdown.
+            if (_partialSleepTimer < 0f)
+            {
+                _partialSleepTimer = Mathf.Max(0f, SleepTimeSkipPlugin.SleepCountdownSeconds.Value);
+                _announcedCountdown = false;
+            }
+            else
+            {
+                _partialSleepTimer -= Time.deltaTime;
+            }
+
+            if (!_announcedCountdown && _partialSleepTimer > 0.5f)
+            {
+                _announcedCountdown = true;
+                Broadcast($"{sleeping}/{total} players in bed — skipping night in {Mathf.CeilToInt(_partialSleepTimer)}s...");
+            }
+
+            _lastSleepingCount = sleeping;
+            _lastTotalCount = total;
+
+            if (_partialSleepTimer <= 0f)
+            {
+                ResetPartialSleep();
+                __result = true;
+                return false;
+            }
+
+            __result = false;
+            return false;
+        }
+
+        private static void ResetPartialSleep()
+        {
+            _lastSleepingCount = -1;
+            _lastTotalCount = -1;
+            _partialSleepTimer = -1f;
+            _announcedCountdown = false;
+        }
+
+        private static void Broadcast(string msg)
+        {
+            if (!SleepTimeSkipPlugin.BroadcastSleepMessages.Value || ZRoutedRpc.instance == null)
+                return;
+
+            ZRoutedRpc.instance.InvokeRoutedRPC(
+                ZRoutedRpc.Everybody,
+                "ShowMessage",
+                (int)MessageHud.MessageType.TopLeft,
+                msg
+            );
+        }
+
+        [HarmonyPatch(typeof(Game), "UpdateSleeping")]
+        [HarmonyPrefix]
+        private static void UpdateSleepingPrefix(Game __instance)
+        {
+            if (ZNet.instance == null || !ZNet.instance.IsServer() || GameSleepingField == null)
+                return;
+
+            bool isSleeping = (bool)GameSleepingField.GetValue(__instance);
+            if (isSleeping && !_wasSleeping)
+            {
+                _wasSleeping = true;
+                _sleepStartNetTime = ZNet.instance.GetTimeSeconds();
+            }
+        }
+
+        [HarmonyPatch(typeof(Game), "UpdateSleeping")]
+        [HarmonyPostfix]
+        private static void UpdateSleepingPostfix(Game __instance)
+        {
+            if (ZNet.instance == null || !ZNet.instance.IsServer() || GameSleepingField == null)
+                return;
+
+            bool isSleeping = (bool)GameSleepingField.GetValue(__instance);
+            if (!isSleeping && _wasSleeping)
+            {
+                _wasSleeping = false;
+                double sleptSeconds = Math.Max(0.0, ZNet.instance.GetTimeSeconds() - _sleepStartNetTime);
+                float mult = Mathf.Max(1.0f, SleepTimeSkipPlugin.SleepTimeMultiplier.Value);
+                if (sleptSeconds > 1.0)
+                {
+                    double extraSeconds = sleptSeconds * (mult - 1.0f);
+                    double tameSeconds = sleptSeconds * mult;
+                    AdvanceAllWorldTimers(extraSeconds, tameSeconds);
+                }
+            }
+        }
+
+        private static void AdvanceAllWorldTimers(double extraSeconds, double tameSeconds)
+        {
+            if (ZDOMan.instance == null || ZdoObjectsField == null)
+                return;
+
+            if (ZdoObjectsField.GetValue(ZDOMan.instance) is not Dictionary<ZDOID, ZDO> zdoMap)
+                return;
+
+            long extraTicks = TimeSpan.FromSeconds(extraSeconds).Ticks;
+            float extraSecF = (float)extraSeconds;
+            float tameSecF = (float)tameSeconds;
+
+            bool doStart = extraTicks > 0 && SleepTimeSkipPlugin.AffectFermentersAndSmelters.Value;
+            bool doBees = extraTicks > 0 && SleepTimeSkipPlugin.AffectBeesAndSap.Value;
+            bool doPlants = extraTicks > 0 && SleepTimeSkipPlugin.AffectPlants.Value;
+            bool doPickables = extraTicks > 0 && SleepTimeSkipPlugin.AffectPickables.Value;
+            bool doBreed = extraTicks > 0 && SleepTimeSkipPlugin.AffectBreedingAndEggs.Value;
+            bool doTame = tameSecF > 0f && SleepTimeSkipPlugin.AffectTaming.Value;
+
+            foreach (ZDO zdo in zdoMap.Values)
+            {
+                if (zdo == null || !zdo.IsValid())
+                    continue;
+
+                if (doStart) RewindLong(zdo, ZDOVars.s_startTime, extraTicks);
+                if (doBees) RewindLong(zdo, ZDOVars.s_lastTime, extraTicks);
+                if (doPlants) RewindLong(zdo, ZDOVars.s_plantTime, extraTicks);
+                if (doPickables) RewindLong(zdo, ZDOVars.s_pickedTime, extraTicks);
+
+                if (doBreed)
+                {
+                    RewindLong(zdo, ZDOVars.s_pregnant, extraTicks);
+                    RewindLong(zdo, ZDOVars.s_spawnTime, extraTicks);
+                    RewindFloat(zdo, ZDOVars.s_growStart, extraSecF);
+                }
+
+                if (doTame)
+                {
+                    float tameLeft = zdo.GetFloat(ZDOVars.s_tameTimeLeft, -1f);
+                    if (tameLeft > 0f)
+                        zdo.Set(ZDOVars.s_tameTimeLeft, Math.Max(0.01f, tameLeft - tameSecF));
+                }
+            }
+        }
+
+        private static void RewindLong(ZDO zdo, int key, long extraTicks)
+        {
+            long val = zdo.GetLong(key, 0L);
+            if (val > 0L)
+                zdo.Set(key, Math.Max(1L, val - extraTicks));
+        }
+
+        private static void RewindFloat(ZDO zdo, int key, float extraSec)
+        {
+            float val = zdo.GetFloat(key, 0f);
+            if (val > 0f)
+                zdo.Set(key, Math.Max(1f, val - extraSec));
+        }
+    }
+}

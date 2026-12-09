@@ -1,0 +1,33 @@
+[config]
+schemaVersion = "0.0.1"
+
+[package]
+namespace = "wwwubster"
+name = "ServerSleepTimeSkip"
+versionNumber = "1.0.7"
+description = "100% server-side mod: majority/percentage sleep voting with countdown, plus 1:1 overnight progression for taming and optional multiplier for fermenters, crops, bees, and breeding."
+websiteUrl = "https://github.com/wwwubster/valheim-mods"
+containsNsfwContent = false
+
+[package.dependencies]
+denikson-BepInExPack_Valheim = "5.4.2360"
+
+[build]
+icon = "./icon.png"
+readme = "./README.md"
+outdir = "./build"
+
+[[build.copy]]
+source = "./bin/Release/net48/SleepTimeSkip.dll"
+target = "./SleepTimeSkip.dll"
+
+[[build.copy]]
+source = "./CHANGELOG.md"
+target = "./CHANGELOG.md"
+
+[publish]
+repository = "https://thunderstore.io"
+communities = ["valheim"]
+
+[publish.categories]
+valheim = ["mods", "server-side"]

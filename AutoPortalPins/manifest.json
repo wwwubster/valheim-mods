@@ -1,0 +1,9 @@
+{
+  "name": "AutoPortalPins",
+  "version_number": "1.0.0",
+  "website_url": "",
+  "description": "Automatically adds and updates labeled Portal pins on your map, removes them when destroyed, and clusters nearby base portals to avoid clutter.",
+  "dependencies": [
+    "denikson-BepInExPack_Valheim-5.4.2360"
+  ]
+}

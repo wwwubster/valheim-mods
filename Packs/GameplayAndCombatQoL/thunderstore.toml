@@ -1,0 +1,33 @@
+[config]
+schemaVersion = "0.0.1"
+
+[package]
+namespace = "wwwubster"
+name = "GameplayAndCombatQoL"
+versionNumber = "1.0.4"
+description = "Client-side gameplay & combat QoL: inventory Forsaken Power selector, attack animation cancel, auto re-equip after swim, 1HP status DoT survival, and 3x skill recovery with peak display."
+websiteUrl = "https://github.com/wwwubster/valheim-mods"
+containsNsfwContent = false
+
+[package.dependencies]
+denikson-BepInExPack_Valheim = "5.4.2360"
+
+[build]
+icon = "./icon.png"
+readme = "./README.md"
+outdir = "./build"
+
+[[build.copy]]
+source = "./bin/Release/net48/GameplayAndCombatQoL.dll"
+target = "./GameplayAndCombatQoL.dll"
+
+[[build.copy]]
+source = "./CHANGELOG.md"
+target = "./CHANGELOG.md"
+
+[publish]
+repository = "https://thunderstore.io"
+communities = ["valheim"]
+
+[publish.categories]
+valheim = ["mods", "client-side"]

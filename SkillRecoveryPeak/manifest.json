@@ -1,0 +1,9 @@
+{
+  "name": "SkillCheckpoints",
+  "version_number": "1.1.0",
+  "website_url": "",
+  "description": "Tracks your greatest ever level for each skill, boosts XP gain until you recover back to your peak after death, and displays your peak level in the Skills menu.",
+  "dependencies": [
+    "denikson-BepInExPack_Valheim-5.4.2360"
+  ]
+}

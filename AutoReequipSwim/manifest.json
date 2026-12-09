@@ -1,0 +1,9 @@
+{
+  "name": "AutoReequipSwim",
+  "version_number": "1.0.0",
+  "website_url": "",
+  "description": "Automatically re-equips your previous weapon, tool, torch, or shield when you exit deep water after swimming.",
+  "dependencies": [
+    "denikson-BepInExPack_Valheim-5.4.2360"
+  ]
+}

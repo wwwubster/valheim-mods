@@ -1,0 +1,9 @@
+{
+  "name": "ShipPins",
+  "version_number": "1.0.0",
+  "website_url": "",
+  "description": "Automatically displays and updates map pins for your ships (Raft, Karve, Longship, Drakkar) and removes them when dismantled or destroyed.",
+  "dependencies": [
+    "denikson-BepInExPack_Valheim-5.4.2360"
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "name": "FastTeleport",
+  "version_number": "1.0.0",
+  "website_url": "",
+  "description": "Removes Valheim's artificial 2s fade delay and 8s distant-teleport minimum wait so portals finish as soon as the destination area loads.",
+  "dependencies": [
+    "denikson-BepInExPack_Valheim-5.4.2360"
+  ]
+}

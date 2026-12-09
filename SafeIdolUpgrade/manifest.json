@@ -1,0 +1,9 @@
+{
+  "name": "SafeIdolUpgrade",
+  "version_number": "1.0.0",
+  "website_url": "",
+  "description": "At the Forge of Potential, failed idol upgrades only consume the idol instead of destroying or downgrading your weapon, tool, or armor.",
+  "dependencies": [
+    "denikson-BepInExPack_Valheim-5.4.2360"
+  ]
+}

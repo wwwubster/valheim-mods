@@ -1,0 +1,9 @@
+{
+  "name": "BaseOptimizer",
+  "version_number": "1.0.0",
+  "website_url": "",
+  "description": "Optimizes frametime and reduces stutter in building-heavy bases via light shadow budgeting, WearNTear staggering, smoke capping, and object streaming limits.",
+  "dependencies": [
+    "denikson-BepInExPack_Valheim-5.4.2360"
+  ]
+}

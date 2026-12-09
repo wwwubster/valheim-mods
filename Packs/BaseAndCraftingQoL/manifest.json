@@ -1,0 +1,9 @@
+{
+  "name": "BaseAndCraftingQoL",
+  "version_number": "1.0.6",
+  "website_url": "https://github.com/wwwubster/valheim-mods",
+  "description": "Client-side base & crafting QoL: base frametime optimizer, dismantle boats/carts anywhere, smelter overfill, fermenter timer, safe idol upgrades, hot tub max comfort, and fast teleports.",
+  "dependencies": [
+    "denikson-BepInExPack_Valheim-5.4.2360"
+  ]
+}

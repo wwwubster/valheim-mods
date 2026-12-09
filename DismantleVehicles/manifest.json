@@ -1,0 +1,9 @@
+{
+  "name": "DismantleVehicles",
+  "version_number": "1.0.0",
+  "website_url": "",
+  "description": "Dismantle boats and carts with the Hammer anywhere without needing a Workbench, and collect their parts directly into your inventory.",
+  "dependencies": [
+    "denikson-BepInExPack_Valheim-5.4.2360"
+  ]
+}

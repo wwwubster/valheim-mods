@@ -1,0 +1,9 @@
+{
+  "name": "FermenterTimer",
+  "version_number": "1.0.0",
+  "website_url": "",
+  "description": "Displays remaining fermentation time (or percentage) on Fermenter hover text, styled like PlantEverything.",
+  "dependencies": [
+    "denikson-BepInExPack_Valheim-5.4.2360"
+  ]
+}

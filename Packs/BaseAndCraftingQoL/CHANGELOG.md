@@ -1,0 +1,20 @@
+# Changelog
+
+## 1.0.6
+- Added `CHANGELOG.md` to package.
+
+## 1.0.5
+- Switched plugin GUID and config name to `com.wwwubster.baseandcraftingqol`.
+
+## 1.0.4
+- Added procedural anvil & forge-flame logo and GitHub repository URL.
+
+## 1.0.3
+- Updated README and package description to reflect Hot Tub Max Comfort (no healing) and VR/flatscreen Hammer dismantle.
+
+## 1.0.2
+- Removed Hot Tub healing; Hot Tub now grants your highest ever achieved Comfort (`HotTub_MaxAchievedComfort`).
+- Fixed Hot Tub detection for child `Fireplace` components on `piece_bathtub`.
+
+## 1.0.0
+- Initial release combining Base Frametime Optimizer, Dismantle Vehicles, Smelter Overfill, Fermenter Timer, Safe Idol Upgrade, Hot Tub Buff, and Fast Teleport.

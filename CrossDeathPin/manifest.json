@@ -1,0 +1,9 @@
+{
+  "name": "CrossDeathPin",
+  "version_number": "1.1.0",
+  "website_url": "",
+  "description": "Automatically puts a cross over your death marker when you clear your headstone, and greys out past/recovered death markers so only your latest death stands out.",
+  "dependencies": [
+    "denikson-BepInExPack_Valheim-5.4.2360"
+  ]
+}

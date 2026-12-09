@@ -1,0 +1,9 @@
+{
+  "name": "SmelterOverfill",
+  "version_number": "1.0.0",
+  "website_url": "",
+  "description": "Allows forcing more than 20 items (and fuel) into smelters, kilns, and blast furnaces without changing the vanilla capacity limits.",
+  "dependencies": [
+    "denikson-BepInExPack_Valheim-5.4.2360"
+  ]
+}

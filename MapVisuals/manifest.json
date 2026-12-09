@@ -1,0 +1,9 @@
+{
+  "name": "MapVisuals",
+  "version_number": "1.0.0",
+  "website_url": "",
+  "description": "Configure map visuals in-game: show/hide marker text and toggle or solo specific marker types on the map.",
+  "dependencies": [
+    "denikson-BepInExPack_Valheim-5.4.2360"
+  ]
+}

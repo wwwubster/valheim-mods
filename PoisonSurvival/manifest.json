@@ -1,0 +1,9 @@
+{
+  "name": "PoisonSurvival",
+  "version_number": "1.0.0",
+  "website_url": "",
+  "description": "Prevents poison, burning, freezing, and smoke damage-over-time status effects from killing you; they can reduce you down to 1 HP but never kill you.",
+  "dependencies": [
+    "denikson-BepInExPack_Valheim-5.4.2360"
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "name": "AttackCancel",
+  "version_number": "1.0.0",
+  "website_url": "",
+  "description": "Allows you to animation-cancel an attack mid-swing by blocking, dodging, jumping, or pressing a dedicated hotkey.",
+  "dependencies": [
+    "denikson-BepInExPack_Valheim-5.4.2360"
+  ]
+}
