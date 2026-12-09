@@ -1,0 +1,41 @@
+[config]
+schemaVersion = "0.0.1"
+
+[package]
+namespace = "wwwubster"
+name = "wwwubsters_Client_Side_QoL_Pack"
+versionNumber = "1.0.0"
+description = "wwwubster's Client-Side QoL Pack: curated client-side Valheim QoL modpack combining BaseAndCraftingQoL, GameplayAndCombatQoL, MapAndMarkers, and community favorites."
+websiteUrl = "https://github.com/wwwubster/valheim-mods"
+containsNsfwContent = false
+
+[package.dependencies]
+denikson-BepInExPack_Valheim = "5.4.2360"
+wwwubster-BaseAndCraftingQoL = "1.0.11"
+wwwubster-GameplayAndCombatQoL = "1.0.10"
+wwwubster-MapAndMarkers = "1.0.10"
+Advize-PlantEverything = "1.21.4"
+Advize-PlantEasily = "2.3.1"
+TastyChickenLegs-TreesReborn = "1.2.0"
+Neobotics-QuietPortals = "1.0.0"
+ValheimModding-Jotunn = "2.30.3"
+ValheimModding-YamlDotNet = "16.3.1"
+Zellds-SmartCraftStorage = "0.12.2"
+RandyKnapp-EquipmentAndQuickSlots = "3.2.2"
+Vapok-ShieldMeBruh = "2.1.10"
+
+[build]
+icon = "./icon.png"
+readme = "./README.md"
+outdir = "./build"
+
+[[build.copy]]
+source = "./CHANGELOG.md"
+target = "./CHANGELOG.md"
+
+[publish]
+repository = "https://thunderstore.io"
+communities = ["valheim"]
+
+[publish.categories]
+valheim = ["modpacks", "client-side"]
