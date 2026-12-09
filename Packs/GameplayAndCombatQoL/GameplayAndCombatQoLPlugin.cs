@@ -18,7 +18,7 @@ namespace GameplayAndCombatQoL
     {
         public const string PluginGuid = "com.wwwubster.gameplayandcombatqol";
         public const string PluginName = "Gameplay And Combat QoL";
-        public const string PluginVersion = "1.0.9";
+        public const string PluginVersion = "1.0.10";
 
         // 1. Forsaken Power Selector
         internal static ConfigEntry<bool> ForsakenEnabled;
@@ -77,7 +77,7 @@ namespace GameplayAndCombatQoL
             MinimumHP = Config.Bind("4_StatusDotSurvival", "MinimumHP", 1f, "Minimum HP status DoTs can reduce you to.");
             ProtectPoison = Config.Bind("4_StatusDotSurvival", "ProtectPoison", true, "Prevent Poison DoT from reducing HP below MinimumHP.");
             ProtectBurning = Config.Bind("4_StatusDotSurvival", "ProtectBurning", true, "Prevent Burning DoT from reducing HP below MinimumHP.");
-            ProtectFreezing = Config.Bind("4_StatusDotSurvival", "ProtectFreezing", true, "Prevent Freezing DoT from reducing HP below MinimumHP.");
+            ProtectFreezing = Config.Bind("4_StatusDotSurvival", "ProtectFreezing", false, "Prevent Freezing DoT from reducing HP below MinimumHP (disabled by default so Freezing can still kill you).");
             ProtectSmoke = Config.Bind("4_StatusDotSurvival", "ProtectSmoke", true, "Prevent Smoke DoT from reducing HP below MinimumHP.");
 
             SkillRecoveryEnabled = Config.Bind("5_SkillRecovery", "Enabled", true, "Track peak skill levels and boost XP gain until recovered.");

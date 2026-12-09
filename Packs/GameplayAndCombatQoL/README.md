@@ -8,7 +8,7 @@
 
 - **Attack Animation Cancel**: Cancel an attack swing mid-animation with Block, Dodge, Jump, or a custom hotkey.
 - **Auto Re-equip After Swim**: Restores drawn hand items automatically when exiting deep water.
-- **Status DoT Survival**: Clamps Poison, Burning, Freezing, and Smoke DoT ticks at 1 HP so they never kill you.
+- **Status DoT Survival**: Clamps Poison, Burning, and Smoke DoT ticks at 1 HP so they never kill you (Freezing death remains enabled by default; configurable).
 - **Skill Recovery & Peak**: Tracks each skill's greatest ever level, boosts XP (`3x`) until recovered, and displays your peak in the Skills menu.
 
 ![Skill Recovery and Peak](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/skill_recovery_peak.png)

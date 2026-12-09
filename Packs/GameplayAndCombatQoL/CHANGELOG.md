@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.10
+- Changed `ProtectFreezing` default to `false` so Freezing death is enabled by default (can still be enabled in config).
+
 ## 1.0.9
 - Fixed Attack Animation Cancel: calls `Attack.Abort()` instead of `Stop()`, crossfades `m_animator` out of the attack state (`Movement`), and patches `Humanoid.InAttack` with a `0.35s` cancel grace window (reset on `StartAttack`).
 
