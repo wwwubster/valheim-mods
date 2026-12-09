@@ -15,7 +15,7 @@ namespace BaseAndCraftingQoL
     {
         public const string PluginGuid = "com.wwwubster.baseandcraftingqol";
         public const string PluginName = "Base And Crafting QoL";
-        public const string PluginVersion = "1.0.10";
+        public const string PluginVersion = "1.0.11";
 
         // 1. Base Optimizer
         internal static ConfigEntry<bool> BaseOptimizerEnabled;
@@ -535,6 +535,7 @@ namespace BaseAndCraftingQoL
     {
         private static readonly MethodInfo GetFadeDelayMethod = AccessTools.Method(typeof(TeleportPatches), nameof(GetFadeDelay));
         private static readonly MethodInfo GetDistantWaitMethod = AccessTools.Method(typeof(TeleportPatches), nameof(GetDistantWait));
+        private static bool _wasTeleporting;
 
         public static float GetFadeDelay()
         {
@@ -560,6 +561,41 @@ namespace BaseAndCraftingQoL
                 }
             }
             return codes;
+        }
+
+        [HarmonyPatch(typeof(Hud), "UpdateBlackScreen")]
+        [HarmonyPostfix]
+        private static void UpdateBlackScreenPostfix(Hud __instance, Player player, float dt)
+        {
+            if (!BaseAndCraftingQoLPlugin.FastTeleportEnabled.Value || __instance == null || player == null)
+                return;
+
+            if (player.IsTeleporting())
+            {
+                _wasTeleporting = true;
+                if (__instance.m_loadingScreen != null && __instance.m_loadingScreen.alpha < 1f)
+                    __instance.m_loadingScreen.alpha = Mathf.MoveTowards(__instance.m_loadingScreen.alpha, 1f, dt * 8f);
+            }
+            else if (_wasTeleporting)
+            {
+                if (__instance.m_teleportingProgress != null && __instance.m_teleportingProgress.activeSelf)
+                    __instance.m_teleportingProgress.SetActive(false);
+
+                if (__instance.m_loadingScreen != null && __instance.m_loadingScreen.alpha > 0f)
+                {
+                    __instance.m_loadingScreen.alpha = Mathf.MoveTowards(__instance.m_loadingScreen.alpha, 0f, dt * 6f);
+                    if (__instance.m_loadingScreen.alpha <= 0.001f)
+                    {
+                        __instance.m_loadingScreen.alpha = 0f;
+                        __instance.m_loadingScreen.gameObject.SetActive(false);
+                        _wasTeleporting = false;
+                    }
+                }
+                else
+                {
+                    _wasTeleporting = false;
+                }
+            }
         }
     }
     #endregion
