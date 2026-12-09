@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.8
+- Fixed Hot Tub max Comfort by patching both `SE_Rested.CalculateComfortLevel(Player)` and `SE_Rested.CalculateComfortLevel(bool, Vector3)` overloads.
+
 ## 1.0.7
 - Fixed Hot Tub soak detection to measure from the Hot Tub `Piece` center (default `SoakRadius = 2.5m`) instead of the rear firebox `Fireplace` child object, so standing anywhere in the tub grants your max achieved Comfort.
 - Embedded in-game screenshots in `README.md`.

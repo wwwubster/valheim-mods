@@ -15,7 +15,7 @@ namespace BaseAndCraftingQoL
     {
         public const string PluginGuid = "com.wwwubster.baseandcraftingqol";
         public const string PluginName = "Base And Crafting QoL";
-        public const string PluginVersion = "1.0.7";
+        public const string PluginVersion = "1.0.8";
 
         // 1. Base Optimizer
         internal static ConfigEntry<bool> BaseOptimizerEnabled;
@@ -607,7 +607,19 @@ namespace BaseAndCraftingQoL
 
         [HarmonyPatch(typeof(SE_Rested), nameof(SE_Rested.CalculateComfortLevel), new[] { typeof(Player) })]
         [HarmonyPostfix]
-        private static void CalculateComfortLevelPostfix(Player player, ref int __result)
+        private static void CalculateComfortLevelPlayerPostfix(Player player, ref int __result)
+        {
+            ApplyHotTubComfort(player, ref __result);
+        }
+
+        [HarmonyPatch(typeof(SE_Rested), nameof(SE_Rested.CalculateComfortLevel), new[] { typeof(bool), typeof(Vector3) })]
+        [HarmonyPostfix]
+        private static void CalculateComfortLevelPosPostfix(ref int __result)
+        {
+            ApplyHotTubComfort(Player.m_localPlayer, ref __result);
+        }
+
+        private static void ApplyHotTubComfort(Player player, ref int __result)
         {
             if (!BaseAndCraftingQoLPlugin.HotTubBuffEnabled.Value || player == null || player != Player.m_localPlayer)
                 return;
