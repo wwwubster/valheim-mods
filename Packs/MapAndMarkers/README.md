@@ -10,7 +10,7 @@
 ## Screenshots
 
 ### Map Visuals & Markers
-![Map And Markers](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/map_and_markers.png)
+![Map And Markers](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/map_and_markers.gif)
 
 ## Part of a Modpack
 Included in **[wwwubster's Client-Side QoL Pack](https://thunderstore.io/c/valheim/p/wwwubster/wwwubsters_Client_Side_QoL_Pack/)**.

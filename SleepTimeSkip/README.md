@@ -8,5 +8,10 @@ Runs entirely on the server/host (`ZNet.IsServer()`)—clients do **not** need t
 
 Configurable via `BepInEx/config/com.wwwubster.sleeptimeskip.cfg` on the server.
 
+## Screenshots
+
+### Majority / Partial Sleep
+![Majority Sleep](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/majority_sleep.gif)
+
 ## Part of a Modpack
 Included in **[wwwubster's Server-Side QoL Pack](https://thunderstore.io/c/valheim/p/wwwubster/wwwubsters_Server_Side_QoL_Pack/)**.

@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.15
+- Updated `README.md` with sunny open-terrain action GIFs for all visual features (`Forsaken Power Selector`, `Attack Animation Cancel`, `Status DoT Survival`, `Skill Recovery & Peak`).
+
 ## 1.0.14
 - Added `Attack Animation Cancel` GIF and `Status DoT Survival` screenshot to `README.md`.
 

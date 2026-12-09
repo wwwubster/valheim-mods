@@ -37,6 +37,8 @@ $saveDir = "$root\test_save"
 Remove-Item "$saveDir\worlds_local\TestWorld*" -Recurse -Force -ErrorAction SilentlyContinue
 Remove-Item "$env:USERPROFILE\AppData\LocalLow\IronGate\Valheim\worlds_local\TestWorld*" -Recurse -Force -ErrorAction SilentlyContinue
 Remove-Item "$root\docs\screenshots\_frames_*" -Recurse -Force -ErrorAction SilentlyContinue
+Remove-Item "$root\docs\screenshots\*.png" -Force -ErrorAction SilentlyContinue
+Remove-Item "$root\docs\screenshots\*.gif" -Force -ErrorAction SilentlyContinue
 $valheimExe = "C:\Program Files (x86)\Steam\steamapps\common\Valheim\valheim.exe"
 $preloader = "C:\Users\Eric\AppData\Roaming\r2modmanPlus-local\Valheim\profiles\Default\BepInEx\core\BepInEx.Preloader.dll"
 $argList = "--doorstop-enable true --doorstop-target-assembly `"$preloader`" -savedir `"$saveDir`" -screen-width 1920 -screen-height 1080 -screen-fullscreen 0 -console"
@@ -64,7 +66,7 @@ for frame_dir in sorted(glob.glob(os.path.join(shots_dir, '_frames_*'))):
     frame_paths = sorted(glob.glob(os.path.join(frame_dir, '*.png')))
     if frame_paths:
         frames = [Image.open(p).resize((640, 360), Image.Resampling.LANCZOS).convert('P', palette=Image.Palette.ADAPTIVE, colors=128) for p in frame_paths]
-        frames[0].save(os.path.join(shots_dir, gif_name), save_all=True, append_images=frames[1:], duration=180, loop=0, optimize=True)
+        frames[0].save(os.path.join(shots_dir, gif_name), save_all=True, append_images=frames[1:], duration=220, loop=0, optimize=True)
     shutil.rmtree(frame_dir, ignore_errors=True)
 
 for path in sorted(glob.glob(os.path.join(shots_dir, '*.png'))):

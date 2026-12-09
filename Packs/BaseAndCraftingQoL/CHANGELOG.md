@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.17
+- Updated `README.md` with sunny open-terrain action GIFs for Dismantle Vehicles (with Hammer equipped), Smelter Overfill, and Fermenter Timer.
+
 ## 1.0.16
 - Added `Dismantle Vehicles` action GIF and clean `Fermenter Timer` screenshot in `README.md`.
 

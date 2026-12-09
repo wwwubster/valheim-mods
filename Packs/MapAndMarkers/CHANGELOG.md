@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.14
+- Updated `README.md` preview to an action GIF in sunny open terrain without Hugin.
+
 ## 1.0.13
 - Labeled screenshots by feature in `README.md`.
 

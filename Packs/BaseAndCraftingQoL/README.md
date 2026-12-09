@@ -12,11 +12,14 @@
 
 ## Screenshots
 
-### Fermenter Timer
-![Fermenter Timer](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/fermenter_timer.png)
-
 ### Dismantle Vehicles
 ![Dismantle Vehicles](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/dismantle_vehicles.gif)
+
+### Smelter Overfill
+![Smelter Overfill](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/smelter_overfill.gif)
+
+### Fermenter Timer
+![Fermenter Timer](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/fermenter_timer.gif)
 
 ## Part of a Modpack
 Included in **[wwwubster's Client-Side QoL Pack](https://thunderstore.io/c/valheim/p/wwwubster/wwwubsters_Client_Side_QoL_Pack/)**.

@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.2
+- Updated `wwwubster-ServerSleepTimeSkip` dependency to `1.0.10`.
+
 ## 1.0.1
 - Updated `wwwubster-ServerSleepTimeSkip` dependency to `1.0.9`.
 

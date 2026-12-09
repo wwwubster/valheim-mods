@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.10
+- Added `## Screenshots` section with `Majority / Partial Sleep` action GIF in `README.md`.
+
 ## 1.0.9
 - Added link to `wwwubster's Server-Side QoL Pack` in `README.md`.
 
