@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.9
+- Removed Hot Tub Max Comfort module since vanilla Valheim already grants comfort from lit Hot Tubs.
+
 ## 1.0.8
 - Fixed Hot Tub max Comfort by patching both `SE_Rested.CalculateComfortLevel(Player)` and `SE_Rested.CalculateComfortLevel(bool, Vector3)` overloads.
 

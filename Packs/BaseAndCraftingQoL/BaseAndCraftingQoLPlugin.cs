@@ -15,7 +15,7 @@ namespace BaseAndCraftingQoL
     {
         public const string PluginGuid = "com.wwwubster.baseandcraftingqol";
         public const string PluginName = "Base And Crafting QoL";
-        public const string PluginVersion = "1.0.8";
+        public const string PluginVersion = "1.0.9";
 
         // 1. Base Optimizer
         internal static ConfigEntry<bool> BaseOptimizerEnabled;
@@ -45,12 +45,7 @@ namespace BaseAndCraftingQoL
         // 5. Safe Idol Upgrade
         internal static ConfigEntry<bool> SafeIdolUpgradeEnabled;
 
-        // 6. Hot Tub Buff
-        internal static ConfigEntry<bool> HotTubBuffEnabled;
-        internal static ConfigEntry<bool> RequireHotTubLit;
-        internal static ConfigEntry<float> HotTubSoakRadius;
-
-        // 7. Fast Teleport
+        // 6. Fast Teleport
         internal static ConfigEntry<bool> FastTeleportEnabled;
         internal static ConfigEntry<float> MinFadeDelay;
         internal static ConfigEntry<float> MinDistantWait;
@@ -83,10 +78,6 @@ namespace BaseAndCraftingQoL
 
             SafeIdolUpgradeEnabled = Config.Bind("5_SafeIdolUpgrade", "Enabled", true, "At the Forge of Potential, failed idol upgrades only consume the idol.");
 
-            HotTubBuffEnabled = Config.Bind("6_HotTubBuff", "Enabled", true, "Enable Hot Tub granting your highest achieved Comfort.");
-            RequireHotTubLit = Config.Bind("6_HotTubBuff", "RequireHotTubLit", true, "Require the hot tub to be lit.");
-            HotTubSoakRadius = Config.Bind("6_HotTubBuff", "SoakRadius", 2.5f, "Horizontal soak detection radius (m) from the hot tub center.");
-
             FastTeleportEnabled = Config.Bind("7_FastTeleport", "Enabled", true, "Remove artificial 2s/8s portal teleport delays.");
             MinFadeDelay = Config.Bind("7_FastTeleport", "MinFadeDelay", 0.15f, "Initial delay (seconds) before moving to destination.");
             MinDistantWait = Config.Bind("7_FastTeleport", "MinDistantWait", 0.25f, "Minimum wait (seconds) on distant teleports.");
@@ -97,7 +88,6 @@ namespace BaseAndCraftingQoL
             _harmony.PatchAll(typeof(SmelterPatches));
             _harmony.PatchAll(typeof(FermenterPatches));
             _harmony.PatchAll(typeof(IdolUpgradePatches));
-            _harmony.PatchAll(typeof(HotTubPatches));
             _harmony.PatchAll(typeof(TeleportPatches));
 
             Logger.LogInfo($"{PluginName} v{PluginVersion} loaded.");
@@ -513,125 +503,7 @@ namespace BaseAndCraftingQoL
     }
     #endregion
 
-    #region 6. Hot Tub Buff
-    internal static class HotTubTracker
-    {
-        private const string MaxComfortKey = "HotTub_MaxAchievedComfort";
-        private static readonly List<Fireplace> ActiveHotTubs = new();
-        private static Chair _satChair;
-
-        public static bool IsHotTubObject(Component comp)
-        {
-            if (comp == null) return false;
-            if (!string.IsNullOrEmpty(comp.name) && comp.name.IndexOf("bathtub", StringComparison.OrdinalIgnoreCase) >= 0) return true;
-            if (comp.transform.root != null && comp.transform.root.name.IndexOf("bathtub", StringComparison.OrdinalIgnoreCase) >= 0) return true;
-            Piece piece = comp.GetComponentInParent<Piece>();
-            return piece != null && !string.IsNullOrEmpty(piece.m_name) && piece.m_name.IndexOf("bathtub", StringComparison.OrdinalIgnoreCase) >= 0;
-        }
-
-        public static void RegisterFireplace(Fireplace fp)
-        {
-            if (fp != null && IsHotTubObject(fp) && !ActiveHotTubs.Contains(fp)) ActiveHotTubs.Add(fp);
-        }
-
-        public static void SetSatChair(Chair chair) => _satChair = chair;
-
-        public static int UpdateAndGetMaxComfort(Player player, int currentComfort)
-        {
-            if (player == null || player.m_customData == null)
-                return currentComfort;
-
-            int storedMax = currentComfort;
-            if (player.m_customData.TryGetValue(MaxComfortKey, out string raw) && int.TryParse(raw, out int parsed))
-                storedMax = parsed;
-
-            if (currentComfort > storedMax)
-            {
-                storedMax = currentComfort;
-                player.m_customData[MaxComfortKey] = storedMax.ToString();
-            }
-            else if (!player.m_customData.ContainsKey(MaxComfortKey))
-            {
-                player.m_customData[MaxComfortKey] = storedMax.ToString();
-            }
-
-            return storedMax;
-        }
-
-        public static bool IsPlayerInHotTub(Player player)
-        {
-            if (player == null) return false;
-            bool requireLit = BaseAndCraftingQoLPlugin.RequireHotTubLit.Value;
-
-            if (player.IsAttached() && _satChair != null && IsHotTubObject(_satChair))
-            {
-                if (!requireLit) return true;
-                Fireplace fp = _satChair.GetComponentInParent<Fireplace>();
-                if (fp != null && fp.IsBurning()) return true;
-            }
-
-            ActiveHotTubs.RemoveAll(f => f == null);
-            float radius = Math.Max(0.5f, BaseAndCraftingQoLPlugin.HotTubSoakRadius.Value);
-            Vector3 playerPos = player.transform.position;
-
-            foreach (Fireplace fp in ActiveHotTubs)
-            {
-                if (requireLit)
-                {
-                    ZNetView nv = fp.GetComponentInParent<ZNetView>();
-                    bool hasFuel = nv != null && nv.IsValid() && nv.GetZDO().GetFloat(ZDOVars.s_fuel, 0f) > 0f;
-                    if (!fp.IsBurning() && !hasFuel)
-                        continue;
-                }
-                Piece piece = fp.GetComponentInParent<Piece>();
-                Vector3 tubCenter = piece != null ? piece.transform.position : fp.transform.position;
-                if (Utils.DistanceXZ(playerPos, tubCenter) <= radius && Mathf.Abs(playerPos.y - tubCenter.y) <= 2.2f)
-                    return true;
-            }
-            return false;
-        }
-    }
-
-    internal static class HotTubPatches
-    {
-        [HarmonyPatch(typeof(Fireplace), "Awake")]
-        [HarmonyPostfix]
-        private static void FireplaceAwakePostfix(Fireplace __instance) => HotTubTracker.RegisterFireplace(__instance);
-
-        [HarmonyPatch(typeof(Chair), nameof(Chair.Interact))]
-        [HarmonyPostfix]
-        private static void ChairInteractPostfix(Chair __instance, Humanoid human, bool __result)
-        {
-            if (__result && human == Player.m_localPlayer) HotTubTracker.SetSatChair(__instance);
-        }
-
-        [HarmonyPatch(typeof(SE_Rested), nameof(SE_Rested.CalculateComfortLevel), new[] { typeof(Player) })]
-        [HarmonyPostfix]
-        private static void CalculateComfortLevelPlayerPostfix(Player player, ref int __result)
-        {
-            ApplyHotTubComfort(player, ref __result);
-        }
-
-        [HarmonyPatch(typeof(SE_Rested), nameof(SE_Rested.CalculateComfortLevel), new[] { typeof(bool), typeof(Vector3) })]
-        [HarmonyPostfix]
-        private static void CalculateComfortLevelPosPostfix(ref int __result)
-        {
-            ApplyHotTubComfort(Player.m_localPlayer, ref __result);
-        }
-
-        private static void ApplyHotTubComfort(Player player, ref int __result)
-        {
-            if (!BaseAndCraftingQoLPlugin.HotTubBuffEnabled.Value || player == null || player != Player.m_localPlayer)
-                return;
-
-            int maxComfort = HotTubTracker.UpdateAndGetMaxComfort(player, __result);
-            if (HotTubTracker.IsPlayerInHotTub(player) && maxComfort > __result)
-                __result = maxComfort;
-        }
-    }
-    #endregion
-
-    #region 7. Fast Teleport
+    #region 6. Fast Teleport
     internal static class TeleportPatches
     {
         private static readonly MethodInfo GetFadeDelayMethod = AccessTools.Method(typeof(TeleportPatches), nameof(GetFadeDelay));
