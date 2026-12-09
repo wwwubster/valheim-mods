@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.15
+- Labeled screenshots by feature in `README.md`.
+
 ## 1.0.14
 - Added `## Screenshots` section below description in `README.md` (`fermenter_timer.png`).
 

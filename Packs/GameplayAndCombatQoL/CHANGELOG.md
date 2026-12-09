@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.13
+- Labeled screenshots by feature in `README.md`.
+
 ## 1.0.12
 - Moved all screenshots into a dedicated `## Screenshots` section below the description in `README.md`.
 

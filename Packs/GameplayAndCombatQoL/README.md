@@ -10,8 +10,10 @@
 
 ## Screenshots
 
+### Forsaken Power Selector
 ![Forsaken Power Selector](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/forsaken_power_selector.png)
 
+### Skill Recovery & Peak
 ![Skill Recovery and Peak](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/skill_recovery_peak.png)
 
 ## Part of a Modpack

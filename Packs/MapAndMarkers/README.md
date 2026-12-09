@@ -9,6 +9,7 @@
 
 ## Screenshots
 
+### Map Visuals & Markers
 ![Map And Markers](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/map_and_markers.png)
 
 ## Part of a Modpack
