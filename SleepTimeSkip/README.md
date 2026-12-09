@@ -7,3 +7,6 @@ Runs entirely on the server/host (`ZNet.IsServer()`)—clients do **not** need t
 - **1:1 Overnight Timer Progression**: Advances taming (`s_tameTimeLeft`) by the exact in-game night duration (~900s) alongside vanilla's `ZNet` time skip for Fermenters, Smelters, Beehives, Sap Collectors, Crops, Pickables, Breeding, and Eggs. Optional `SleepTimeMultiplier` (default `1.0`) lets you speed up all timers further if desired.
 
 Configurable via `BepInEx/config/com.wwwubster.sleeptimeskip.cfg` on the server.
+
+## Part of a Modpack
+Included in **[wwwubster's Server-Side QoL Pack](https://thunderstore.io/c/valheim/p/wwwubster/wwwubsters_Server_Side_QoL_Pack/)**.

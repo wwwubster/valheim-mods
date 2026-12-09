@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.9
+- Added link to `wwwubster's Server-Side QoL Pack` in `README.md`.
+
 ## 1.0.8
 - Fixed Partial/Majority Sleep immediately cancelling on the next frame: kept `EverybodyIsTryingToSleep` returning `true` while `Game.m_sleeping` is active instead of resetting `_partialSleepTimer` when `SleepStart` triggers.
 

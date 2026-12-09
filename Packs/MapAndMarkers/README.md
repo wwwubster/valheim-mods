@@ -8,3 +8,6 @@
 - **Ship Location Pins**: Auto-pins your ships, updates as you sail, and removes pins when dismantled/destroyed.
 
 ![Map And Markers](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/map_and_markers.png)
+
+## Part of a Modpack
+Included in **[wwwubster's Client-Side QoL Pack](https://thunderstore.io/c/valheim/p/wwwubster/wwwubsters_Client_Side_QoL_Pack/)**.

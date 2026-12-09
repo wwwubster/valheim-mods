@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.13
+- Added link to `wwwubster's Client-Side QoL Pack` in `README.md`.
+
 ## 1.0.12
 - Added Precision Pickaxe (`8_PrecisionMining`): when a pickaxe swing clips a crypt wall/floor and misses ore, applies a tight crosshair `SphereCastAll` fallback (`0.25m` radius) to hit recessed `MineRock5` chunks (e.g. Muddy Scrap Piles).
 

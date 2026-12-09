@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.11
+- Added link to `wwwubster's Client-Side QoL Pack` in `README.md`.
+
 ## 1.0.10
 - Changed `ProtectFreezing` default to `false` so Freezing death is enabled by default (can still be enabled in config).
 

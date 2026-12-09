@@ -13,7 +13,7 @@ namespace SleepTimeSkip
     {
         public const string PluginGuid = "com.wwwubster.sleeptimeskip";
         public const string PluginName = "Sleep Time Skip & Majority Sleep (Server-Side)";
-        public const string PluginVersion = "1.0.8";
+        public const string PluginVersion = "1.0.9";
 
         // 1. Sleep Time Skip
         internal static ConfigEntry<float> SleepTimeMultiplier;

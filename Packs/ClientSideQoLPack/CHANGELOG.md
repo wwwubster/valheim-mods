@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.2
+- Updated `wwwubster` mod dependencies to latest (`BaseAndCraftingQoL 1.0.13`, `GameplayAndCombatQoL 1.0.11`, `MapAndMarkers 1.0.11`).
+
 ## 1.0.1
 - Updated `wwwubster-BaseAndCraftingQoL` to `1.0.12` (adds Precision Pickaxe for recessed `MineRock5` ore/scrap chunks).
 

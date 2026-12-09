@@ -9,3 +9,6 @@
 - **Safe Idol Upgrade**: At the Forge of Potential, failed idol upgrades only consume the idol.
 - **Fast Teleport**: Removes artificial 2s fade delay and 8s distant-teleport minimum wait.
 - **Precision Pickaxe**: Tight crosshair fallback so pickaxe swings that clip crypt walls/floors still hit recessed `MineRock5` ore/scrap chunks.
+
+## Part of a Modpack
+Included in **[wwwubster's Client-Side QoL Pack](https://thunderstore.io/c/valheim/p/wwwubster/wwwubsters_Client_Side_QoL_Pack/)**.

@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.11
+- Added link to `wwwubster's Client-Side QoL Pack` in `README.md`.
+
 ## 1.0.10
 - Removed the `Only` buttons; clicking an eye toggles that marker category between visible and hidden, and double-clicking an eye hides all other marker categories.
 
