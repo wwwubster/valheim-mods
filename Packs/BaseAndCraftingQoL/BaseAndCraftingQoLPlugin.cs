@@ -15,7 +15,7 @@ namespace BaseAndCraftingQoL
     {
         public const string PluginGuid = "com.wwwubster.baseandcraftingqol";
         public const string PluginName = "Base And Crafting QoL";
-        public const string PluginVersion = "1.0.9";
+        public const string PluginVersion = "1.0.10";
 
         // 1. Base Optimizer
         internal static ConfigEntry<bool> BaseOptimizerEnabled;
@@ -269,6 +269,33 @@ namespace BaseAndCraftingQoL
                 || piece.GetComponentInChildren<Vagon>() != null || piece.GetComponentInParent<Vagon>() != null;
         }
 
+        [HarmonyPatch(typeof(Piece), "Awake")]
+        [HarmonyPostfix]
+        private static void PieceAwakePostfix(Piece __instance)
+        {
+            if (BaseAndCraftingQoLPlugin.DismantleVehiclesEnabled.Value && IsVehiclePiece(__instance))
+                __instance.m_canBeRemoved = true;
+        }
+
+        [HarmonyPatch(typeof(Piece), nameof(Piece.CanBeRemoved))]
+        [HarmonyPostfix]
+        private static void PieceCanBeRemovedPostfix(Piece __instance, ref bool __result)
+        {
+            if (!BaseAndCraftingQoLPlugin.DismantleVehiclesEnabled.Value || !IsVehiclePiece(__instance))
+                return;
+            Ship ship = __instance.GetComponentInChildren<Ship>() ?? __instance.GetComponentInParent<Ship>();
+            if (ship != null)
+            {
+                bool shipResult = true;
+                if (ShipCanBeRemovedPrefix(ship, ref shipResult) == false && !shipResult)
+                {
+                    __result = false;
+                    return;
+                }
+            }
+            __result = true;
+        }
+
         [HarmonyPatch(typeof(Player), "RemovePiece")]
         [HarmonyPrefix]
         private static void RemovePiecePrefix() => _isHammerRemoving = true;
@@ -509,7 +536,14 @@ namespace BaseAndCraftingQoL
         private static readonly MethodInfo GetFadeDelayMethod = AccessTools.Method(typeof(TeleportPatches), nameof(GetFadeDelay));
         private static readonly MethodInfo GetDistantWaitMethod = AccessTools.Method(typeof(TeleportPatches), nameof(GetDistantWait));
 
-        public static float GetFadeDelay() => BaseAndCraftingQoLPlugin.FastTeleportEnabled.Value ? BaseAndCraftingQoLPlugin.MinFadeDelay.Value : 2f;
+        public static float GetFadeDelay()
+        {
+            if (!BaseAndCraftingQoLPlugin.FastTeleportEnabled.Value)
+                return 2f;
+            if (Hud.instance != null && Hud.instance.m_loadingScreen != null && Hud.instance.m_loadingScreen.alpha < 0.99f)
+                return 2f;
+            return BaseAndCraftingQoLPlugin.MinFadeDelay.Value;
+        }
         public static float GetDistantWait() => BaseAndCraftingQoLPlugin.FastTeleportEnabled.Value ? BaseAndCraftingQoLPlugin.MinDistantWait.Value : 8f;
 
         [HarmonyPatch(typeof(Player), "UpdateTeleport")]

@@ -22,7 +22,7 @@ namespace MapAndMarkers
     {
         public const string PluginGuid = "com.wwwubster.mapandmarkers";
         public const string PluginName = "Map And Markers QoL";
-        public const string PluginVersion = "1.0.9";
+        public const string PluginVersion = "1.0.10";
 
         // Map Visuals
         internal static ConfigEntry<bool> MapVisualsEnabled;
@@ -152,6 +152,8 @@ namespace MapAndMarkers
         private TMP_Text _textModeLabel;
         private Sprite _eyeOpenSprite;
         private Sprite _eyeClosedSprite;
+        private float _lastClickTime = -10f;
+        private Minimap.PinType[] _lastClickTypes;
         private readonly List<(Minimap.PinType[] Types, Image Eye, Image Bg)> _eyeRows = new();
 
         public void Initialize(Minimap minimap)
@@ -173,7 +175,7 @@ namespace MapAndMarkers
             _eyeOpenSprite = CreateEyeSprite(crossed: false);
             _eyeClosedSprite = CreateEyeSprite(crossed: true);
 
-            // 1. Attach [Only] [Eye] directly to the left of each existing right-side pin icon
+            // 1. Attach [Eye] directly to the left of each existing right-side pin icon (double-click to hide all others)
             AttachSideControl(minimap.m_selectedIconDeath, new[] { Minimap.PinType.Death }, "Death");
             AttachSideControl(minimap.m_selectedIconBoss, new[] { Minimap.PinType.Boss }, "Boss");
             AttachSideControl(minimap.m_selectedIcon0, new[] { Minimap.PinType.Icon0 }, "Fire");
@@ -237,7 +239,7 @@ namespace MapAndMarkers
             float y = 60f;
             foreach (var (label, types) in extraGroups)
             {
-                var toggleBtn = CreateButton(_panelBody.transform, $"Toggle_{label}", 80f, 24f, new Color(0.15f, 0.15f, 0.18f, 0.95f), out TMP_Text rowLabel);
+                var toggleBtn = CreateButton(_panelBody.transform, $"Toggle_{label}", 130f, 24f, new Color(0.15f, 0.15f, 0.18f, 0.95f), out TMP_Text rowLabel);
                 SetTopLeft(toggleBtn.GetComponent<RectTransform>(), 6f, -y);
                 rowLabel.gameObject.SetActive(false);
                 Image toggleBg = toggleBtn.GetComponent<Image>();
@@ -249,7 +251,7 @@ namespace MapAndMarkers
                 iconRt.anchorMax = new Vector2(0f, 0.5f);
                 iconRt.pivot = new Vector2(0f, 0.5f);
                 iconRt.sizeDelta = new Vector2(18f, 18f);
-                iconRt.anchoredPosition = new Vector2(10f, 0f);
+                iconRt.anchoredPosition = new Vector2(14f, 0f);
 
                 Image iconImg = iconGo.GetComponent<Image>();
                 iconImg.preserveAspect = true;
@@ -267,7 +269,7 @@ namespace MapAndMarkers
                 eyeRt.anchorMax = new Vector2(1f, 0.5f);
                 eyeRt.pivot = new Vector2(1f, 0.5f);
                 eyeRt.sizeDelta = new Vector2(18f, 18f);
-                eyeRt.anchoredPosition = new Vector2(-10f, 0f);
+                eyeRt.anchoredPosition = new Vector2(-14f, 0f);
 
                 Image eyeImg = eyeGo.GetComponent<Image>();
                 eyeImg.preserveAspect = true;
@@ -275,13 +277,7 @@ namespace MapAndMarkers
                 eyeImg.sprite = _eyeOpenSprite;
 
                 Minimap.PinType[] capturedTypes = types;
-                toggleBtn.onClick.AddListener(() => ToggleGroup(capturedTypes));
-
-                var onlyBtn = CreateButton(_panelBody.transform, $"Only_{label}", 44f, 24f, new Color(0.22f, 0.20f, 0.14f, 0.95f), out TMP_Text onlyTxt);
-                SetTopLeft(onlyBtn.GetComponent<RectTransform>(), 90f, -y);
-                onlyTxt.text = "Only";
-                onlyTxt.fontSize = 12f;
-                onlyBtn.onClick.AddListener(() => SoloGroup(capturedTypes));
+                toggleBtn.onClick.AddListener(() => OnEyeClicked(capturedTypes));
 
                 _eyeRows.Add((types, eyeImg, toggleBg));
                 y += 28f;
@@ -303,11 +299,11 @@ namespace MapAndMarkers
             hRt.anchorMin = new Vector2(0f, 0.5f);
             hRt.anchorMax = new Vector2(0f, 0.5f);
             hRt.pivot = new Vector2(1f, 0.5f);
-            hRt.sizeDelta = new Vector2(72f, 24f);
+            hRt.sizeDelta = new Vector2(28f, 24f);
             hRt.anchoredPosition = new Vector2(-8f, 0f);
 
             var eyeBtn = CreateButton(holder.transform, $"EyeBtn_{label}", 26f, 22f, new Color(0.12f, 0.12f, 0.15f, 0.90f), out TMP_Text eyeTxt);
-            SetTopLeft(eyeBtn.GetComponent<RectTransform>(), 44f, -1f);
+            SetTopLeft(eyeBtn.GetComponent<RectTransform>(), 1f, -1f);
             eyeTxt.gameObject.SetActive(false);
             Image eyeBg = eyeBtn.GetComponent<Image>();
 
@@ -325,15 +321,24 @@ namespace MapAndMarkers
             eyeImg.raycastTarget = false;
             eyeImg.sprite = _eyeOpenSprite;
 
-            eyeBtn.onClick.AddListener(() => ToggleGroup(types));
-
-            var onlyBtn = CreateButton(holder.transform, $"OnlyBtn_{label}", 40f, 22f, new Color(0.22f, 0.20f, 0.14f, 0.90f), out TMP_Text onlyTxt);
-            SetTopLeft(onlyBtn.GetComponent<RectTransform>(), 0f, -1f);
-            onlyTxt.text = "Only";
-            onlyTxt.fontSize = 11f;
-            onlyBtn.onClick.AddListener(() => SoloGroup(types));
+            eyeBtn.onClick.AddListener(() => OnEyeClicked(types));
 
             _eyeRows.Add((types, eyeImg, eyeBg));
+        }
+
+        private void OnEyeClicked(Minimap.PinType[] types)
+        {
+            float now = Time.unscaledTime;
+            if (_lastClickTypes == types && now - _lastClickTime <= 0.38f)
+            {
+                _lastClickTime = -10f;
+                _lastClickTypes = null;
+                SoloGroup(types);
+                return;
+            }
+            _lastClickTime = now;
+            _lastClickTypes = types;
+            ToggleGroup(types);
         }
 
         private static Sprite CreateEyeSprite(bool crossed)

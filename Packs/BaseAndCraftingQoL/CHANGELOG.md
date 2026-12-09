@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.10
+- Fixed Dismantle Vehicles by setting `Piece.m_canBeRemoved = true` and patching `Piece.CanBeRemoved()` for both boats and carts.
+- Fixed Fast Teleport one-frame destination flash by waiting until `Hud.m_loadingScreen.alpha >= 0.99f` before moving the player.
+
 ## 1.0.9
 - Removed Hot Tub Max Comfort module since vanilla Valheim already grants comfort from lit Hot Tubs.
 

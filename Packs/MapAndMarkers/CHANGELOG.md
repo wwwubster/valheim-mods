@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.10
+- Removed the `Only` buttons; clicking an eye toggles that marker category between visible and hidden, and double-clicking an eye hides all other marker categories.
+
 ## 1.0.9
 - Moved eye / crossed-eye and `Only` visibility controls directly next to Valheim's existing right-side map pin icons (`Death`, `Boss`, `Fire`, `House`, `Hammer`, `Dot`, `Portal`).
 - Kept a compact top-right panel for `Text` mode, `All`/`None`, and the remaining markers (`Bed`, `Player`, `Quest`), with zoomed-in spoiler-free screenshot.
