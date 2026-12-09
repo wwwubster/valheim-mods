@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.8
+- Fixed Status DoT Survival so direct poison/elemental hits from enemies can still kill you; only status-effect DoT ticks (`SE_Poison`, `SE_Burning`, `SE_Smoke`, `SE_Frost` with no attacker) are clamped at 1 HP.
+
 ## 1.0.7
 - Updated Skill Recovery display in the Skills dialog to show `# (#)` with a clear space instead of `(Peak #)`.
 - Updated README screenshots (1080p dev character, spoiler-free blurred ability preview).

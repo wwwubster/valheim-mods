@@ -18,7 +18,7 @@ namespace GameplayAndCombatQoL
     {
         public const string PluginGuid = "com.wwwubster.gameplayandcombatqol";
         public const string PluginName = "Gameplay And Combat QoL";
-        public const string PluginVersion = "1.0.7";
+        public const string PluginVersion = "1.0.8";
 
         // 1. Forsaken Power Selector
         internal static ConfigEntry<bool> ForsakenEnabled;
@@ -623,6 +623,22 @@ namespace GameplayAndCombatQoL
     #region 4. Status DoT Survival
     internal static class StatusDotPatches
     {
+        private static bool _inStatusDot;
+
+        [HarmonyPatch(typeof(SE_Poison), nameof(SE_Poison.UpdateStatusEffect))]
+        [HarmonyPatch(typeof(SE_Burning), nameof(SE_Burning.UpdateStatusEffect))]
+        [HarmonyPatch(typeof(SE_Smoke), nameof(SE_Smoke.UpdateStatusEffect))]
+        [HarmonyPatch(typeof(SE_Frost), nameof(SE_Frost.UpdateStatusEffect))]
+        [HarmonyPrefix]
+        private static void StatusUpdatePrefix() => _inStatusDot = true;
+
+        [HarmonyPatch(typeof(SE_Poison), nameof(SE_Poison.UpdateStatusEffect))]
+        [HarmonyPatch(typeof(SE_Burning), nameof(SE_Burning.UpdateStatusEffect))]
+        [HarmonyPatch(typeof(SE_Smoke), nameof(SE_Smoke.UpdateStatusEffect))]
+        [HarmonyPatch(typeof(SE_Frost), nameof(SE_Frost.UpdateStatusEffect))]
+        [HarmonyPostfix]
+        private static void StatusUpdatePostfix() => _inStatusDot = false;
+
         private static bool IsProtectedStatusHit(HitData.HitType hitType) => hitType switch
         {
             HitData.HitType.Poisoned => GameplayAndCombatQoLPlugin.ProtectPoison.Value,
@@ -639,7 +655,8 @@ namespace GameplayAndCombatQoL
             if (!GameplayAndCombatQoLPlugin.StatusDotSurvivalEnabled.Value || __instance == null || __instance != Player.m_localPlayer || hit == null)
                 return true;
 
-            if (!IsProtectedStatusHit(hit.m_hitType))
+            // Only clamp actual status-effect DoT ticks, never direct enemy/poison hits
+            if (!_inStatusDot || !hit.m_attacker.IsNone() || !IsProtectedStatusHit(hit.m_hitType))
                 return true;
 
             float minHp = Math.Max(0.1f, GameplayAndCombatQoLPlugin.MinimumHP.Value);
