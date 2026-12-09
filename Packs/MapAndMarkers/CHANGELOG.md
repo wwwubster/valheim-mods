@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.8
+- Replaced marker text labels in the Map Visuals panel with a compact icon + eye / crossed-eye toggle and `Only` button (138px wide, zero text clutter).
+- Moved screenshot below description in `README.md`.
+
+## 1.0.7
+- Removed progression spoilers from `README.md` and renamed `Hildir` filter label to `Quest`.
+- Embedded in-game screenshot in `README.md`.
+
 ## 1.0.6
 - Fixed `MapVisualsBody` vertical layout (`childControlHeight = true` + explicit row heights) so all 10 marker rows (`Fire` through `Hildir`) fit compactly inside the map panel without overflowing off the bottom.
 

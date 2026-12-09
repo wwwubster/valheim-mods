@@ -150,7 +150,9 @@ namespace MapAndMarkers
         private GameObject _panelBody;
         private TMP_Text _headerToggleLabel;
         private TMP_Text _textModeLabel;
-        private readonly List<(string Label, Minimap.PinType[] Types, Image Icon, TMP_Text Text, Image Bg)> _rows = new();
+        private Sprite _eyeOpenSprite;
+        private Sprite _eyeClosedSprite;
+        private readonly List<(string Label, Minimap.PinType[] Types, Image Icon, Image Eye, Image Bg)> _rows = new();
 
         public void Initialize(Minimap minimap)
         {
@@ -168,6 +170,9 @@ namespace MapAndMarkers
             if (minimap.m_largeRoot == null)
                 return;
 
+            _eyeOpenSprite = CreateEyeSprite(crossed: false);
+            _eyeClosedSprite = CreateEyeSprite(crossed: true);
+
             var root = new GameObject("MapVisualsContainer", typeof(RectTransform));
             root.transform.SetParent(minimap.m_largeRoot.transform, false);
 
@@ -176,9 +181,9 @@ namespace MapAndMarkers
             rootRt.anchorMax = new Vector2(0f, 1f);
             rootRt.pivot = new Vector2(0f, 1f);
             rootRt.anchoredPosition = new Vector2(18f, -18f);
-            rootRt.sizeDelta = new Vector2(210f, 40f);
+            rootRt.sizeDelta = new Vector2(138f, 40f);
 
-            var headerBtn = CreateButton(root.transform, "MapVisualsHeader", 210f, 30f, new Color(0.10f, 0.10f, 0.12f, 0.92f), out _headerToggleLabel);
+            var headerBtn = CreateButton(root.transform, "MapVisualsHeader", 138f, 28f, new Color(0.10f, 0.10f, 0.12f, 0.92f), out _headerToggleLabel);
             var headerRt = headerBtn.GetComponent<RectTransform>();
             headerRt.anchorMin = new Vector2(0f, 1f);
             headerRt.anchorMax = new Vector2(0f, 1f);
@@ -193,31 +198,32 @@ namespace MapAndMarkers
             bodyRt.anchorMin = new Vector2(0f, 1f);
             bodyRt.anchorMax = new Vector2(0f, 1f);
             bodyRt.pivot = new Vector2(0f, 1f);
-            bodyRt.anchoredPosition = new Vector2(0f, -34f);
-            float bodyHeight = 68f + MapAndMarkersPlugin.MarkerGroups.Length * 30f + 4f;
-            bodyRt.sizeDelta = new Vector2(210f, bodyHeight);
+            bodyRt.anchoredPosition = new Vector2(0f, -32f);
+            float bodyHeight = 64f + MapAndMarkersPlugin.MarkerGroups.Length * 28f + 4f;
+            bodyRt.sizeDelta = new Vector2(138f, bodyHeight);
 
             _panelBody.GetComponent<Image>().color = new Color(0.06f, 0.06f, 0.08f, 0.90f);
 
-            var textModeBtn = CreateButton(_panelBody.transform, "TextModeBtn", 198f, 28f, new Color(0.18f, 0.18f, 0.22f, 0.95f), out _textModeLabel);
+            var textModeBtn = CreateButton(_panelBody.transform, "TextModeBtn", 126f, 26f, new Color(0.18f, 0.18f, 0.22f, 0.95f), out _textModeLabel);
             SetTopLeft(textModeBtn.GetComponent<RectTransform>(), 6f, -6f);
             textModeBtn.onClick.AddListener(CycleTextMode);
 
-            var showAllBtn = CreateButton(_panelBody.transform, "ShowAllBtn", 97f, 26f, new Color(0.16f, 0.28f, 0.18f, 0.95f), out TMP_Text showAllTxt);
-            SetTopLeft(showAllBtn.GetComponent<RectTransform>(), 6f, -38f);
-            showAllTxt.text = "Show All";
+            var showAllBtn = CreateButton(_panelBody.transform, "ShowAllBtn", 61f, 24f, new Color(0.16f, 0.28f, 0.18f, 0.95f), out TMP_Text showAllTxt);
+            SetTopLeft(showAllBtn.GetComponent<RectTransform>(), 6f, -36f);
+            showAllTxt.text = "All";
             showAllBtn.onClick.AddListener(() => SetAllMarkers(true));
 
-            var hideAllBtn = CreateButton(_panelBody.transform, "HideAllBtn", 97f, 26f, new Color(0.30f, 0.16f, 0.16f, 0.95f), out TMP_Text hideAllTxt);
-            SetTopLeft(hideAllBtn.GetComponent<RectTransform>(), 107f, -38f);
-            hideAllTxt.text = "Hide All";
+            var hideAllBtn = CreateButton(_panelBody.transform, "HideAllBtn", 61f, 24f, new Color(0.30f, 0.16f, 0.16f, 0.95f), out TMP_Text hideAllTxt);
+            SetTopLeft(hideAllBtn.GetComponent<RectTransform>(), 71f, -36f);
+            hideAllTxt.text = "None";
             hideAllBtn.onClick.AddListener(() => SetAllMarkers(false));
 
-            float y = 68f;
+            float y = 64f;
             foreach (var (label, types) in MapAndMarkersPlugin.MarkerGroups)
             {
-                var toggleBtn = CreateButton(_panelBody.transform, $"Toggle_{label}", 146f, 26f, new Color(0.15f, 0.15f, 0.18f, 0.95f), out TMP_Text rowLabel);
+                var toggleBtn = CreateButton(_panelBody.transform, $"Toggle_{label}", 78f, 24f, new Color(0.15f, 0.15f, 0.18f, 0.95f), out TMP_Text rowLabel);
                 SetTopLeft(toggleBtn.GetComponent<RectTransform>(), 6f, -y);
+                rowLabel.gameObject.SetActive(false);
                 Image toggleBg = toggleBtn.GetComponent<Image>();
 
                 var iconGo = new GameObject("Icon", typeof(RectTransform), typeof(Image));
@@ -227,7 +233,7 @@ namespace MapAndMarkers
                 iconRt.anchorMax = new Vector2(0f, 0.5f);
                 iconRt.pivot = new Vector2(0f, 0.5f);
                 iconRt.sizeDelta = new Vector2(18f, 18f);
-                iconRt.anchoredPosition = new Vector2(5f, 0f);
+                iconRt.anchoredPosition = new Vector2(10f, 0f);
 
                 Image iconImg = iconGo.GetComponent<Image>();
                 iconImg.preserveAspect = true;
@@ -238,26 +244,75 @@ namespace MapAndMarkers
                 iconImg.sprite = sprite;
                 iconImg.enabled = sprite != null;
 
-                RectTransform lblRt = rowLabel.rectTransform;
-                lblRt.offsetMin = new Vector2(28f, 0f);
-                lblRt.offsetMax = new Vector2(-4f, 0f);
-                rowLabel.alignment = TextAlignmentOptions.MidlineLeft;
-                rowLabel.text = label;
+                var eyeGo = new GameObject("EyeIcon", typeof(RectTransform), typeof(Image));
+                eyeGo.transform.SetParent(toggleBtn.transform, false);
+                var eyeRt = eyeGo.GetComponent<RectTransform>();
+                eyeRt.anchorMin = new Vector2(1f, 0.5f);
+                eyeRt.anchorMax = new Vector2(1f, 0.5f);
+                eyeRt.pivot = new Vector2(1f, 0.5f);
+                eyeRt.sizeDelta = new Vector2(18f, 18f);
+                eyeRt.anchoredPosition = new Vector2(-10f, 0f);
+
+                Image eyeImg = eyeGo.GetComponent<Image>();
+                eyeImg.preserveAspect = true;
+                eyeImg.raycastTarget = false;
+                eyeImg.sprite = _eyeOpenSprite;
 
                 Minimap.PinType[] capturedTypes = types;
                 toggleBtn.onClick.AddListener(() => ToggleGroup(capturedTypes));
 
-                var onlyBtn = CreateButton(_panelBody.transform, $"Only_{label}", 48f, 26f, new Color(0.22f, 0.20f, 0.14f, 0.95f), out TMP_Text onlyTxt);
-                SetTopLeft(onlyBtn.GetComponent<RectTransform>(), 156f, -y);
+                var onlyBtn = CreateButton(_panelBody.transform, $"Only_{label}", 44f, 24f, new Color(0.22f, 0.20f, 0.14f, 0.95f), out TMP_Text onlyTxt);
+                SetTopLeft(onlyBtn.GetComponent<RectTransform>(), 88f, -y);
                 onlyTxt.text = "Only";
                 onlyTxt.fontSize = 12f;
                 onlyBtn.onClick.AddListener(() => SoloGroup(capturedTypes));
 
-                _rows.Add((label, types, iconImg, rowLabel, toggleBg));
-                y += 30f;
+                _rows.Add((label, types, iconImg, eyeImg, toggleBg));
+                y += 28f;
             }
 
             _panelBody.SetActive(MapAndMarkersPlugin.PanelExpanded.Value);
+        }
+
+        private static Sprite CreateEyeSprite(bool crossed)
+        {
+            const int size = 24;
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            tex.filterMode = FilterMode.Bilinear;
+            var pixels = new Color32[size * size];
+            for (int i = 0; i < pixels.Length; i++)
+                pixels[i] = new Color32(0, 0, 0, 0);
+
+            Color32 col = crossed ? new Color32(190, 120, 120, 230) : new Color32(235, 240, 245, 255);
+            Color32 slashCol = new Color32(235, 95, 95, 255);
+
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float nx = (x - 11.5f) / 10.0f;
+                    float ny = (y - 11.5f) / 6.0f;
+                    float r = nx * nx + ny * ny;
+
+                    // Almond eye outline
+                    if (r >= 0.58f && r <= 1.02f)
+                        pixels[y * size + x] = col;
+
+                    // Pupil
+                    float dx = x - 11.5f;
+                    float dy = y - 11.5f;
+                    if (!crossed && (dx * dx + dy * dy) <= 9.0f)
+                        pixels[y * size + x] = col;
+
+                    // Diagonal cross-out slash
+                    if (crossed && Mathf.Abs(x - y) <= 1.4f && x >= 3 && x <= 20)
+                        pixels[y * size + x] = slashCol;
+                }
+            }
+
+            tex.SetPixels32(pixels);
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f));
         }
 
         private static void SetTopLeft(RectTransform rt, float x, float y)
@@ -401,11 +456,11 @@ namespace MapAndMarkers
                 _textModeLabel.text = $"Text: {modeStr}";
             }
 
-            foreach (var (_, types, icon, text, bg) in _rows)
+            foreach (var (_, types, icon, eye, bg) in _rows)
             {
                 bool active = IsGroupVisible(types);
                 bg.color = active ? new Color(0.18f, 0.24f, 0.18f, 0.95f) : new Color(0.12f, 0.12f, 0.14f, 0.70f);
-                text.color = active ? Color.white : new Color(0.55f, 0.55f, 0.55f, 0.85f);
+                eye.sprite = active ? _eyeOpenSprite : _eyeClosedSprite;
                 icon.color = active ? Color.white : new Color(0.45f, 0.45f, 0.45f, 0.65f);
             }
         }
