@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.7
+- Updated Skill Recovery display in the Skills dialog to show `# (#)` with a clear space instead of `(Peak #)`.
+- Updated README screenshots (1080p dev character, spoiler-free blurred ability preview).
+
 ## 1.0.4
 - Added `CHANGELOG.md` to package.
 

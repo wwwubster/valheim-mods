@@ -18,7 +18,7 @@ namespace GameplayAndCombatQoL
     {
         public const string PluginGuid = "com.wwwubster.gameplayandcombatqol";
         public const string PluginName = "Gameplay And Combat QoL";
-        public const string PluginVersion = "1.0.0";
+        public const string PluginVersion = "1.0.7";
 
         // 1. Forsaken Power Selector
         internal static ConfigEntry<bool> ForsakenEnabled;
@@ -771,7 +771,7 @@ namespace GameplayAndCombatQoL
                     Transform levelTf = Utils.FindChild(elem.transform, "leveltext");
                     TMP_Text levelText = levelTf != null ? levelTf.GetComponent<TMP_Text>() : null;
                     if (levelText != null)
-                        levelText.text = $"{currentInt} <color=#7fd4ff>(Peak {peakInt})</color>";
+                        levelText.text = $"{currentInt}\u00A0 <color=#7fd4ff>({peakInt})</color>";
 
                     UITooltip tooltip = elem.GetComponentInChildren<UITooltip>(true);
                     if (tooltip != null && TooltipTextField != null)
