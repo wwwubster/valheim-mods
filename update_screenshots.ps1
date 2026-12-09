@@ -66,7 +66,10 @@ for frame_dir in sorted(glob.glob(os.path.join(shots_dir, '_frames_*'))):
     frame_paths = sorted(glob.glob(os.path.join(frame_dir, '*.png')))
     if frame_paths:
         frames = [Image.open(p).resize((640, 360), Image.Resampling.LANCZOS).convert('P', palette=Image.Palette.ADAPTIVE, colors=128) for p in frame_paths]
-        frames[0].save(os.path.join(shots_dir, gif_name), save_all=True, append_images=frames[1:], duration=220, loop=0, optimize=True)
+        step_ms = 350 if 'attack_cancel' in gif_name else 550
+        durations = [step_ms] * len(frames)
+        durations[-1] = 1200
+        frames[0].save(os.path.join(shots_dir, gif_name), save_all=True, append_images=frames[1:], duration=durations, loop=0, optimize=True)
     shutil.rmtree(frame_dir, ignore_errors=True)
 
 for path in sorted(glob.glob(os.path.join(shots_dir, '*.png'))):
