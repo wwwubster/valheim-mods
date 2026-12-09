@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.14
+- Added `## Screenshots` section below description in `README.md` (`fermenter_timer.png`).
+
 ## 1.0.13
 - Added link to `wwwubster's Client-Side QoL Pack` in `README.md`.
 

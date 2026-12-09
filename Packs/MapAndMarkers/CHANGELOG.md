@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.12
+- Added `## Screenshots` section header below description in `README.md`.
+
 ## 1.0.11
 - Added link to `wwwubster's Client-Side QoL Pack` in `README.md`.
 
