@@ -15,7 +15,7 @@ namespace BaseAndCraftingQoL
     {
         public const string PluginGuid = "com.wwwubster.baseandcraftingqol";
         public const string PluginName = "Base And Crafting QoL";
-        public const string PluginVersion = "1.0.11";
+        public const string PluginVersion = "1.0.12";
 
         // 1. Base Optimizer
         internal static ConfigEntry<bool> BaseOptimizerEnabled;
@@ -50,6 +50,10 @@ namespace BaseAndCraftingQoL
         internal static ConfigEntry<float> MinFadeDelay;
         internal static ConfigEntry<float> MinDistantWait;
 
+        // 7. Precision Pickaxe
+        internal static ConfigEntry<bool> PrecisionMiningEnabled;
+        internal static ConfigEntry<float> PrecisionMiningRadius;
+
         private Harmony _harmony;
         private float _lightScanTimer;
 
@@ -82,6 +86,9 @@ namespace BaseAndCraftingQoL
             MinFadeDelay = Config.Bind("7_FastTeleport", "MinFadeDelay", 0.15f, "Initial delay (seconds) before moving to destination.");
             MinDistantWait = Config.Bind("7_FastTeleport", "MinDistantWait", 0.25f, "Minimum wait (seconds) on distant teleports.");
 
+            PrecisionMiningEnabled = Config.Bind("8_PrecisionMining", "Enabled", true, "When a pickaxe swing clips a wall/floor and misses ore, apply a tight aimed fallback hit to MineRock5 chunks in your crosshair.");
+            PrecisionMiningRadius = Config.Bind("8_PrecisionMining", "AimRadius", 0.25f, "Spherecast aim radius (m) for hitting recessed MineRock5 ore chunks.");
+
             _harmony = new Harmony(PluginGuid);
             _harmony.PatchAll(typeof(OptimizerPatches));
             _harmony.PatchAll(typeof(DismantlePatches));
@@ -89,6 +96,7 @@ namespace BaseAndCraftingQoL
             _harmony.PatchAll(typeof(FermenterPatches));
             _harmony.PatchAll(typeof(IdolUpgradePatches));
             _harmony.PatchAll(typeof(TeleportPatches));
+            _harmony.PatchAll(typeof(PrecisionMiningPatches));
 
             Logger.LogInfo($"{PluginName} v{PluginVersion} loaded.");
         }
@@ -595,6 +603,70 @@ namespace BaseAndCraftingQoL
                 {
                     _wasTeleporting = false;
                 }
+            }
+        }
+    }
+    #endregion
+
+    #region 7. Precision Pickaxe
+    internal static class PrecisionMiningPatches
+    {
+        private static readonly FieldInfo CharacterField = AccessTools.Field(typeof(Attack), "m_character");
+        private static readonly FieldInfo HitSetField = AccessTools.Field(typeof(Attack), "s_hitSet");
+
+        [HarmonyPatch(typeof(Attack), "DoMeleeAttack")]
+        [HarmonyPostfix]
+        private static void DoMeleeAttackPostfix(Attack __instance)
+        {
+            if (!BaseAndCraftingQoLPlugin.PrecisionMiningEnabled.Value || __instance == null)
+                return;
+
+            Player player = CharacterField?.GetValue(__instance) as Player;
+            if (player == null || player != Player.m_localPlayer)
+                return;
+
+            ItemDrop.ItemData weapon = __instance.GetWeapon();
+            if (weapon == null || weapon.m_shared == null || weapon.m_shared.m_damages.m_pickaxe <= 0f)
+                return;
+
+            // If the vanilla swing already hit a MineRock5/MineRock, do nothing.
+            if (HitSetField?.GetValue(null) is HashSet<GameObject> hitSet)
+            {
+                foreach (GameObject go in hitSet)
+                {
+                    if (go != null && (go.GetComponentInParent<MineRock5>() != null || go.GetComponentInParent<MineRock>() != null))
+                        return;
+                }
+            }
+
+            Vector3 origin = player.GetEyePoint();
+            Vector3 dir = GameCamera.instance != null ? GameCamera.instance.transform.forward : player.GetLookDir();
+            float range = Mathf.Max(1.8f, __instance.m_attackRange + 0.25f);
+            float radius = Mathf.Clamp(BaseAndCraftingQoLPlugin.PrecisionMiningRadius.Value, 0.1f, 0.6f);
+
+            RaycastHit[] hits = Physics.SphereCastAll(origin, radius, dir, range);
+            if (hits == null || hits.Length == 0)
+                return;
+
+            Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+            foreach (RaycastHit rh in hits)
+            {
+                if (rh.collider == null) continue;
+                MineRock5 rock5 = rh.collider.GetComponentInParent<MineRock5>();
+                if (rock5 == null) continue;
+
+                HitData hit = new HitData();
+                hit.m_damage = weapon.GetDamage();
+                hit.m_point = rh.point == Vector3.zero ? rh.collider.bounds.center : rh.point;
+                hit.m_dir = dir;
+                hit.m_hitCollider = rh.collider;
+                hit.m_toolTier = (short)weapon.m_shared.m_toolTier;
+                hit.SetAttacker(player);
+
+                rock5.Damage(hit);
+                __instance.m_hitEffect?.Create(hit.m_point, Quaternion.identity, rock5.transform);
+                player.RaiseSkill(weapon.m_shared.m_skillType, 1f);
+                return;
             }
         }
     }
