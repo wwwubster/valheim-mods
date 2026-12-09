@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.6
+- Fixed `MapVisualsBody` vertical layout (`childControlHeight = true` + explicit row heights) so all 10 marker rows (`Fire` through `Hildir`) fit compactly inside the map panel without overflowing off the bottom.
+
 ## 1.0.5
 - Added `CHANGELOG.md` to package.
 

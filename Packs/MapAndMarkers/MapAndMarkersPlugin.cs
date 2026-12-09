@@ -22,7 +22,7 @@ namespace MapAndMarkers
     {
         public const string PluginGuid = "com.wwwubster.mapandmarkers";
         public const string PluginName = "Map And Markers QoL";
-        public const string PluginVersion = "1.0.2";
+        public const string PluginVersion = "1.0.6";
 
         // Map Visuals
         internal static ConfigEntry<bool> MapVisualsEnabled;
@@ -186,7 +186,7 @@ namespace MapAndMarkers
             headerRt.anchoredPosition = Vector2.zero;
             headerBtn.onClick.AddListener(ToggleExpanded);
 
-            _panelBody = new GameObject("MapVisualsBody", typeof(RectTransform), typeof(Image), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
+            _panelBody = new GameObject("MapVisualsBody", typeof(RectTransform), typeof(Image));
             _panelBody.transform.SetParent(root.transform, false);
 
             var bodyRt = _panelBody.GetComponent<RectTransform>();
@@ -194,57 +194,30 @@ namespace MapAndMarkers
             bodyRt.anchorMax = new Vector2(0f, 1f);
             bodyRt.pivot = new Vector2(0f, 1f);
             bodyRt.anchoredPosition = new Vector2(0f, -34f);
-            bodyRt.sizeDelta = new Vector2(210f, 0f);
+            float bodyHeight = 68f + MapAndMarkersPlugin.MarkerGroups.Length * 30f + 4f;
+            bodyRt.sizeDelta = new Vector2(210f, bodyHeight);
 
             _panelBody.GetComponent<Image>().color = new Color(0.06f, 0.06f, 0.08f, 0.90f);
 
-            var layout = _panelBody.GetComponent<VerticalLayoutGroup>();
-            layout.padding = new RectOffset(6, 6, 6, 6);
-            layout.spacing = 4f;
-            layout.childControlWidth = true;
-            layout.childControlHeight = false;
-            layout.childForceExpandWidth = true;
-            layout.childForceExpandHeight = false;
-
-            var fitter = _panelBody.GetComponent<ContentSizeFitter>();
-            fitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
-            fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-
-            var textModeBtn = CreateLayoutButton(_panelBody.transform, "TextModeBtn", 28f, new Color(0.18f, 0.18f, 0.22f, 0.95f), out _textModeLabel);
+            var textModeBtn = CreateButton(_panelBody.transform, "TextModeBtn", 198f, 28f, new Color(0.18f, 0.18f, 0.22f, 0.95f), out _textModeLabel);
+            SetTopLeft(textModeBtn.GetComponent<RectTransform>(), 6f, -6f);
             textModeBtn.onClick.AddListener(CycleTextMode);
 
-            var quickRow = new GameObject("QuickRow", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
-            quickRow.transform.SetParent(_panelBody.transform, false);
-            quickRow.GetComponent<LayoutElement>().preferredHeight = 26f;
-            var qLayout = quickRow.GetComponent<HorizontalLayoutGroup>();
-            qLayout.spacing = 4f;
-            qLayout.childControlWidth = true;
-            qLayout.childControlHeight = true;
-            qLayout.childForceExpandWidth = true;
-            qLayout.childForceExpandHeight = true;
-
-            var showAllBtn = CreateButton(quickRow.transform, "ShowAllBtn", 96f, 26f, new Color(0.16f, 0.28f, 0.18f, 0.95f), out TMP_Text showAllTxt);
+            var showAllBtn = CreateButton(_panelBody.transform, "ShowAllBtn", 97f, 26f, new Color(0.16f, 0.28f, 0.18f, 0.95f), out TMP_Text showAllTxt);
+            SetTopLeft(showAllBtn.GetComponent<RectTransform>(), 6f, -38f);
             showAllTxt.text = "Show All";
             showAllBtn.onClick.AddListener(() => SetAllMarkers(true));
 
-            var hideAllBtn = CreateButton(quickRow.transform, "HideAllBtn", 96f, 26f, new Color(0.30f, 0.16f, 0.16f, 0.95f), out TMP_Text hideAllTxt);
+            var hideAllBtn = CreateButton(_panelBody.transform, "HideAllBtn", 97f, 26f, new Color(0.30f, 0.16f, 0.16f, 0.95f), out TMP_Text hideAllTxt);
+            SetTopLeft(hideAllBtn.GetComponent<RectTransform>(), 107f, -38f);
             hideAllTxt.text = "Hide All";
             hideAllBtn.onClick.AddListener(() => SetAllMarkers(false));
 
+            float y = 68f;
             foreach (var (label, types) in MapAndMarkersPlugin.MarkerGroups)
             {
-                var rowGo = new GameObject($"Row_{label}", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
-                rowGo.transform.SetParent(_panelBody.transform, false);
-                rowGo.GetComponent<LayoutElement>().preferredHeight = 26f;
-
-                var hLayout = rowGo.GetComponent<HorizontalLayoutGroup>();
-                hLayout.spacing = 4f;
-                hLayout.childControlWidth = false;
-                hLayout.childControlHeight = true;
-                hLayout.childForceExpandWidth = false;
-                hLayout.childForceExpandHeight = true;
-
-                var toggleBtn = CreateButton(rowGo.transform, $"Toggle_{label}", 146f, 26f, new Color(0.15f, 0.15f, 0.18f, 0.95f), out TMP_Text rowLabel);
+                var toggleBtn = CreateButton(_panelBody.transform, $"Toggle_{label}", 146f, 26f, new Color(0.15f, 0.15f, 0.18f, 0.95f), out TMP_Text rowLabel);
+                SetTopLeft(toggleBtn.GetComponent<RectTransform>(), 6f, -y);
                 Image toggleBg = toggleBtn.GetComponent<Image>();
 
                 var iconGo = new GameObject("Icon", typeof(RectTransform), typeof(Image));
@@ -274,15 +247,25 @@ namespace MapAndMarkers
                 Minimap.PinType[] capturedTypes = types;
                 toggleBtn.onClick.AddListener(() => ToggleGroup(capturedTypes));
 
-                var onlyBtn = CreateButton(rowGo.transform, $"Only_{label}", 48f, 26f, new Color(0.22f, 0.20f, 0.14f, 0.95f), out TMP_Text onlyTxt);
+                var onlyBtn = CreateButton(_panelBody.transform, $"Only_{label}", 48f, 26f, new Color(0.22f, 0.20f, 0.14f, 0.95f), out TMP_Text onlyTxt);
+                SetTopLeft(onlyBtn.GetComponent<RectTransform>(), 156f, -y);
                 onlyTxt.text = "Only";
                 onlyTxt.fontSize = 12f;
                 onlyBtn.onClick.AddListener(() => SoloGroup(capturedTypes));
 
                 _rows.Add((label, types, iconImg, rowLabel, toggleBg));
+                y += 30f;
             }
 
             _panelBody.SetActive(MapAndMarkersPlugin.PanelExpanded.Value);
+        }
+
+        private static void SetTopLeft(RectTransform rt, float x, float y)
+        {
+            rt.anchorMin = new Vector2(0f, 1f);
+            rt.anchorMax = new Vector2(0f, 1f);
+            rt.pivot = new Vector2(0f, 1f);
+            rt.anchoredPosition = new Vector2(x, y);
         }
 
         private void ToggleExpanded()
@@ -456,6 +439,10 @@ namespace MapAndMarkers
             {
                 txtGo = Instantiate(_minimap.m_biomeNameLarge.gameObject, go.transform, false);
                 txtGo.name = "Label";
+                var clonedLe = txtGo.GetComponent<LayoutElement>();
+                if (clonedLe != null) Destroy(clonedLe);
+                var clonedFitter = txtGo.GetComponent<ContentSizeFitter>();
+                if (clonedFitter != null) Destroy(clonedFitter);
                 tmp = txtGo.GetComponent<TMP_Text>();
             }
             else
