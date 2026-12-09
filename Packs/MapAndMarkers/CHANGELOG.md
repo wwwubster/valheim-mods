@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.9
+- Moved eye / crossed-eye and `Only` visibility controls directly next to Valheim's existing right-side map pin icons (`Death`, `Boss`, `Fire`, `House`, `Hammer`, `Dot`, `Portal`).
+- Kept a compact top-right panel for `Text` mode, `All`/`None`, and the remaining markers (`Bed`, `Player`, `Quest`), with zoomed-in spoiler-free screenshot.
+
 ## 1.0.8
 - Replaced marker text labels in the Map Visuals panel with a compact icon + eye / crossed-eye toggle and `Only` button (138px wide, zero text clutter).
 - Moved screenshot below description in `README.md`.
