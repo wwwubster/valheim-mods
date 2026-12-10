@@ -44,7 +44,7 @@ $preloader = "C:\Users\Eric\AppData\Roaming\r2modmanPlus-local\Valheim\profiles\
 $argList = "--doorstop-enable true --doorstop-target-assembly `"$preloader`" -savedir `"$saveDir`" -screen-width 1920 -screen-height 1080 -screen-fullscreen 0 -console"
 
 $proc = Start-Process -FilePath $valheimExe -ArgumentList $argList -WorkingDirectory "C:\Program Files (x86)\Steam\steamapps\common\Valheim" -PassThru
-$exited = $proc.WaitForExit(180000)
+$exited = $proc.WaitForExit(240000)
 if (-not $exited) {
     Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
     Start-Sleep -Seconds 2
@@ -61,14 +61,34 @@ import glob, os, shutil
 from PIL import Image
 
 shots_dir = r'C:\Users\Eric\ValheimMods\docs\screenshots'
+CROPS = {
+    'forsaken_power_selector.gif': (0, 0, 860, 480, 640),
+    'skill_recovery_peak.gif': (620, 140, 1300, 860, 520),
+    'map_and_markers.gif': (540, 80, 1820, 990, 640),
+    'dismantle_vehicles.gif': (320, 160, 1600, 920, 640),
+    'fermenter_timer.gif': (320, 160, 1600, 920, 640),
+    'smelter_overfill.gif': (320, 160, 1600, 920, 640),
+    'attack_cancel.gif': (320, 160, 1600, 920, 640),
+}
+
 for frame_dir in sorted(glob.glob(os.path.join(shots_dir, '_frames_*'))):
     gif_name = os.path.basename(frame_dir).replace('_frames_', '') + '.gif'
     frame_paths = sorted(glob.glob(os.path.join(frame_dir, '*.png')))
     if frame_paths:
-        frames = [Image.open(p).resize((640, 360), Image.Resampling.LANCZOS).convert('P', palette=Image.Palette.ADAPTIVE, colors=128) for p in frame_paths]
-        step_ms = 350 if 'attack_cancel' in gif_name else 550
-        durations = [step_ms] * len(frames)
-        durations[-1] = 1200
+        crop_cfg = CROPS.get(gif_name)
+        frames = []
+        for p in frame_paths:
+            im = Image.open(p)
+            if crop_cfg:
+                x1, y1, x2, y2, tw = crop_cfg
+                im = im.crop((x1, y1, x2, y2))
+                th = int(tw * (y2 - y1) / (x2 - x1))
+            else:
+                tw, th = 640, 360
+            frames.append(im.resize((tw, th), Image.Resampling.LANCZOS).convert('P', palette=Image.Palette.ADAPTIVE, colors=128))
+        durations = [110] * len(frames)
+        durations[0] = 500
+        durations[-1] = 1000
         frames[0].save(os.path.join(shots_dir, gif_name), save_all=True, append_images=frames[1:], duration=durations, loop=0, optimize=True)
     shutil.rmtree(frame_dir, ignore_errors=True)
 
