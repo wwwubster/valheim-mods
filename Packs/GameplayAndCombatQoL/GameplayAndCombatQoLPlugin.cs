@@ -18,7 +18,7 @@ namespace GameplayAndCombatQoL
     {
         public const string PluginGuid = "com.wwwubster.gameplayandcombatqol";
         public const string PluginName = "Gameplay And Combat QoL";
-        public const string PluginVersion = "1.0.18";
+        public const string PluginVersion = "1.0.19";
 
         // 1. Forsaken Power Selector
         internal static ConfigEntry<bool> ForsakenEnabled;
@@ -647,6 +647,7 @@ namespace GameplayAndCombatQoL
     {
         private static StatusEffect _currentStatusEffect;
         private static bool _savedAtMinHp;
+        private static bool _snappedToMinHp;
         private static readonly HashSet<StatusEffect> _lethalDots = new HashSet<StatusEffect>();
 
         [HarmonyPatch(typeof(SE_Poison), nameof(SE_Poison.UpdateStatusEffect))]
@@ -734,9 +735,22 @@ namespace GameplayAndCombatQoL
             {
                 hit.m_damage.Modify(maxAllowed / totalDamage);
                 _savedAtMinHp = true;
+                _snappedToMinHp = true;
             }
 
             return true;
+        }
+
+        [HarmonyPatch(typeof(Character), nameof(Character.ApplyDamage))]
+        [HarmonyPostfix]
+        private static void ApplyDamagePostfix(Character __instance)
+        {
+            if (!_snappedToMinHp || __instance == null || __instance != Player.m_localPlayer)
+                return;
+            _snappedToMinHp = false;
+            float minHp = Math.Max(0.1f, GameplayAndCombatQoLPlugin.MinimumHP.Value);
+            if (__instance.GetHealth() > minHp && __instance.GetHealth() < minHp + 0.05f)
+                __instance.SetHealth(minHp);
         }
     }
     #endregion

@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.13
+- Updated `wwwubster-GameplayAndCombatQoL` to `1.0.19`.
+
 ## 1.0.12
 - Updated `wwwubster-GameplayAndCombatQoL` to `1.0.18` (new Poison/Burning DoT hits after reaching 1 HP are now lethal).
 
