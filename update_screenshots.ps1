@@ -70,8 +70,8 @@ CROPS = {
     'smelter_overfill.gif': (320, 160, 1600, 920, 640),
     'attack_cancel.gif': (320, 160, 1600, 920, 640),
     'fast_teleport.gif': (320, 160, 1600, 920, 640),
-    'precision_pickaxe.gif': (320, 160, 1600, 920, 640),
-    'safe_idol_upgrade.gif': (260, 120, 1780, 960, 640),
+    'precision_pickaxe.gif': (320, 220, 1600, 960, 640),
+    'safe_idol_upgrade.gif': (160, 80, 1860, 1060, 640),
 }
 
 for frame_dir in sorted(glob.glob(os.path.join(shots_dir, '_frames_*'))):
