@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.19
+- Added `Safe Idol Upgrade`, `Fast Teleport`, and `Precision Pickaxe` action GIFs to `README.md`.
+
 ## 1.0.18
 - Ensured dismantled vehicles always play destruction/construction effects (`WearNTear.m_destroyedEffect` or `Piece.m_placeEffect` fallback) and updated `Dismantle Vehicles` GIF to show the destruction puff.
 

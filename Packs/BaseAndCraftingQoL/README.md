@@ -21,5 +21,14 @@
 ### Fermenter Timer
 ![Fermenter Timer](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/fermenter_timer.gif)
 
+### Safe Idol Upgrade
+![Safe Idol Upgrade](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/safe_idol_upgrade.gif)
+
+### Fast Teleport
+![Fast Teleport](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/fast_teleport.gif)
+
+### Precision Pickaxe
+![Precision Pickaxe](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/precision_pickaxe.gif)
+
 ## Part of a Modpack
 Included in **[wwwubster's Client-Side QoL Pack](https://thunderstore.io/c/valheim/p/wwwubster/wwwubsters_Client_Side_QoL_Pack/)**.

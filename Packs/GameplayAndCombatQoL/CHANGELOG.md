@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.16
+- Improved Attack Animation Cancel: immediately snaps `Animator` to `Movement` and engages `blocking` state on block-cancel instead of blending slowly, plus updated `attack_cancel.gif` to show mid-swing cancel into Block.
+
 ## 1.0.15
 - Updated `README.md` with sunny open-terrain action GIFs for all visual features (`Forsaken Power Selector`, `Attack Animation Cancel`, `Status DoT Survival`, `Skill Recovery & Peak`).
 

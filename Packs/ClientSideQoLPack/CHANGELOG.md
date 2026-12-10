@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.9
+- Updated `wwwubster-BaseAndCraftingQoL` (`1.0.19`) and `wwwubster-GameplayAndCombatQoL` (`1.0.16`).
+
+## 1.0.8
+- Updated `wwwubster-GameplayAndCombatQoL` to `1.0.16`.
+
 ## 1.0.7
 - Updated `wwwubster-BaseAndCraftingQoL` to `1.0.18`.
 

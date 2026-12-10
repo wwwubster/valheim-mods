@@ -18,7 +18,7 @@ namespace GameplayAndCombatQoL
     {
         public const string PluginGuid = "com.wwwubster.gameplayandcombatqol";
         public const string PluginName = "Gameplay And Combat QoL";
-        public const string PluginVersion = "1.0.11";
+        public const string PluginVersion = "1.0.16";
 
         // 1. Forsaken Power Selector
         internal static ConfigEntry<bool> ForsakenEnabled;
@@ -495,6 +495,7 @@ namespace GameplayAndCombatQoL
         private static readonly FieldInfo CurrentAttackField = AccessTools.Field(typeof(Humanoid), "m_currentAttack");
         private static readonly FieldInfo ZAnimField = AccessTools.Field(typeof(Character), "m_zanim");
         private static readonly FieldInfo AnimatorField = AccessTools.Field(typeof(Character), "m_animator");
+        private static readonly FieldInfo BlockingField = AccessTools.Field(typeof(Humanoid), "m_blocking");
         private static readonly FieldInfo CachedAttackField = AccessTools.Field(typeof(Player), "m_cachedAttack");
         private static readonly FieldInfo CachedFrameField = AccessTools.Field(typeof(Player), "m_cachedFrame");
         private static float _cancelGraceUntil;
@@ -533,9 +534,19 @@ namespace GameplayAndCombatQoL
                     CurrentAttackField.SetValue(__instance, null);
                 }
                 if (ZAnimField?.GetValue(__instance) is ZSyncAnimation zanim)
+                {
                     zanim.SetTrigger("attack_abort");
+                    if (GameplayAndCombatQoLPlugin.CancelOnBlock.Value && ZInput.GetButtonDown("Block"))
+                    {
+                        BlockingField?.SetValue(__instance, true);
+                        zanim.SetBool("blocking", true);
+                    }
+                }
                 if (AnimatorField?.GetValue(__instance) is Animator anim)
-                    anim.CrossFadeInFixedTime("Movement", 0.05f, 0);
+                {
+                    anim.Play("Movement", 0, 0f);
+                    anim.Update(0f);
+                }
                 CachedAttackField?.SetValue(__instance, false);
                 CachedFrameField?.SetValue(__instance, -1);
                 _cancelGraceUntil = Time.time + 0.35f;
