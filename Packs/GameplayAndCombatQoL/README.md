@@ -18,6 +18,9 @@
 ### Attack Animation Cancel
 ![Attack Animation Cancel](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/attack_cancel.gif)
 
+### Auto Re-equip After Swim
+![Auto Re-equip After Swim](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/auto_reequip_swim.gif)
+
 ### Status DoT Survival
 ![Status DoT Survival](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/status_dot_survival.gif)
 

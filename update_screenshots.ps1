@@ -72,6 +72,7 @@ CROPS = {
     'fast_teleport.gif': (320, 160, 1600, 920, 640),
     'precision_pickaxe.gif': (320, 220, 1600, 960, 640),
     'safe_idol_upgrade.gif': (120, 0, 1880, 1060, 640),
+    'auto_reequip_swim.gif': (320, 160, 1600, 920, 640),
 }
 
 for frame_dir in sorted(glob.glob(os.path.join(shots_dir, '_frames_*'))):

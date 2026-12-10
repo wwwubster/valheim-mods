@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.21
+- Added `Auto Re-equip After Swim` demo GIF to `README.md`.
+
 ## 1.0.20
 - Fixed Skill Recovery & Peak so temporary skill buffs (such as Forsaken powers) no longer inflate your tracked personal peak skill level.
 

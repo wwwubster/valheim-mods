@@ -6,8 +6,8 @@ A curated 100% client-side Valheim quality-of-life modpack combining `wwwubster`
 
 ### wwwubster QoL Packs
 - **BaseAndCraftingQoL** (`1.0.20`): Base frametime optimizer, dismantle boats/carts anywhere, smelter overfill, fermenter timer, safe idol upgrades, fast teleports, and precision pickaxe for recessed ore/scrap chunks.
-- **GameplayAndCombatQoL** (`1.0.17`): Inventory Forsaken Power selector (no spoilers), attack animation cancel, auto re-equip after swim, status DoT survival (`1 HP` floor, Freezing death enabled), and `3x` skill recovery with peak display.
-- **MapAndMarkers** (`1.0.16`): In-map marker text & eye-icon filter controls (double-click eye to isolate), auto-cross & grey out past death markers, anti-clutter portal pins, and ship location pins.
+- **GameplayAndCombatQoL** (`1.0.21`): Inventory Forsaken Power selector (no spoilers), attack animation cancel, auto re-equip after swim, status DoT survival (`1 HP` floor, Freezing death enabled), and `3x` skill recovery with peak display.
+- **MapAndMarkers** (`1.0.18`): Compact top-left marker text toggle (`Vanilla` / `Always Show` / `Hidden`), auto-cross & grey out past death markers, anti-clutter portal pins, and ship location pins.
 
 ### Community QoL Mods
 - **PlantEverything** (`Advize-PlantEverything`)
@@ -47,6 +47,9 @@ A curated 100% client-side Valheim quality-of-life modpack combining `wwwubster`
 
 ### Attack Animation Cancel
 ![Attack Animation Cancel](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/attack_cancel.gif)
+
+### Auto Re-equip After Swim
+![Auto Re-equip After Swim](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/auto_reequip_swim.gif)
 
 ### Status DoT Survival
 ![Status DoT Survival](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/status_dot_survival.gif)

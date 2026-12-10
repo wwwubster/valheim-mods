@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.17
+- Added `Auto Re-equip After Swim` demo GIF and updated `GameplayAndCombatQoL` to `1.0.21`.
+
 ## 1.0.16
 - Updated `wwwubster-GameplayAndCombatQoL` to `1.0.20` (temporary skill buffs no longer inflate peak skill tracking).
 
