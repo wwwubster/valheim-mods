@@ -5,9 +5,9 @@ A curated 100% client-side Valheim quality-of-life modpack combining `wwwubster`
 ## Included Mods
 
 ### wwwubster QoL Packs
-- **BaseAndCraftingQoL** (`1.0.12`): Base frametime optimizer, dismantle boats/carts anywhere, smelter overfill, fermenter timer, safe idol upgrades, fast teleports, and precision pickaxe for recessed ore/scrap chunks.
-- **GameplayAndCombatQoL** (`1.0.10`): Inventory Forsaken Power selector (no spoilers), attack animation cancel, auto re-equip after swim, status DoT survival (`1 HP` floor, Freezing death enabled), and `3x` skill recovery with peak display.
-- **MapAndMarkers** (`1.0.10`): In-map marker text & eye-icon filter controls (double-click eye to isolate), auto-cross & grey out past death markers, anti-clutter portal pins, and ship location pins.
+- **BaseAndCraftingQoL** (`1.0.20`): Base frametime optimizer, dismantle boats/carts anywhere, smelter overfill, fermenter timer, safe idol upgrades, fast teleports, and precision pickaxe for recessed ore/scrap chunks.
+- **GameplayAndCombatQoL** (`1.0.17`): Inventory Forsaken Power selector (no spoilers), attack animation cancel, auto re-equip after swim, status DoT survival (`1 HP` floor, Freezing death enabled), and `3x` skill recovery with peak display.
+- **MapAndMarkers** (`1.0.16`): In-map marker text & eye-icon filter controls (double-click eye to isolate), auto-cross & grey out past death markers, anti-clutter portal pins, and ship location pins.
 
 ### Community QoL Mods
 - **PlantEverything** (`Advize-PlantEverything`)
@@ -18,3 +18,38 @@ A curated 100% client-side Valheim quality-of-life modpack combining `wwwubster`
 - **EquipmentAndQuickSlots** (`RandyKnapp-EquipmentAndQuickSlots`)
 - **ShieldMeBruh** (`Vapok-ShieldMeBruh`)
 - **Dependencies**: `BepInExPack_Valheim`, `Jotunn`, `YamlDotNet`
+
+## Demos
+
+### Map Visuals & Markers
+![Map And Markers](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/map_and_markers.gif)
+
+### Dismantle Vehicles
+![Dismantle Vehicles](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/dismantle_vehicles.gif)
+
+### Smelter Overfill
+![Smelter Overfill](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/smelter_overfill.gif)
+
+### Fermenter Timer
+![Fermenter Timer](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/fermenter_timer.gif)
+
+### Safe Idol Upgrade
+![Safe Idol Upgrade](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/safe_idol_upgrade.gif)
+
+### Fast Teleport
+![Fast Teleport](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/fast_teleport.gif)
+
+### Precision Pickaxe
+![Precision Pickaxe](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/precision_pickaxe.gif)
+
+### Forsaken Power Selector
+![Forsaken Power Selector](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/forsaken_power_selector.gif)
+
+### Attack Animation Cancel
+![Attack Animation Cancel](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/attack_cancel.gif)
+
+### Status DoT Survival
+![Status DoT Survival](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/status_dot_survival.gif)
+
+### Skill Recovery & Peak
+![Skill Recovery and Peak](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/skill_recovery_peak.gif)

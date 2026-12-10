@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.16
+- Renamed `## Screenshots` section to `## Demos` in `README.md`.
+
 ## 1.0.15
 - Moved the map marker eye toggle badge into the top-left corner of each map icon.
 

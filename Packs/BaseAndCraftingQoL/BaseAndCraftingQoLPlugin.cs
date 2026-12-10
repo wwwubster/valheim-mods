@@ -15,7 +15,7 @@ namespace BaseAndCraftingQoL
     {
         public const string PluginGuid = "com.wwwubster.baseandcraftingqol";
         public const string PluginName = "Base And Crafting QoL";
-        public const string PluginVersion = "1.0.18";
+        public const string PluginVersion = "1.0.20";
 
         // 1. Base Optimizer
         internal static ConfigEntry<bool> BaseOptimizerEnabled;
@@ -537,7 +537,7 @@ namespace BaseAndCraftingQoL
             station.m_craftItemDoneFailEffects?.Create(player.transform.position, Quaternion.identity);
             string itemName = Localization.instance != null ? Localization.instance.Localize(upgradeItem.m_shared.m_name) : upgradeItem.m_shared.m_name;
             string idolName = Localization.instance != null ? Localization.instance.Localize(idolReq.m_resItem.m_itemData.m_shared.m_name) : idolReq.m_resItem.m_itemData.m_shared.m_name;
-            player.Message(MessageHud.MessageType.Center, $"Upgrade failed! {idolName} was consumed, {itemName} is safe.");
+            player.Message(MessageHud.MessageType.Center, "Idol upgrade failed! Idol consumed.");
             UpdateCraftingPanelMethod?.Invoke(__instance, new object[] { false });
             return false;
         }

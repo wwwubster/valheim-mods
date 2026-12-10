@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.17
+- Renamed `## Screenshots` section to `## Demos` in `README.md`.
+
 ## 1.0.16
 - Improved Attack Animation Cancel: immediately snaps `Animator` to `Movement` and engages `blocking` state on block-cancel instead of blending slowly, plus updated `attack_cancel.gif` to show mid-swing cancel into Block.
 

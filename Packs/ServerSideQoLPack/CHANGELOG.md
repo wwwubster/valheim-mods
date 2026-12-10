@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.3
+- Added `## Demos` section with `Majority Sleep` GIF to `README.md` and updated `ServerSleepTimeSkip` to `1.0.11`.
+
 ## 1.0.2
 - Updated `wwwubster-ServerSleepTimeSkip` dependency to `1.0.10`.
 

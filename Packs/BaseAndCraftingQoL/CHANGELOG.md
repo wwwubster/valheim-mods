@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.20
+- Simplified Safe Idol Upgrade failure message to `"Idol upgrade failed! Idol consumed."` and improved `Fast Teleport`, `Precision Pickaxe`, and `Safe Idol Upgrade` GIFs.
+
 ## 1.0.19
 - Added `Safe Idol Upgrade`, `Fast Teleport`, and `Precision Pickaxe` action GIFs to `README.md`.
 

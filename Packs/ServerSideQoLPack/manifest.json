@@ -1,10 +1,10 @@
 {
   "name": "wwwubsters_Server_Side_QoL_Pack",
-  "version_number": "1.0.2",
+  "version_number": "1.0.3",
   "website_url": "https://github.com/wwwubster/valheim-mods",
   "description": "wwwubster's Server-Side QoL Pack: 100% server-side Valheim QoL modpack (clients do not need to install anything).",
   "dependencies": [
     "denikson-BepInExPack_Valheim-5.4.2360",
-    "wwwubster-ServerSleepTimeSkip-1.0.10"
+    "wwwubster-ServerSleepTimeSkip-1.0.11"
   ]
 }

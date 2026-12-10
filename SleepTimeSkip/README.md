@@ -1,5 +1,7 @@
 # Sleep Time Skip & Majority Sleep (100% Server-Side)
 
+> *Part of **[wwwubster's Server-Side QoL Pack](https://thunderstore.io/c/valheim/p/wwwubster/wwwubsters_Server_Side_QoL_Pack/)**.*
+
 Runs entirely on the server/host (`ZNet.IsServer()`)—clients do **not** need to download this mod.
 
 ## Features
@@ -8,10 +10,7 @@ Runs entirely on the server/host (`ZNet.IsServer()`)—clients do **not** need t
 
 Configurable via `BepInEx/config/com.wwwubster.sleeptimeskip.cfg` on the server.
 
-## Screenshots
+## Demos
 
 ### Majority / Partial Sleep
 ![Majority Sleep](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/majority_sleep.gif)
-
-## Part of a Modpack
-Included in **[wwwubster's Server-Side QoL Pack](https://thunderstore.io/c/valheim/p/wwwubster/wwwubsters_Server_Side_QoL_Pack/)**.

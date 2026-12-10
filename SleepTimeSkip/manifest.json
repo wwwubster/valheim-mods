@@ -1,6 +1,6 @@
 {
   "name": "ServerSleepTimeSkip",
-  "version_number": "1.0.10",
+  "version_number": "1.0.11",
   "website_url": "https://github.com/wwwubster/valheim-mods",
   "description": "100% server-side mod: majority/percentage sleep voting with countdown, plus 1:1 overnight progression for taming and optional multiplier for fermenters, crops, bees, and breeding.",
   "dependencies": [

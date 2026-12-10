@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.11
+- Renamed `## Screenshots` section to `## Demos` in `README.md`.
+
 ## 1.0.10
 - Added `## Screenshots` section with `Majority / Partial Sleep` action GIF in `README.md`.
 

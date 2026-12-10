@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.11
+- Updated `wwwubster-BaseAndCraftingQoL` to `1.0.20`.
+
 ## 1.0.10
 - Updated `wwwubster-MapAndMarkers` to `1.0.15` (eye toggle badge in top-left corner of each map icon).
 

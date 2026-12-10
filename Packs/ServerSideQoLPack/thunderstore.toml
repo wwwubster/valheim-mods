@@ -4,14 +4,14 @@ schemaVersion = "0.0.1"
 [package]
 namespace = "wwwubster"
 name = "wwwubsters_Server_Side_QoL_Pack"
-versionNumber = "1.0.2"
+versionNumber = "1.0.3"
 description = "wwwubster's Server-Side QoL Pack: 100% server-side Valheim QoL modpack (clients do not need to install anything)."
 websiteUrl = "https://github.com/wwwubster/valheim-mods"
 containsNsfwContent = false
 
 [package.dependencies]
 denikson-BepInExPack_Valheim = "5.4.2360"
-wwwubster-ServerSleepTimeSkip = "1.0.10"
+wwwubster-ServerSleepTimeSkip = "1.0.11"
 
 [build]
 icon = "./icon.png"

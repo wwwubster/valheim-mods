@@ -1,5 +1,7 @@
 # Gameplay And Combat QoL
 
+> *Part of **[wwwubster's Client-Side QoL Pack](https://thunderstore.io/c/valheim/p/wwwubster/wwwubsters_Client_Side_QoL_Pack/)**.*
+
 100% client-side Valheim gameplay & combat QoL pack combining 5 modules (all toggleable in `BepInEx/config/com.wwwubster.gameplayandcombatqol.cfg`):
 
 - **Forsaken Power Selector**: Switch unlocked Forsaken Powers from your inventory (no spoilers) and activate even when encumbered or out of stamina.
@@ -8,7 +10,7 @@
 - **Status DoT Survival**: Clamps Poison, Burning, and Smoke DoT ticks at 1 HP so they never kill you (Freezing death remains enabled by default; configurable).
 - **Skill Recovery & Peak**: Tracks each skill's greatest ever level, boosts XP (`3x`) until recovered, and displays your peak in the Skills menu.
 
-## Screenshots
+## Demos
 
 ### Forsaken Power Selector
 ![Forsaken Power Selector](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/forsaken_power_selector.gif)
@@ -21,6 +23,3 @@
 
 ### Skill Recovery & Peak
 ![Skill Recovery and Peak](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/skill_recovery_peak.gif)
-
-## Part of a Modpack
-Included in **[wwwubster's Client-Side QoL Pack](https://thunderstore.io/c/valheim/p/wwwubster/wwwubsters_Client_Side_QoL_Pack/)**.

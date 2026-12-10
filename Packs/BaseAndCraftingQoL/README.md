@@ -1,5 +1,7 @@
 # Base And Crafting QoL
 
+> *Part of **[wwwubster's Client-Side QoL Pack](https://thunderstore.io/c/valheim/p/wwwubster/wwwubsters_Client_Side_QoL_Pack/)**.*
+
 100% client-side Valheim base & crafting QoL pack combining 7 modules (all toggleable in `BepInEx/config/com.wwwubster.baseandcraftingqol.cfg`):
 
 - **Base Frametime Optimizer**: Base light shadow budget, flicker culling, `WearNTear` stagger, smoke soft cap, and `ZNetScene` streaming limits.
@@ -10,7 +12,7 @@
 - **Fast Teleport**: Removes artificial 2s fade delay and 8s distant-teleport minimum wait.
 - **Precision Pickaxe**: Tight crosshair fallback so pickaxe swings that clip crypt walls/floors still hit recessed `MineRock5` ore/scrap chunks.
 
-## Screenshots
+## Demos
 
 ### Dismantle Vehicles
 ![Dismantle Vehicles](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/dismantle_vehicles.gif)
@@ -29,6 +31,3 @@
 
 ### Precision Pickaxe
 ![Precision Pickaxe](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/precision_pickaxe.gif)
-
-## Part of a Modpack
-Included in **[wwwubster's Client-Side QoL Pack](https://thunderstore.io/c/valheim/p/wwwubster/wwwubsters_Client_Side_QoL_Pack/)**.
