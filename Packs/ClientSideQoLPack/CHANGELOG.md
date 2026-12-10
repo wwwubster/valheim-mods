@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.16
+- Updated `wwwubster-GameplayAndCombatQoL` to `1.0.20` (temporary skill buffs no longer inflate peak skill tracking).
+
 ## 1.0.15
 - Updated `wwwubster-MapAndMarkers` to `1.0.18` (removed redundant marker eye toggles, kept top-left `Text` mode toggle).
 

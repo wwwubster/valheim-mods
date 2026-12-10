@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.20
+- Fixed Skill Recovery & Peak so temporary skill buffs (such as Forsaken powers) no longer inflate your tracked personal peak skill level.
+
 ## 1.0.19
 - Snapped clamped DoT survival HP to exact `MinimumHP` (`1.0`) post-damage so floating-point rounding doesn't display `2` on the HUD.
 

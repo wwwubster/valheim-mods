@@ -1,12 +1,12 @@
 {
   "name": "wwwubsters_Client_Side_QoL_Pack",
-  "version_number": "1.0.15",
+  "version_number": "1.0.16",
   "website_url": "https://github.com/wwwubster/valheim-mods",
   "description": "wwwubster's Client-Side QoL Pack: curated client-side Valheim QoL modpack combining BaseAndCraftingQoL, GameplayAndCombatQoL, MapAndMarkers, and community favorites.",
   "dependencies": [
     "denikson-BepInExPack_Valheim-5.4.2360",
     "wwwubster-BaseAndCraftingQoL-1.0.20",
-    "wwwubster-GameplayAndCombatQoL-1.0.19",
+    "wwwubster-GameplayAndCombatQoL-1.0.20",
     "wwwubster-MapAndMarkers-1.0.18",
     "Advize-PlantEverything-1.21.4",
     "Advize-PlantEasily-2.3.1",

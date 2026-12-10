@@ -18,7 +18,7 @@ namespace GameplayAndCombatQoL
     {
         public const string PluginGuid = "com.wwwubster.gameplayandcombatqol";
         public const string PluginName = "Gameplay And Combat QoL";
-        public const string PluginVersion = "1.0.19";
+        public const string PluginVersion = "1.0.20";
 
         // 1. Forsaken Power Selector
         internal static ConfigEntry<bool> ForsakenEnabled;
@@ -800,6 +800,16 @@ namespace GameplayAndCombatQoL
 
         private static Player GetOwnerPlayer(Skills skills) => SkillsPlayerField?.GetValue(skills) as Player;
 
+        private static float GetBaseSkillLevel(Skills skills, Skills.SkillType skillType)
+        {
+            if (skills != null && SkillDataField?.GetValue(skills) is Dictionary<Skills.SkillType, Skills.Skill> skillData &&
+                skillData.TryGetValue(skillType, out Skills.Skill skill) && skill != null)
+            {
+                return skill.m_level;
+            }
+            return 0f;
+        }
+
         [HarmonyPatch(typeof(Skills), nameof(Skills.LowerAllSkills))]
         [HarmonyPrefix]
         private static void LowerAllSkillsPrefix(Skills __instance)
@@ -824,7 +834,7 @@ namespace GameplayAndCombatQoL
             Player player = GetOwnerPlayer(__instance);
             if (player == null || player != Player.m_localPlayer) return;
 
-            float current = __instance.GetSkillLevel(skillType);
+            float current = GetBaseSkillLevel(__instance, skillType);
             float peak = PeakSkillStore.GetPeak(player, skillType, current);
             if (current < peak)
                 factor *= Math.Max(1f, GameplayAndCombatQoLPlugin.RecoveryXPMultiplier.Value);
@@ -837,7 +847,7 @@ namespace GameplayAndCombatQoL
             if (!GameplayAndCombatQoLPlugin.SkillRecoveryEnabled.Value) return;
             Player player = GetOwnerPlayer(__instance);
             if (player == null || player != Player.m_localPlayer) return;
-            PeakSkillStore.UpdatePeakIfHigher(player, skillType, __instance.GetSkillLevel(skillType));
+            PeakSkillStore.UpdatePeakIfHigher(player, skillType, GetBaseSkillLevel(__instance, skillType));
         }
 
         [HarmonyPatch(typeof(SkillsDialog), nameof(SkillsDialog.Setup))]
