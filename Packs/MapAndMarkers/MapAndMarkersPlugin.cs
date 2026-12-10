@@ -22,7 +22,7 @@ namespace MapAndMarkers
     {
         public const string PluginGuid = "com.wwwubster.mapandmarkers";
         public const string PluginName = "Map And Markers QoL";
-        public const string PluginVersion = "1.0.15";
+        public const string PluginVersion = "1.0.17";
 
         // Map Visuals
         internal static ConfigEntry<bool> MapVisualsEnabled;
@@ -184,22 +184,22 @@ namespace MapAndMarkers
             AttachSideControl(minimap.m_selectedIcon3, new[] { Minimap.PinType.Icon3 }, "Dot");
             AttachSideControl(minimap.m_selectedIcon4, new[] { Minimap.PinType.Icon4 }, "Portal");
 
-            // 2. Compact top-right bar for Text Mode, All/None, and the 3 markers not in the right palette (Bed, Player, Quest)
+            // 2. Compact top-left bar for Text Mode, All/None, and the 3 markers not in the right palette (Bed, Player, Quest)
             var root = new GameObject("MapVisualsContainer", typeof(RectTransform));
             root.transform.SetParent(minimap.m_largeRoot.transform, false);
 
             var rootRt = root.GetComponent<RectTransform>();
-            rootRt.anchorMin = new Vector2(1f, 1f);
-            rootRt.anchorMax = new Vector2(1f, 1f);
-            rootRt.pivot = new Vector2(1f, 1f);
-            rootRt.anchoredPosition = new Vector2(-14f, -14f);
+            rootRt.anchorMin = new Vector2(0f, 1f);
+            rootRt.anchorMax = new Vector2(0f, 1f);
+            rootRt.pivot = new Vector2(0f, 1f);
+            rootRt.anchoredPosition = new Vector2(14f, -14f);
             rootRt.sizeDelta = new Vector2(142f, 40f);
 
             var headerBtn = CreateButton(root.transform, "MapVisualsHeader", 142f, 26f, new Color(0.10f, 0.10f, 0.12f, 0.92f), out _headerToggleLabel);
             var headerRt = headerBtn.GetComponent<RectTransform>();
-            headerRt.anchorMin = new Vector2(1f, 1f);
-            headerRt.anchorMax = new Vector2(1f, 1f);
-            headerRt.pivot = new Vector2(1f, 1f);
+            headerRt.anchorMin = new Vector2(0f, 1f);
+            headerRt.anchorMax = new Vector2(0f, 1f);
+            headerRt.pivot = new Vector2(0f, 1f);
             headerRt.anchoredPosition = Vector2.zero;
             headerBtn.onClick.AddListener(ToggleExpanded);
 
@@ -207,9 +207,9 @@ namespace MapAndMarkers
             _panelBody.transform.SetParent(root.transform, false);
 
             var bodyRt = _panelBody.GetComponent<RectTransform>();
-            bodyRt.anchorMin = new Vector2(1f, 1f);
-            bodyRt.anchorMax = new Vector2(1f, 1f);
-            bodyRt.pivot = new Vector2(1f, 1f);
+            bodyRt.anchorMin = new Vector2(0f, 1f);
+            bodyRt.anchorMax = new Vector2(0f, 1f);
+            bodyRt.pivot = new Vector2(0f, 1f);
             bodyRt.anchoredPosition = new Vector2(0f, -30f);
             bodyRt.sizeDelta = new Vector2(142f, 148f);
 

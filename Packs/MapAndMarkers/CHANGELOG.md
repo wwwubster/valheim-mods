@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.17
+- Moved the `Map Visuals` menu to the top-left corner of the large map so it no longer covers the Biome name or right-side pin icons.
+
 ## 1.0.16
 - Renamed `## Screenshots` section to `## Demos` in `README.md`.
 

@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.14
+- Updated `wwwubster-MapAndMarkers` to `1.0.17` (moved `Map Visuals` menu to top-left so it doesn't cover the Biome name).
+
 ## 1.0.13
 - Updated `wwwubster-GameplayAndCombatQoL` to `1.0.19`.
 
