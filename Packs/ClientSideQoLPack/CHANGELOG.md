@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.15
+- Updated `wwwubster-MapAndMarkers` to `1.0.18` (removed redundant marker eye toggles, kept top-left `Text` mode toggle).
+
 ## 1.0.14
 - Updated `wwwubster-MapAndMarkers` to `1.0.17` (moved `Map Visuals` menu to top-left so it doesn't cover the Biome name).
 

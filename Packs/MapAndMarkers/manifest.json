@@ -1,6 +1,6 @@
 {
   "name": "MapAndMarkers",
-  "version_number": "1.0.17",
+  "version_number": "1.0.18",
   "website_url": "https://github.com/wwwubster/valheim-mods",
   "description": "All-in-one client-side map QoL: in-map marker text & filter panel, auto-cross & grey out past death markers, anti-clutter portal pins, and ship location pins.",
   "dependencies": [

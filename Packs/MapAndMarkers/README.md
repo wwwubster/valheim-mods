@@ -4,7 +4,7 @@
 
 100% client-side Valheim map & marker QoL pack combining 4 modules (all toggleable in `BepInEx/config/com.wwwubster.mapandmarkers.cfg`):
 
-- **Map Visuals**: In-map controls on the large map — toggle marker text (`Vanilla` / `Always Show` / `Always Hide`), click the eye icon beside any marker type to show/hide it, double-click an eye to hide all others, or use `All` / `None`.
+- **Map Text Toggle**: Compact button in the top-left corner of the large map to cycle marker text visibility (`Vanilla` / `Always Show` / `Hidden`).
 - **Cross Death Pin**: Automatically crosses out and greys out old death markers once cleared; keeps only the latest death marker bright white.
 - **Auto Portal Pins**: Automatically adds and updates map pins for portals and clusters nearby portals to avoid base clutter.
 - **Ship Pins**: Displays your discovered ships on the map.

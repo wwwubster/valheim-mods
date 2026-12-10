@@ -22,26 +22,11 @@ namespace MapAndMarkers
     {
         public const string PluginGuid = "com.wwwubster.mapandmarkers";
         public const string PluginName = "Map And Markers QoL";
-        public const string PluginVersion = "1.0.17";
+        public const string PluginVersion = "1.0.18";
 
-        // Map Visuals
+        // Map Text Toggle
         internal static ConfigEntry<bool> MapVisualsEnabled;
         internal static ConfigEntry<PinTextMode> TextMode;
-        internal static ConfigEntry<bool> PanelExpanded;
-        internal static readonly Dictionary<Minimap.PinType, ConfigEntry<bool>> PinVisibilityConfigs = new();
-        internal static readonly (string Label, Minimap.PinType[] Types)[] MarkerGroups =
-        {
-            ("Fire", new[] { Minimap.PinType.Icon0 }),
-            ("House", new[] { Minimap.PinType.Icon1 }),
-            ("Hammer", new[] { Minimap.PinType.Icon2 }),
-            ("Dot", new[] { Minimap.PinType.Icon3 }),
-            ("Portal", new[] { Minimap.PinType.Icon4 }),
-            ("Death", new[] { Minimap.PinType.Death }),
-            ("Bed", new[] { Minimap.PinType.Bed }),
-            ("Boss", new[] { Minimap.PinType.Boss }),
-            ("Player", new[] { Minimap.PinType.Player }),
-            ("Quest", new[] { Minimap.PinType.Hildir1, Minimap.PinType.Hildir2, Minimap.PinType.Hildir3 })
-        };
 
         // Cross Death Pin
         internal static ConfigEntry<bool> CrossDeathPinEnabled;
@@ -66,16 +51,9 @@ namespace MapAndMarkers
 
         private void Awake()
         {
-            // 1. Map Visuals
-            MapVisualsEnabled = Config.Bind("1_MapVisuals", "Enabled", true, "Enable in-map marker text & filter panel.");
+            // 1. Map Text Toggle
+            MapVisualsEnabled = Config.Bind("1_MapVisuals", "Enabled", true, "Enable in-map marker text toggle button.");
             TextMode = Config.Bind("1_MapVisuals", "MarkerTextMode", PinTextMode.Vanilla, "Marker text mode: Vanilla, AlwaysShow, or AlwaysHide.");
-            PanelExpanded = Config.Bind("1_MapVisuals", "PanelExpanded", true, "Start Map Visuals panel expanded on large map.");
-            foreach (var (label, types) in MarkerGroups)
-            {
-                ConfigEntry<bool> entry = Config.Bind("1_MapVisuals_Markers", $"Show_{label}", true, $"Show {label} markers.");
-                foreach (Minimap.PinType type in types)
-                    PinVisibilityConfigs[type] = entry;
-            }
 
             // 2. Cross Death Pin
             CrossDeathPinEnabled = Config.Bind("2_CrossDeathPin", "Enabled", true, "Auto-cross death pins when headstones are cleared and grey out past death markers.");
@@ -138,23 +116,14 @@ namespace MapAndMarkers
         public static readonly FieldInfo PinsField = AccessTools.Field(typeof(Minimap), "m_pins");
         public static readonly FieldInfo UpdateRequiredField = AccessTools.Field(typeof(Minimap), "m_pinUpdateRequired");
         public static readonly FieldInfo DeathPinField = AccessTools.Field(typeof(Minimap), "m_deathPin");
-        public static readonly FieldInfo VisibleIconTypesField = AccessTools.Field(typeof(Minimap), "m_visibleIconTypes");
         public static readonly FieldInfo ShowNamesZoomField = AccessTools.Field(typeof(Minimap), "m_showNamesZoom");
-        public static readonly MethodInfo GetSpriteMethod = AccessTools.Method(typeof(Minimap), "GetSprite", new[] { typeof(Minimap.PinType) });
     }
 
     internal class MapVisualsUI : MonoBehaviour
     {
         private Minimap _minimap;
         private float _vanillaShowNamesZoom = 0.25f;
-        private GameObject _panelBody;
-        private TMP_Text _headerToggleLabel;
         private TMP_Text _textModeLabel;
-        private Sprite _eyeOpenSprite;
-        private Sprite _eyeClosedSprite;
-        private float _lastClickTime = -10f;
-        private Minimap.PinType[] _lastClickTypes;
-        private readonly List<(Minimap.PinType[] Types, Image Eye, Image Bg)> _eyeRows = new();
 
         public void Initialize(Minimap minimap)
         {
@@ -172,231 +141,13 @@ namespace MapAndMarkers
             if (minimap.m_largeRoot == null)
                 return;
 
-            _eyeOpenSprite = CreateEyeSprite(crossed: false);
-            _eyeClosedSprite = CreateEyeSprite(crossed: true);
-
-            // 1. Attach [Eye] directly to the left of each existing right-side pin icon (double-click to hide all others)
-            AttachSideControl(minimap.m_selectedIconDeath, new[] { Minimap.PinType.Death }, "Death");
-            AttachSideControl(minimap.m_selectedIconBoss, new[] { Minimap.PinType.Boss }, "Boss");
-            AttachSideControl(minimap.m_selectedIcon0, new[] { Minimap.PinType.Icon0 }, "Fire");
-            AttachSideControl(minimap.m_selectedIcon1, new[] { Minimap.PinType.Icon1 }, "House");
-            AttachSideControl(minimap.m_selectedIcon2, new[] { Minimap.PinType.Icon2 }, "Hammer");
-            AttachSideControl(minimap.m_selectedIcon3, new[] { Minimap.PinType.Icon3 }, "Dot");
-            AttachSideControl(minimap.m_selectedIcon4, new[] { Minimap.PinType.Icon4 }, "Portal");
-
-            // 2. Compact top-left bar for Text Mode, All/None, and the 3 markers not in the right palette (Bed, Player, Quest)
-            var root = new GameObject("MapVisualsContainer", typeof(RectTransform));
-            root.transform.SetParent(minimap.m_largeRoot.transform, false);
-
-            var rootRt = root.GetComponent<RectTransform>();
-            rootRt.anchorMin = new Vector2(0f, 1f);
-            rootRt.anchorMax = new Vector2(0f, 1f);
-            rootRt.pivot = new Vector2(0f, 1f);
-            rootRt.anchoredPosition = new Vector2(14f, -14f);
-            rootRt.sizeDelta = new Vector2(142f, 40f);
-
-            var headerBtn = CreateButton(root.transform, "MapVisualsHeader", 142f, 26f, new Color(0.10f, 0.10f, 0.12f, 0.92f), out _headerToggleLabel);
-            var headerRt = headerBtn.GetComponent<RectTransform>();
-            headerRt.anchorMin = new Vector2(0f, 1f);
-            headerRt.anchorMax = new Vector2(0f, 1f);
-            headerRt.pivot = new Vector2(0f, 1f);
-            headerRt.anchoredPosition = Vector2.zero;
-            headerBtn.onClick.AddListener(ToggleExpanded);
-
-            _panelBody = new GameObject("MapVisualsBody", typeof(RectTransform), typeof(Image));
-            _panelBody.transform.SetParent(root.transform, false);
-
-            var bodyRt = _panelBody.GetComponent<RectTransform>();
-            bodyRt.anchorMin = new Vector2(0f, 1f);
-            bodyRt.anchorMax = new Vector2(0f, 1f);
-            bodyRt.pivot = new Vector2(0f, 1f);
-            bodyRt.anchoredPosition = new Vector2(0f, -30f);
-            bodyRt.sizeDelta = new Vector2(142f, 148f);
-
-            _panelBody.GetComponent<Image>().color = new Color(0.06f, 0.06f, 0.08f, 0.90f);
-
-            var textModeBtn = CreateButton(_panelBody.transform, "TextModeBtn", 130f, 24f, new Color(0.18f, 0.18f, 0.22f, 0.95f), out _textModeLabel);
-            SetTopLeft(textModeBtn.GetComponent<RectTransform>(), 6f, -6f);
+            var textModeBtn = CreateButton(minimap.m_largeRoot.transform, "TextModeBtn", 142f, 26f, new Color(0.10f, 0.10f, 0.12f, 0.92f), out _textModeLabel);
+            var btnRt = textModeBtn.GetComponent<RectTransform>();
+            btnRt.anchorMin = new Vector2(0f, 1f);
+            btnRt.anchorMax = new Vector2(0f, 1f);
+            btnRt.pivot = new Vector2(0f, 1f);
+            btnRt.anchoredPosition = new Vector2(14f, -14f);
             textModeBtn.onClick.AddListener(CycleTextMode);
-
-            var showAllBtn = CreateButton(_panelBody.transform, "ShowAllBtn", 63f, 22f, new Color(0.16f, 0.28f, 0.18f, 0.95f), out TMP_Text showAllTxt);
-            SetTopLeft(showAllBtn.GetComponent<RectTransform>(), 6f, -34f);
-            showAllTxt.text = "All";
-            showAllBtn.onClick.AddListener(() => SetAllMarkers(true));
-
-            var hideAllBtn = CreateButton(_panelBody.transform, "HideAllBtn", 63f, 22f, new Color(0.30f, 0.16f, 0.16f, 0.95f), out TMP_Text hideAllTxt);
-            SetTopLeft(hideAllBtn.GetComponent<RectTransform>(), 73f, -34f);
-            hideAllTxt.text = "None";
-            hideAllBtn.onClick.AddListener(() => SetAllMarkers(false));
-
-            var extraGroups = new (string Label, Minimap.PinType[] Types)[]
-            {
-                ("Bed", new[] { Minimap.PinType.Bed }),
-                ("Player", new[] { Minimap.PinType.Player }),
-                ("Quest", new[] { Minimap.PinType.Hildir1, Minimap.PinType.Hildir2, Minimap.PinType.Hildir3 })
-            };
-
-            float y = 60f;
-            foreach (var (label, types) in extraGroups)
-            {
-                var toggleBtn = CreateButton(_panelBody.transform, $"Toggle_{label}", 130f, 24f, new Color(0.15f, 0.15f, 0.18f, 0.95f), out TMP_Text rowLabel);
-                SetTopLeft(toggleBtn.GetComponent<RectTransform>(), 6f, -y);
-                rowLabel.gameObject.SetActive(false);
-                Image toggleBg = toggleBtn.GetComponent<Image>();
-
-                var iconGo = new GameObject("Icon", typeof(RectTransform), typeof(Image));
-                iconGo.transform.SetParent(toggleBtn.transform, false);
-                var iconRt = iconGo.GetComponent<RectTransform>();
-                iconRt.anchorMin = new Vector2(0f, 0.5f);
-                iconRt.anchorMax = new Vector2(0f, 0.5f);
-                iconRt.pivot = new Vector2(0f, 0.5f);
-                iconRt.sizeDelta = new Vector2(18f, 18f);
-                iconRt.anchoredPosition = new Vector2(14f, 0f);
-
-                Image iconImg = iconGo.GetComponent<Image>();
-                iconImg.preserveAspect = true;
-                iconImg.raycastTarget = false;
-                Sprite sprite = MinimapReflection.GetSpriteMethod != null
-                    ? MinimapReflection.GetSpriteMethod.Invoke(_minimap, new object[] { types[0] }) as Sprite
-                    : null;
-                iconImg.sprite = sprite;
-                iconImg.enabled = sprite != null;
-
-                var eyeGo = new GameObject("EyeIcon", typeof(RectTransform), typeof(Image));
-                eyeGo.transform.SetParent(toggleBtn.transform, false);
-                var eyeRt = eyeGo.GetComponent<RectTransform>();
-                eyeRt.anchorMin = new Vector2(1f, 0.5f);
-                eyeRt.anchorMax = new Vector2(1f, 0.5f);
-                eyeRt.pivot = new Vector2(1f, 0.5f);
-                eyeRt.sizeDelta = new Vector2(18f, 18f);
-                eyeRt.anchoredPosition = new Vector2(-14f, 0f);
-
-                Image eyeImg = eyeGo.GetComponent<Image>();
-                eyeImg.preserveAspect = true;
-                eyeImg.raycastTarget = false;
-                eyeImg.sprite = _eyeOpenSprite;
-
-                Minimap.PinType[] capturedTypes = types;
-                toggleBtn.onClick.AddListener(() => OnEyeClicked(capturedTypes));
-
-                _eyeRows.Add((types, eyeImg, toggleBg));
-                y += 28f;
-            }
-
-            _panelBody.SetActive(MapAndMarkersPlugin.PanelExpanded.Value);
-        }
-
-        private void AttachSideControl(Image selectedIcon, Minimap.PinType[] types, string label)
-        {
-            if (selectedIcon == null)
-                return;
-
-            Transform anchor = selectedIcon.transform.parent != null ? selectedIcon.transform.parent : selectedIcon.transform;
-
-            var holder = new GameObject($"MapVisualsSide_{label}", typeof(RectTransform));
-            holder.transform.SetParent(anchor, false);
-            var hRt = holder.GetComponent<RectTransform>();
-            hRt.anchorMin = new Vector2(0f, 1f);
-            hRt.anchorMax = new Vector2(0f, 1f);
-            hRt.pivot = new Vector2(0f, 1f);
-            hRt.sizeDelta = new Vector2(18f, 18f);
-            hRt.anchoredPosition = new Vector2(-2f, 2f);
-
-            var eyeBtn = CreateButton(holder.transform, $"EyeBtn_{label}", 18f, 18f, new Color(0.10f, 0.10f, 0.13f, 0.88f), out TMP_Text eyeTxt);
-            SetTopLeft(eyeBtn.GetComponent<RectTransform>(), 0f, 0f);
-            eyeTxt.gameObject.SetActive(false);
-            Image eyeBg = eyeBtn.GetComponent<Image>();
-
-            var eyeGo = new GameObject("EyeIcon", typeof(RectTransform), typeof(Image));
-            eyeGo.transform.SetParent(eyeBtn.transform, false);
-            var eyeRt = eyeGo.GetComponent<RectTransform>();
-            eyeRt.anchorMin = new Vector2(0.5f, 0.5f);
-            eyeRt.anchorMax = new Vector2(0.5f, 0.5f);
-            eyeRt.pivot = new Vector2(0.5f, 0.5f);
-            eyeRt.sizeDelta = new Vector2(14f, 14f);
-            eyeRt.anchoredPosition = Vector2.zero;
-
-            Image eyeImg = eyeGo.GetComponent<Image>();
-            eyeImg.preserveAspect = true;
-            eyeImg.raycastTarget = false;
-            eyeImg.sprite = _eyeOpenSprite;
-
-            eyeBtn.onClick.AddListener(() => OnEyeClicked(types));
-
-            _eyeRows.Add((types, eyeImg, eyeBg));
-        }
-
-        private void OnEyeClicked(Minimap.PinType[] types)
-        {
-            float now = Time.unscaledTime;
-            if (_lastClickTypes == types && now - _lastClickTime <= 0.38f)
-            {
-                _lastClickTime = -10f;
-                _lastClickTypes = null;
-                SoloGroup(types);
-                return;
-            }
-            _lastClickTime = now;
-            _lastClickTypes = types;
-            ToggleGroup(types);
-        }
-
-        private static Sprite CreateEyeSprite(bool crossed)
-        {
-            const int size = 24;
-            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
-            tex.filterMode = FilterMode.Bilinear;
-            var pixels = new Color32[size * size];
-            for (int i = 0; i < pixels.Length; i++)
-                pixels[i] = new Color32(0, 0, 0, 0);
-
-            Color32 col = crossed ? new Color32(190, 120, 120, 230) : new Color32(235, 240, 245, 255);
-            Color32 slashCol = new Color32(235, 95, 95, 255);
-
-            for (int y = 0; y < size; y++)
-            {
-                for (int x = 0; x < size; x++)
-                {
-                    float nx = (x - 11.5f) / 10.0f;
-                    float ny = (y - 11.5f) / 6.0f;
-                    float r = nx * nx + ny * ny;
-
-                    // Almond eye outline
-                    if (r >= 0.58f && r <= 1.02f)
-                        pixels[y * size + x] = col;
-
-                    // Pupil
-                    float dx = x - 11.5f;
-                    float dy = y - 11.5f;
-                    if (!crossed && (dx * dx + dy * dy) <= 9.0f)
-                        pixels[y * size + x] = col;
-
-                    // Diagonal cross-out slash
-                    if (crossed && Mathf.Abs(x - y) <= 1.4f && x >= 3 && x <= 20)
-                        pixels[y * size + x] = slashCol;
-                }
-            }
-
-            tex.SetPixels32(pixels);
-            tex.Apply();
-            return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f));
-        }
-
-        private static void SetTopLeft(RectTransform rt, float x, float y)
-        {
-            rt.anchorMin = new Vector2(0f, 1f);
-            rt.anchorMax = new Vector2(0f, 1f);
-            rt.pivot = new Vector2(0f, 1f);
-            rt.anchoredPosition = new Vector2(x, y);
-        }
-
-        private void ToggleExpanded()
-        {
-            bool next = !MapAndMarkersPlugin.PanelExpanded.Value;
-            MapAndMarkersPlugin.PanelExpanded.Value = next;
-            if (_panelBody != null)
-                _panelBody.SetActive(next);
-            RefreshUI();
         }
 
         private void CycleTextMode()
@@ -411,57 +162,7 @@ namespace MapAndMarkers
             RefreshUI();
         }
 
-        private void ToggleGroup(Minimap.PinType[] types)
-        {
-            bool next = !IsGroupVisible(types);
-            foreach (Minimap.PinType t in types)
-            {
-                if (MapAndMarkersPlugin.PinVisibilityConfigs.TryGetValue(t, out ConfigEntry<bool> cfg))
-                    cfg.Value = next;
-            }
-            ApplyMarkerVisibility();
-            RefreshUI();
-        }
-
-        private void SoloGroup(Minimap.PinType[] soloTypes)
-        {
-            var soloSet = new HashSet<Minimap.PinType>(soloTypes);
-            foreach (var (_, types) in MapAndMarkersPlugin.MarkerGroups)
-            {
-                bool enable = false;
-                foreach (Minimap.PinType t in types)
-                {
-                    if (soloSet.Contains(t)) { enable = true; break; }
-                }
-                foreach (Minimap.PinType t in types)
-                {
-                    if (MapAndMarkersPlugin.PinVisibilityConfigs.TryGetValue(t, out ConfigEntry<bool> cfg))
-                        cfg.Value = enable;
-                }
-            }
-            ApplyMarkerVisibility();
-            RefreshUI();
-        }
-
-        private void SetAllMarkers(bool visible)
-        {
-            foreach (var (_, types) in MapAndMarkersPlugin.MarkerGroups)
-            {
-                foreach (Minimap.PinType t in types)
-                {
-                    if (MapAndMarkersPlugin.PinVisibilityConfigs.TryGetValue(t, out ConfigEntry<bool> cfg))
-                        cfg.Value = visible;
-                }
-            }
-            ApplyMarkerVisibility();
-            RefreshUI();
-        }
-
-        internal void ApplyAllSettings()
-        {
-            ApplyTextMode();
-            ApplyMarkerVisibility();
-        }
+        internal void ApplyAllSettings() => ApplyTextMode();
 
         private void ApplyTextMode()
         {
@@ -479,39 +180,8 @@ namespace MapAndMarkers
             MinimapReflection.UpdateRequiredField?.SetValue(_minimap, true);
         }
 
-        private void ApplyMarkerVisibility()
-        {
-            if (_minimap == null || MinimapReflection.VisibleIconTypesField == null)
-                return;
-
-            if (MinimapReflection.VisibleIconTypesField.GetValue(_minimap) is not bool[] visibleArr)
-                return;
-
-            foreach (var kvp in MapAndMarkersPlugin.PinVisibilityConfigs)
-            {
-                int idx = (int)kvp.Key;
-                if (idx >= 0 && idx < visibleArr.Length)
-                    visibleArr[idx] = kvp.Value.Value;
-            }
-
-            MinimapReflection.UpdateRequiredField?.SetValue(_minimap, true);
-        }
-
-        private static bool IsGroupVisible(Minimap.PinType[] types)
-        {
-            foreach (Minimap.PinType t in types)
-            {
-                if (MapAndMarkersPlugin.PinVisibilityConfigs.TryGetValue(t, out ConfigEntry<bool> cfg) && cfg.Value)
-                    return true;
-            }
-            return false;
-        }
-
         internal void RefreshUI()
         {
-            if (_headerToggleLabel != null)
-                _headerToggleLabel.text = MapAndMarkersPlugin.PanelExpanded.Value ? "Map Visuals [-]" : "Map Visuals [+]";
-
             if (_textModeLabel != null)
             {
                 string modeStr = MapAndMarkersPlugin.TextMode.Value switch
@@ -521,13 +191,6 @@ namespace MapAndMarkers
                     _ => "Vanilla"
                 };
                 _textModeLabel.text = $"Text: {modeStr}";
-            }
-
-            foreach (var (types, eye, bg) in _eyeRows)
-            {
-                bool active = IsGroupVisible(types);
-                bg.color = active ? new Color(0.18f, 0.24f, 0.18f, 0.95f) : new Color(0.12f, 0.12f, 0.14f, 0.70f);
-                eye.sprite = active ? _eyeOpenSprite : _eyeClosedSprite;
             }
         }
 
