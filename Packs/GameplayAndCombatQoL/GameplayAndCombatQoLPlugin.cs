@@ -18,7 +18,7 @@ namespace GameplayAndCombatQoL
     {
         public const string PluginGuid = "com.wwwubster.gameplayandcombatqol";
         public const string PluginName = "Gameplay And Combat QoL";
-        public const string PluginVersion = "1.0.16";
+        public const string PluginVersion = "1.0.18";
 
         // 1. Forsaken Power Selector
         internal static ConfigEntry<bool> ForsakenEnabled;
@@ -645,21 +645,53 @@ namespace GameplayAndCombatQoL
     #region 4. Status DoT Survival
     internal static class StatusDotPatches
     {
-        private static bool _inStatusDot;
+        private static StatusEffect _currentStatusEffect;
+        private static bool _savedAtMinHp;
+        private static readonly HashSet<StatusEffect> _lethalDots = new HashSet<StatusEffect>();
 
         [HarmonyPatch(typeof(SE_Poison), nameof(SE_Poison.UpdateStatusEffect))]
         [HarmonyPatch(typeof(SE_Burning), nameof(SE_Burning.UpdateStatusEffect))]
         [HarmonyPatch(typeof(SE_Smoke), nameof(SE_Smoke.UpdateStatusEffect))]
         [HarmonyPatch(typeof(SE_Frost), nameof(SE_Frost.UpdateStatusEffect))]
         [HarmonyPrefix]
-        private static void StatusUpdatePrefix() => _inStatusDot = true;
+        private static void StatusUpdatePrefix(StatusEffect __instance) => _currentStatusEffect = __instance;
 
         [HarmonyPatch(typeof(SE_Poison), nameof(SE_Poison.UpdateStatusEffect))]
         [HarmonyPatch(typeof(SE_Burning), nameof(SE_Burning.UpdateStatusEffect))]
         [HarmonyPatch(typeof(SE_Smoke), nameof(SE_Smoke.UpdateStatusEffect))]
         [HarmonyPatch(typeof(SE_Frost), nameof(SE_Frost.UpdateStatusEffect))]
         [HarmonyPostfix]
-        private static void StatusUpdatePostfix() => _inStatusDot = false;
+        private static void StatusUpdatePostfix() => _currentStatusEffect = null;
+
+        [HarmonyPatch(typeof(SE_Poison), nameof(SE_Poison.AddDamage))]
+        [HarmonyPostfix]
+        private static void PoisonAddDamagePostfix(SE_Poison __instance, float damage) => MarkLethalIfAtMinHp(__instance, damage);
+
+        [HarmonyPatch(typeof(SE_Burning), nameof(SE_Burning.AddFireDamage))]
+        [HarmonyPostfix]
+        private static void BurningAddFirePostfix(SE_Burning __instance, float damage) => MarkLethalIfAtMinHp(__instance, damage);
+
+        [HarmonyPatch(typeof(StatusEffect), nameof(StatusEffect.Stop))]
+        [HarmonyPostfix]
+        private static void StatusStopPostfix(StatusEffect __instance)
+        {
+            if (__instance != null) _lethalDots.Remove(__instance);
+            if (_lethalDots.Count == 0 && Player.m_localPlayer != null)
+            {
+                float minHp = Math.Max(0.1f, GameplayAndCombatQoLPlugin.MinimumHP.Value);
+                if (Player.m_localPlayer.GetHealth() > minHp + 1f)
+                    _savedAtMinHp = false;
+            }
+        }
+
+        private static void MarkLethalIfAtMinHp(StatusEffect se, float damage)
+        {
+            if (se == null || damage <= 0f || se.m_character == null || se.m_character != Player.m_localPlayer)
+                return;
+            float minHp = Math.Max(0.1f, GameplayAndCombatQoLPlugin.MinimumHP.Value);
+            if (se.m_character.GetHealth() <= minHp + 0.05f || _savedAtMinHp)
+                _lethalDots.Add(se);
+        }
 
         private static bool IsProtectedStatusHit(HitData.HitType hitType) => hitType switch
         {
@@ -678,18 +710,31 @@ namespace GameplayAndCombatQoL
                 return true;
 
             // Only clamp actual status-effect DoT ticks, never direct enemy/poison hits
-            if (!_inStatusDot || !hit.m_attacker.IsNone() || !IsProtectedStatusHit(hit.m_hitType))
+            if (_currentStatusEffect == null || !hit.m_attacker.IsNone() || !IsProtectedStatusHit(hit.m_hitType))
+                return true;
+
+            // If a new DoT hit was applied while already at MinimumHP, let it kill the player
+            if (_lethalDots.Contains(_currentStatusEffect))
                 return true;
 
             float minHp = Math.Max(0.1f, GameplayAndCombatQoLPlugin.MinimumHP.Value);
             float currentHp = __instance.GetHealth();
+            if (currentHp > minHp + 1f)
+                _savedAtMinHp = false;
+
             if (currentHp <= minHp)
+            {
+                _savedAtMinHp = true;
                 return false;
+            }
 
             float totalDamage = hit.GetTotalDamage();
             float maxAllowed = currentHp - minHp;
             if (totalDamage > maxAllowed && totalDamage > 0f)
+            {
                 hit.m_damage.Modify(maxAllowed / totalDamage);
+                _savedAtMinHp = true;
+            }
 
             return true;
         }

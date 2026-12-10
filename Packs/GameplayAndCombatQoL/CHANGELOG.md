@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.18
+- Fixed Status DoT Survival so a second Poison or Burning hit applied after reaching 1 HP (`MinimumHP`) is lethal on subsequent DoT ticks instead of remaining clamped.
+
 ## 1.0.17
 - Renamed `## Screenshots` section to `## Demos` in `README.md`.
 
