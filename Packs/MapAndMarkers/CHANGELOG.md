@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.15
+- Moved the map marker eye toggle badge into the top-left corner of each map icon.
+
 ## 1.0.14
 - Updated `README.md` preview to an action GIF in sunny open terrain without Hugin.
 

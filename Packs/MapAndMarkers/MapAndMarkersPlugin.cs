@@ -22,7 +22,7 @@ namespace MapAndMarkers
     {
         public const string PluginGuid = "com.wwwubster.mapandmarkers";
         public const string PluginName = "Map And Markers QoL";
-        public const string PluginVersion = "1.0.11";
+        public const string PluginVersion = "1.0.15";
 
         // Map Visuals
         internal static ConfigEntry<bool> MapVisualsEnabled;
@@ -296,14 +296,14 @@ namespace MapAndMarkers
             var holder = new GameObject($"MapVisualsSide_{label}", typeof(RectTransform));
             holder.transform.SetParent(anchor, false);
             var hRt = holder.GetComponent<RectTransform>();
-            hRt.anchorMin = new Vector2(0f, 0.5f);
-            hRt.anchorMax = new Vector2(0f, 0.5f);
-            hRt.pivot = new Vector2(1f, 0.5f);
-            hRt.sizeDelta = new Vector2(28f, 24f);
-            hRt.anchoredPosition = new Vector2(-8f, 0f);
+            hRt.anchorMin = new Vector2(0f, 1f);
+            hRt.anchorMax = new Vector2(0f, 1f);
+            hRt.pivot = new Vector2(0f, 1f);
+            hRt.sizeDelta = new Vector2(18f, 18f);
+            hRt.anchoredPosition = new Vector2(-2f, 2f);
 
-            var eyeBtn = CreateButton(holder.transform, $"EyeBtn_{label}", 26f, 22f, new Color(0.12f, 0.12f, 0.15f, 0.90f), out TMP_Text eyeTxt);
-            SetTopLeft(eyeBtn.GetComponent<RectTransform>(), 1f, -1f);
+            var eyeBtn = CreateButton(holder.transform, $"EyeBtn_{label}", 18f, 18f, new Color(0.10f, 0.10f, 0.13f, 0.88f), out TMP_Text eyeTxt);
+            SetTopLeft(eyeBtn.GetComponent<RectTransform>(), 0f, 0f);
             eyeTxt.gameObject.SetActive(false);
             Image eyeBg = eyeBtn.GetComponent<Image>();
 
@@ -313,7 +313,7 @@ namespace MapAndMarkers
             eyeRt.anchorMin = new Vector2(0.5f, 0.5f);
             eyeRt.anchorMax = new Vector2(0.5f, 0.5f);
             eyeRt.pivot = new Vector2(0.5f, 0.5f);
-            eyeRt.sizeDelta = new Vector2(18f, 18f);
+            eyeRt.sizeDelta = new Vector2(14f, 14f);
             eyeRt.anchoredPosition = Vector2.zero;
 
             Image eyeImg = eyeGo.GetComponent<Image>();
