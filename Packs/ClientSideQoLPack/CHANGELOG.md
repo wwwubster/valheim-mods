@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.18
+- Updated `wwwubster-BaseAndCraftingQoL` to `1.0.21` (restored full vanilla smoke in Base Optimizer + `TreesReborn` Mistlands replant fix).
+
 ## 1.0.17
 - Added `Auto Re-equip After Swim` demo GIF and updated `GameplayAndCombatQoL` to `1.0.21`.
 

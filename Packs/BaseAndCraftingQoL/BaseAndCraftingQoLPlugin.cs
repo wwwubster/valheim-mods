@@ -15,7 +15,7 @@ namespace BaseAndCraftingQoL
     {
         public const string PluginGuid = "com.wwwubster.baseandcraftingqol";
         public const string PluginName = "Base And Crafting QoL";
-        public const string PluginVersion = "1.0.20";
+        public const string PluginVersion = "1.0.21";
 
         // 1. Base Optimizer
         internal static ConfigEntry<bool> BaseOptimizerEnabled;
@@ -24,7 +24,6 @@ namespace BaseAndCraftingQoL
         internal static ConfigEntry<float> LightFlickerDistance;
         internal static ConfigEntry<float> WearUpdateInterval;
         internal static ConfigEntry<int> MaxWearUpdatesPerFrame;
-        internal static ConfigEntry<int> MaxSmokeCount;
         internal static ConfigEntry<int> MaxObjectsCreatedPerFrame;
 
         // 2. Dismantle Vehicles
@@ -54,19 +53,21 @@ namespace BaseAndCraftingQoL
         internal static ConfigEntry<bool> PrecisionMiningEnabled;
         internal static ConfigEntry<float> PrecisionMiningRadius;
 
+        // 8. TreesReborn Mistlands Fix
+        internal static ConfigEntry<bool> FixTreesRebornMistlandsEnabled;
+
         private Harmony _harmony;
         private float _lightScanTimer;
 
         private void Awake()
         {
-            BaseOptimizerEnabled = Config.Bind("1_BaseOptimizer", "Enabled", true, "Enable base frametime optimizations.");
-            MaxShadowLights = Config.Bind("1_BaseOptimizer", "MaxShadowLights", 4, "Max nearby base lights allowed to cast shadows.");
-            ShadowLightDistance = Config.Bind("1_BaseOptimizer", "ShadowLightDistance", 20f, "Max distance (m) for base light shadows.");
+            BaseOptimizerEnabled = Config.Bind("1_BaseOptimizer", "Enabled", true, "Enable zero-visual-loss base frametime optimizations.");
+            MaxShadowLights = Config.Bind("1_BaseOptimizer", "MaxShadowLights", 6, "Max nearby base lights allowed to cast shadows.");
+            ShadowLightDistance = Config.Bind("1_BaseOptimizer", "ShadowLightDistance", 24f, "Max distance (m) for base light shadows.");
             LightFlickerDistance = Config.Bind("1_BaseOptimizer", "LightFlickerDistance", 35f, "Max distance (m) for LightFlicker updates.");
             WearUpdateInterval = Config.Bind("1_BaseOptimizer", "WearUpdateInterval", 5.0f, "Seconds between WearNTear updates on settled pieces.");
             MaxWearUpdatesPerFrame = Config.Bind("1_BaseOptimizer", "MaxWearUpdatesPerFrame", 30, "Max settled WearNTear updates per frame (0 = unlimited).");
-            MaxSmokeCount = Config.Bind("1_BaseOptimizer", "MaxSmokeCount", 30, "Soft cap on active smoke spheres.");
-            MaxObjectsCreatedPerFrame = Config.Bind("1_BaseOptimizer", "MaxObjectsCreatedPerFrame", 10, "Max ZNetScene objects instantiated per frame while playing (0 = vanilla).");
+            MaxObjectsCreatedPerFrame = Config.Bind("1_BaseOptimizer", "MaxObjectsCreatedPerFrame", 12, "Max ZNetScene objects instantiated per frame while playing (0 = vanilla).");
 
             DismantleVehiclesEnabled = Config.Bind("2_DismantleVehicles", "Enabled", true, "Enable dismantling boats and carts without a workbench.");
             IgnoreCraftingStationForVehicles = Config.Bind("2_DismantleVehicles", "IgnoreCraftingStationForVehicles", true, "Dismantle boats and carts anywhere.");
@@ -89,6 +90,8 @@ namespace BaseAndCraftingQoL
             PrecisionMiningEnabled = Config.Bind("8_PrecisionMining", "Enabled", true, "When a pickaxe swing clips a wall/floor and misses ore, apply a tight aimed fallback hit to MineRock5 chunks in your crosshair.");
             PrecisionMiningRadius = Config.Bind("8_PrecisionMining", "AimRadius", 0.25f, "Spherecast aim radius (m) for hitting recessed MineRock5 ore chunks.");
 
+            FixTreesRebornMistlandsEnabled = Config.Bind("9_TreesRebornMistlandsFix", "Enabled", true, "Prevent TreesReborn from replanting Mistlands trees on tree death or spawning full-grown Yggdrasil trees from stumps.");
+
             _harmony = new Harmony(PluginGuid);
             _harmony.PatchAll(typeof(OptimizerPatches));
             _harmony.PatchAll(typeof(DismantlePatches));
@@ -97,6 +100,7 @@ namespace BaseAndCraftingQoL
             _harmony.PatchAll(typeof(IdolUpgradePatches));
             _harmony.PatchAll(typeof(TeleportPatches));
             _harmony.PatchAll(typeof(PrecisionMiningPatches));
+            TreesRebornMistlandsFix.Apply(_harmony);
 
             Logger.LogInfo($"{PluginName} v{PluginVersion} loaded.");
         }
@@ -181,8 +185,6 @@ namespace BaseAndCraftingQoL
         private static readonly ConditionalWeakTable<WearNTear, WearTimer> WearTimers = new();
         private static readonly FieldInfo WearCreateTimeField = AccessTools.Field(typeof(WearNTear), "m_createTime");
         private static readonly FieldInfo WearClearCachedField = AccessTools.Field(typeof(WearNTear), "m_clearCachedSupport");
-        private static readonly FieldInfo SmokeFadeTimeField = AccessTools.Field(typeof(Smoke), "m_fadetime");
-        private static readonly FieldInfo SmokeTimeField = AccessTools.Field(typeof(Smoke), "m_time");
         private static int _wearUpdatesThisFrame;
         private static int _lastFrame = -1;
 
@@ -233,16 +235,18 @@ namespace BaseAndCraftingQoL
             return maxDist <= 0f || (__instance.transform.position - player.transform.position).sqrMagnitude <= (maxDist * maxDist);
         }
 
-        [HarmonyPatch(typeof(Smoke), "Awake")]
+        [HarmonyPatch(typeof(Fireplace), "Awake")]
+        [HarmonyPatch(typeof(Smelter), "Awake")]
         [HarmonyPostfix]
-        private static void SmokeAwakePostfix(Smoke __instance)
+        private static void ParticleCullingPostfix(MonoBehaviour __instance)
         {
             if (!BaseAndCraftingQoLPlugin.BaseOptimizerEnabled.Value || __instance == null) return;
-            int cap = BaseAndCraftingQoLPlugin.MaxSmokeCount.Value;
-            if (cap > 0 && Smoke.GetTotalSmoke() > cap)
+            foreach (ParticleSystem ps in __instance.GetComponentsInChildren<ParticleSystem>(true))
             {
-                SmokeTimeField?.SetValue(__instance, 1.5f);
-                SmokeFadeTimeField?.SetValue(__instance, 0.75f);
+                if (ps == null) continue;
+                var main = ps.main;
+                if (main.cullingMode == ParticleSystemCullingMode.AlwaysSimulate)
+                    main.cullingMode = ParticleSystemCullingMode.Automatic;
             }
         }
 
@@ -674,6 +678,93 @@ namespace BaseAndCraftingQoL
                 player.RaiseSkill(weapon.m_shared.m_skillType, 1f);
                 return;
             }
+        }
+    }
+    #endregion
+
+    #region 8. TreesReborn Mistlands Fix
+    internal static class TreesRebornMistlandsFix
+    {
+        private static readonly string[] MistlandsTreeNames =
+        {
+            "YggaShoot1", "YggaShoot2", "YggaShoot3", "YggaShoot_small", "YggaShoot_small1"
+        };
+
+        private static Type _trPluginType;
+
+        public static void Apply(Harmony harmony)
+        {
+            _trPluginType = AccessTools.TypeByName("TreesReborn.TreesRebornPlugin");
+            if (_trPluginType == null || harmony == null)
+                return;
+
+            var startMethod = AccessTools.Method(_trPluginType, "Start");
+            if (startMethod != null)
+                harmony.Patch(startMethod, postfix: new HarmonyMethod(typeof(TreesRebornMistlandsFix), nameof(TreesRebornStartPostfix)));
+
+            var spawnTreeMethod = AccessTools.Method(_trPluginType, "SpawnTree", new[] { typeof(GameObject), typeof(Vector3) });
+            if (spawnTreeMethod != null)
+                harmony.Patch(spawnTreeMethod, prefix: new HarmonyMethod(typeof(TreesRebornMistlandsFix), nameof(SpawnTreePrefix)));
+
+            var treeBasePatchType = AccessTools.TypeByName("TreesReborn.TreesRebornPlugin+TreeBase_SpawnLog_Patch");
+            var treeBasePrefix = treeBasePatchType != null ? AccessTools.Method(treeBasePatchType, "Prefix") : null;
+            if (treeBasePrefix != null)
+                harmony.Patch(treeBasePrefix, prefix: new HarmonyMethod(typeof(TreesRebornMistlandsFix), nameof(TreeBaseSpawnLogPrefix)));
+        }
+
+        private static bool IsMistlandsTreeName(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return false;
+            foreach (string t in MistlandsTreeNames)
+            {
+                if (name.StartsWith(t, StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+            return false;
+        }
+
+        private static void TreesRebornStartPostfix()
+        {
+            if (!BaseAndCraftingQoLPlugin.FixTreesRebornMistlandsEnabled.Value || _trPluginType == null)
+                return;
+
+            if (AccessTools.Field(_trPluginType, "seedsDic")?.GetValue(null) is not Dictionary<string, string> seedsDic)
+                return;
+
+            foreach (string treeName in MistlandsTreeNames)
+                seedsDic.Remove(treeName);
+
+            bool hasYggaSapling = ZNetScene.instance != null && ZNetScene.instance.GetPrefab("Ygga_Sapling") != null;
+            if (hasYggaSapling)
+                seedsDic["ShootStump"] = "Ygga_Sapling";
+            else
+                seedsDic.Remove("ShootStump");
+        }
+
+        private static bool TreeBaseSpawnLogPrefix(TreeBase __instance)
+        {
+            if (!BaseAndCraftingQoLPlugin.FixTreesRebornMistlandsEnabled.Value || __instance == null)
+                return true;
+
+            // Never replant Mistlands trees as soon as the tree dies; only ShootStump should replant a sapling
+            return !IsMistlandsTreeName(__instance.gameObject.name);
+        }
+
+        private static bool SpawnTreePrefix(ref GameObject prefab)
+        {
+            if (!BaseAndCraftingQoLPlugin.FixTreesRebornMistlandsEnabled.Value || prefab == null)
+                return true;
+
+            if (!IsMistlandsTreeName(prefab.name))
+                return true;
+
+            GameObject sapling = ZNetScene.instance != null ? ZNetScene.instance.GetPrefab("Ygga_Sapling") : null;
+            if (sapling != null)
+            {
+                prefab = sapling;
+                return true;
+            }
+            return false;
         }
     }
     #endregion
