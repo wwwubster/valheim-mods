@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.14
+- Fixed multiplayer Partial/Majority Sleep countdown never completing: `Game.UpdateSleeping()` runs on a 2-second `InvokeRepeating` timer rather than per-frame, so subtracting `Time.deltaTime` stalled the 5-second countdown. Switched to wall-clock `Time.unscaledTime` with immediate server wakeup on expiry and exact `UpdateSleepingPostfix` start-time capture (verified end-to-end across two live Valheim instances in both host-sleeps and unmodded-client-sleeps 50% scenarios).
+
 ## 1.0.13
 - Kept `ServerSleepTimeSkip` focused exclusively on sleep & overnight timers (`ServerTreeRegrowth` remains its own standalone mod in `ServerSideQoLPack`).
 

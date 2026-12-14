@@ -13,7 +13,7 @@ namespace SleepTimeSkip
     {
         public const string PluginGuid = "com.wwwubster.sleeptimeskip";
         public const string PluginName = "Sleep Time Skip & Majority Sleep (Server-Side)";
-        public const string PluginVersion = "1.0.13";
+        public const string PluginVersion = "1.0.14";
 
         // 1. Sleep Time Skip
         internal static ConfigEntry<float> SleepTimeMultiplier;
@@ -82,6 +82,11 @@ namespace SleepTimeSkip
             Logger.LogInfo($"{PluginName} v{PluginVersion} loaded (runs server-side only; clients do not need this mod).");
         }
 
+        private void Update()
+        {
+            SleepPatches.TickServerCountdown();
+        }
+
         private void OnDestroy()
         {
             _harmony?.UnpatchSelf();
@@ -91,14 +96,30 @@ namespace SleepTimeSkip
     internal static class SleepPatches
     {
         private static readonly FieldInfo GameSleepingField = AccessTools.Field(typeof(Game), "m_sleeping");
+        private static readonly MethodInfo UpdateSleepingMethod = AccessTools.Method(typeof(Game), "UpdateSleeping");
         private static readonly FieldInfo ZdoObjectsField = AccessTools.Field(typeof(ZDOMan), "m_objectsByID");
 
         private static bool _wasSleeping;
         private static double _sleepStartNetTime;
         private static int _lastSleepingCount = -1;
         private static int _lastTotalCount = -1;
-        private static float _partialSleepTimer = -1f;
+        private static float _partialSleepReadyAt = -1f;
+        private static bool _countdownActive;
         private static bool _announcedCountdown;
+
+        internal static void TickServerCountdown()
+        {
+            if (!_countdownActive || _partialSleepReadyAt < 0f)
+                return;
+            if (Time.unscaledTime < _partialSleepReadyAt)
+                return;
+            if (ZNet.instance == null || !ZNet.instance.IsServer() || Game.instance == null || GameSleepingField == null)
+                return;
+            if ((bool)GameSleepingField.GetValue(Game.instance))
+                return;
+
+            UpdateSleepingMethod?.Invoke(Game.instance, null);
+        }
 
         [HarmonyPatch(typeof(Game), "EverybodyIsTryingToSleep")]
         [HarmonyPrefix]
@@ -141,21 +162,26 @@ namespace SleepTimeSkip
 
             if (sleeping < required)
             {
-                if (sleeping > 0 && (sleeping != _lastSleepingCount || total != _lastTotalCount))
+                if (_countdownActive)
+                {
+                    Broadcast($"Sleep skip cancelled ({sleeping}/{total} in bed, need {required}).");
+                }
+                else if (sleeping > 0 && (sleeping != _lastSleepingCount || total != _lastTotalCount))
                 {
                     Broadcast($"Sleep vote: {sleeping}/{total} in bed (need {required})");
                 }
                 _lastSleepingCount = sleeping;
                 _lastTotalCount = total;
-                _partialSleepTimer = -1f;
+                _partialSleepReadyAt = -1f;
+                _countdownActive = false;
                 _announcedCountdown = false;
                 __result = false;
                 return false;
             }
 
-            // Threshold met! Keep returning true while sleeping or once countdown hits 0.
+            // Threshold met! Keep returning true while sleeping or once wall-clock countdown reaches _partialSleepReadyAt.
             bool currentlySleeping = GameSleepingField != null && Game.instance != null && (bool)GameSleepingField.GetValue(Game.instance);
-            if (currentlySleeping || _partialSleepTimer == 0f)
+            if (currentlySleeping)
             {
                 _lastSleepingCount = sleeping;
                 _lastTotalCount = total;
@@ -163,28 +189,26 @@ namespace SleepTimeSkip
                 return false;
             }
 
-            if (_partialSleepTimer < 0f)
+            if (!_countdownActive)
             {
-                _partialSleepTimer = Mathf.Max(0f, SleepTimeSkipPlugin.SleepCountdownSeconds.Value);
+                float delay = Mathf.Max(0f, SleepTimeSkipPlugin.SleepCountdownSeconds.Value);
+                _countdownActive = true;
+                _partialSleepReadyAt = Time.unscaledTime + delay;
                 _announcedCountdown = false;
             }
-            else
-            {
-                _partialSleepTimer = Mathf.Max(0f, _partialSleepTimer - Time.deltaTime);
-            }
 
-            if (!_announcedCountdown && _partialSleepTimer > 0.5f)
+            float remaining = _partialSleepReadyAt - Time.unscaledTime;
+            if (!_announcedCountdown && remaining > 0.25f)
             {
                 _announcedCountdown = true;
-                Broadcast($"{sleeping}/{total} players in bed — skipping night in {Mathf.CeilToInt(_partialSleepTimer)}s...");
+                Broadcast($"{sleeping}/{total} players in bed — skipping night in {Mathf.CeilToInt(remaining)}s...");
             }
 
             _lastSleepingCount = sleeping;
             _lastTotalCount = total;
 
-            if (_partialSleepTimer <= 0f)
+            if (remaining <= 0f)
             {
-                _partialSleepTimer = 0f;
                 __result = true;
                 return false;
             }
@@ -197,7 +221,8 @@ namespace SleepTimeSkip
         {
             _lastSleepingCount = -1;
             _lastTotalCount = -1;
-            _partialSleepTimer = -1f;
+            _partialSleepReadyAt = -1f;
+            _countdownActive = false;
             _announcedCountdown = false;
         }
 
@@ -215,8 +240,8 @@ namespace SleepTimeSkip
         }
 
         [HarmonyPatch(typeof(Game), "UpdateSleeping")]
-        [HarmonyPrefix]
-        private static void UpdateSleepingPrefix(Game __instance)
+        [HarmonyPostfix]
+        private static void UpdateSleepingPostfix(Game __instance)
         {
             if (ZNet.instance == null || !ZNet.instance.IsServer() || GameSleepingField == null)
                 return;
@@ -227,17 +252,7 @@ namespace SleepTimeSkip
                 _wasSleeping = true;
                 _sleepStartNetTime = ZNet.instance.GetTimeSeconds();
             }
-        }
-
-        [HarmonyPatch(typeof(Game), "UpdateSleeping")]
-        [HarmonyPostfix]
-        private static void UpdateSleepingPostfix(Game __instance)
-        {
-            if (ZNet.instance == null || !ZNet.instance.IsServer() || GameSleepingField == null)
-                return;
-
-            bool isSleeping = (bool)GameSleepingField.GetValue(__instance);
-            if (!isSleeping && _wasSleeping)
+            else if (!isSleeping && _wasSleeping)
             {
                 _wasSleeping = false;
                 ResetPartialSleep();

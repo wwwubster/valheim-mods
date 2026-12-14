@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.7
+- Updated `wwwubster-ServerSleepTimeSkip` to `1.0.14` (fixes multiplayer 50% majority sleep countdown using wall-clock `Time.unscaledTime` across live multi-instance multiplayer).
+
 ## 1.0.6
 - Restored standalone `wwwubster-ServerTreeRegrowth` (`1.0.1`) alongside `wwwubster-ServerSleepTimeSkip` (`1.0.13`), both with updated icons.
 
