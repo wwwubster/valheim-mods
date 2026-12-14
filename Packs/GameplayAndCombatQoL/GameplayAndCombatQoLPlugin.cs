@@ -18,13 +18,14 @@ namespace GameplayAndCombatQoL
     {
         public const string PluginGuid = "com.wwwubster.gameplayandcombatqol";
         public const string PluginName = "Gameplay And Combat QoL";
-        public const string PluginVersion = "1.0.23";
+        public const string PluginVersion = "1.0.24";
 
         // 1. Forsaken Power Selector
         internal static ConfigEntry<bool> ForsakenEnabled;
         internal static ConfigEntry<bool> RequireSpawnStoneActivation;
         internal static ConfigEntry<bool> AllowSwitchWhileOnCooldown;
         internal static ConfigEntry<bool> AllowPopWhenEncumberedOrNoStamina;
+        internal static ConfigEntry<bool> SleepAdvancesPowerCooldown;
         internal static ConfigEntry<float> ButtonOffsetX;
         internal static ConfigEntry<float> ButtonOffsetY;
 
@@ -60,6 +61,7 @@ namespace GameplayAndCombatQoL
             RequireSpawnStoneActivation = Config.Bind("1_ForsakenPower", "RequireSpawnStoneActivation", true, "Only show/unlock Forsaken Powers you have clicked at the spawn area Boss Stones.");
             AllowSwitchWhileOnCooldown = Config.Bind("1_ForsakenPower", "AllowSwitchWhileOnCooldown", true, "Allow switching Forsaken Power while on cooldown (timer preserved).");
             AllowPopWhenEncumberedOrNoStamina = Config.Bind("1_ForsakenPower", "AllowPopWhenEncumberedOrNoStamina", true, "Allow activating Forsaken Power even when encumbered or out of stamina.");
+            SleepAdvancesPowerCooldown = Config.Bind("1_ForsakenPower", "SleepAdvancesPowerCooldown", true, "Decrease Forsaken Power cooldown by the skipped overnight duration when sleeping.");
             ButtonOffsetX = Config.Bind("1_ForsakenPower", "ButtonOffsetX", 0f, "Horizontal offset of the inventory Forsaken Power button.");
             ButtonOffsetY = Config.Bind("1_ForsakenPower", "ButtonOffsetY", 8f, "Vertical offset of the inventory Forsaken Power button.");
 
@@ -484,6 +486,71 @@ namespace GameplayAndCombatQoL
                 else
                     yield return code;
             }
+        }
+
+        private const string PowerCooldownRpcName = "SleepTimeSkip_PowerCooldown";
+        private const string AppliedPowerCdShaderKey = "_StsAppliedPowerCd";
+        private static double _sleepStartNetTime;
+        private static bool _sleepActive;
+
+        [HarmonyPatch(typeof(Game), "Start")]
+        [HarmonyPostfix]
+        private static void RegisterPowerCooldownRpc()
+        {
+            if (ZRoutedRpc.instance == null) return;
+            try
+            {
+                ZRoutedRpc.instance.Register<float>(PowerCooldownRpcName, OnServerPowerCooldownRpc);
+            }
+            catch
+            {
+                // Already registered by ServerSleepTimeSkip in the same session
+            }
+        }
+
+        [HarmonyPatch(typeof(Game), "SleepStart")]
+        [HarmonyPostfix]
+        private static void OnSleepStartPostfix()
+        {
+            Shader.SetGlobalFloat(AppliedPowerCdShaderKey, 0f);
+            _sleepActive = true;
+            _sleepStartNetTime = ZNet.instance != null ? ZNet.instance.GetTimeSeconds() : 0.0;
+        }
+
+        [HarmonyPatch(typeof(Game), "SleepStop")]
+        [HarmonyPrefix]
+        private static void OnSleepStopPrefix()
+        {
+            if (!_sleepActive) return;
+            _sleepActive = false;
+            if (!GameplayAndCombatQoLPlugin.SleepAdvancesPowerCooldown.Value || ZNet.instance == null) return;
+
+            double elapsed = Math.Max(0.0, ZNet.instance.GetTimeSeconds() - _sleepStartNetTime);
+            if (elapsed > 1.0)
+                ApplyPowerCooldownTarget((float)elapsed);
+        }
+
+        private static void OnServerPowerCooldownRpc(long sender, float targetAdvanceSeconds)
+        {
+            if (!GameplayAndCombatQoLPlugin.SleepAdvancesPowerCooldown.Value || targetAdvanceSeconds <= 0f)
+                return;
+            ApplyPowerCooldownTarget(targetAdvanceSeconds);
+        }
+
+        private static void ApplyPowerCooldownTarget(float targetAdvanceSeconds)
+        {
+            Player p = Player.m_localPlayer;
+            if (p == null || targetAdvanceSeconds <= 0f)
+                return;
+
+            float alreadyApplied = Mathf.Max(0f, Shader.GetGlobalFloat(AppliedPowerCdShaderKey));
+            float toApply = targetAdvanceSeconds - alreadyApplied;
+            if (toApply <= 0.01f)
+                return;
+
+            Shader.SetGlobalFloat(AppliedPowerCdShaderKey, alreadyApplied + toApply);
+            if (p.m_guardianPowerCooldown > 0f)
+                p.m_guardianPowerCooldown = Mathf.Max(0f, p.m_guardianPowerCooldown - toApply);
         }
     }
     #endregion

@@ -13,7 +13,7 @@ namespace SleepTimeSkip
     {
         public const string PluginGuid = "com.wwwubster.sleeptimeskip";
         public const string PluginName = "Sleep Time Skip & Majority Sleep (Server-Side)";
-        public const string PluginVersion = "1.0.15";
+        public const string PluginVersion = "1.0.16";
 
         // 1. Sleep Time Skip
         internal static ConfigEntry<float> SleepTimeMultiplier;
@@ -23,6 +23,7 @@ namespace SleepTimeSkip
         internal static ConfigEntry<bool> AffectPickables;
         internal static ConfigEntry<bool> AffectBreedingAndEggs;
         internal static ConfigEntry<bool> AffectTaming;
+        internal static ConfigEntry<bool> AffectForsakenPowerCooldown;
 
         // 2. Partial / Majority Sleep
         internal static ConfigEntry<bool> EnablePartialSleep;
@@ -47,6 +48,7 @@ namespace SleepTimeSkip
             AffectPickables = Config.Bind("Categories", "AffectPickables", true, "Advance pickable respawn timers on sleep.");
             AffectBreedingAndEggs = Config.Bind("Categories", "AffectBreedingAndEggs", true, "Advance pregnancy, egg hatching, and baby growth timers on sleep.");
             AffectTaming = Config.Bind("Categories", "AffectTaming", true, "Advance taming timers on sleep.");
+            AffectForsakenPowerCooldown = Config.Bind("Categories", "AffectForsakenPowerCooldown", true, "Decrease Forsaken Power cooldown by the skipped overnight duration on sleep.");
 
             EnablePartialSleep = Config.Bind(
                 "MajoritySleep",
@@ -95,12 +97,16 @@ namespace SleepTimeSkip
 
     internal static class SleepPatches
     {
+        private const string PowerCooldownRpcName = "SleepTimeSkip_PowerCooldown";
+        private const string AppliedPowerCdShaderKey = "_StsAppliedPowerCd";
         private static readonly FieldInfo GameSleepingField = AccessTools.Field(typeof(Game), "m_sleeping");
         private static readonly MethodInfo UpdateSleepingMethod = AccessTools.Method(typeof(Game), "UpdateSleeping");
         private static readonly FieldInfo ZdoObjectsField = AccessTools.Field(typeof(ZDOMan), "m_objectsByID");
 
         private static bool _wasSleeping;
         private static double _sleepStartNetTime;
+        private static double _localSleepStartNetTime;
+        private static bool _localSleepActive;
         private static int _lastSleepingCount = -1;
         private static int _lastTotalCount = -1;
         private static float _partialSleepReadyAt = -1f;
@@ -263,8 +269,76 @@ namespace SleepTimeSkip
                     double extraSeconds = sleptSeconds * (mult - 1.0f);
                     double tameSeconds = sleptSeconds * mult;
                     AdvanceAllWorldTimers(extraSeconds, tameSeconds);
+
+                    if (SleepTimeSkipPlugin.AffectForsakenPowerCooldown.Value)
+                    {
+                        float cdAdvance = (float)(sleptSeconds * mult);
+                        ApplyLocalPowerCooldownTarget(cdAdvance);
+                        ZRoutedRpc.instance?.InvokeRoutedRPC(ZRoutedRpc.Everybody, PowerCooldownRpcName, cdAdvance);
+                    }
                 }
             }
+        }
+
+        [HarmonyPatch(typeof(Game), "Start")]
+        [HarmonyPostfix]
+        private static void RegisterPowerCooldownRpc()
+        {
+            if (ZRoutedRpc.instance == null) return;
+            try
+            {
+                ZRoutedRpc.instance.Register<float>(PowerCooldownRpcName, OnPowerCooldownRpc);
+            }
+            catch
+            {
+                // Already registered by companion client mod in the same session
+            }
+        }
+
+        [HarmonyPatch(typeof(Game), "SleepStart")]
+        [HarmonyPostfix]
+        private static void OnLocalSleepStart()
+        {
+            Shader.SetGlobalFloat(AppliedPowerCdShaderKey, 0f);
+            _localSleepActive = true;
+            _localSleepStartNetTime = ZNet.instance != null ? ZNet.instance.GetTimeSeconds() : 0.0;
+        }
+
+        [HarmonyPatch(typeof(Game), "SleepStop")]
+        [HarmonyPrefix]
+        private static void OnLocalSleepStopPrefix()
+        {
+            if (!_localSleepActive) return;
+            _localSleepActive = false;
+            if (!SleepTimeSkipPlugin.AffectForsakenPowerCooldown.Value || ZNet.instance == null) return;
+
+            double elapsed = Math.Max(0.0, ZNet.instance.GetTimeSeconds() - _localSleepStartNetTime);
+            float mult = ZNet.instance.IsServer() ? Mathf.Max(1.0f, SleepTimeSkipPlugin.SleepTimeMultiplier.Value) : 1.0f;
+            if (elapsed > 1.0)
+                ApplyLocalPowerCooldownTarget((float)(elapsed * mult));
+        }
+
+        private static void OnPowerCooldownRpc(long sender, float targetAdvanceSeconds)
+        {
+            if (!SleepTimeSkipPlugin.AffectForsakenPowerCooldown.Value || targetAdvanceSeconds <= 0f)
+                return;
+            ApplyLocalPowerCooldownTarget(targetAdvanceSeconds);
+        }
+
+        internal static void ApplyLocalPowerCooldownTarget(float targetAdvanceSeconds)
+        {
+            Player p = Player.m_localPlayer;
+            if (p == null || targetAdvanceSeconds <= 0f)
+                return;
+
+            float alreadyApplied = Mathf.Max(0f, Shader.GetGlobalFloat(AppliedPowerCdShaderKey));
+            float toApply = targetAdvanceSeconds - alreadyApplied;
+            if (toApply <= 0.01f)
+                return;
+
+            Shader.SetGlobalFloat(AppliedPowerCdShaderKey, alreadyApplied + toApply);
+            if (p.m_guardianPowerCooldown > 0f)
+                p.m_guardianPowerCooldown = Mathf.Max(0f, p.m_guardianPowerCooldown - toApply);
         }
 
         private static void AdvanceAllWorldTimers(double extraSeconds, double tameSeconds)

@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.24
+- Added `SleepAdvancesPowerCooldown` (`1_ForsakenPower`, enabled by default): sleeping decreases remaining Forsaken Power cooldown by the skipped overnight duration (syncs seamlessly with `ServerSleepTimeSkip` multipliers without double-counting).
+
 ## 1.0.23
 - Updated `Skill Recovery & Peak` demo GIF to show leveling up `Run` while running followed by opening the Skills menu showing the personal `max` level, and tagged package with `AI Generated` on Thunderstore.
 

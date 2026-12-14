@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.16
+- Added `AffectForsakenPowerCooldown` (enabled by default): decreases Forsaken Power cooldowns by the skipped overnight duration (`sleptSeconds * SleepTimeMultiplier`), synced to clients running `GameplayAndCombatQoL` (`wwwubsters_Client_Side_QoL_Pack`) or `ServerSleepTimeSkip`, and updated `majority_sleep.gif`.
+
 ## 1.0.15
 - Updated `Majority / Partial Sleep` demo GIF with a live 2-instance multiplayer capture and tagged package with `AI Generated` on Thunderstore.
 

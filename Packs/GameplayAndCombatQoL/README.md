@@ -4,7 +4,7 @@
 
 100% client-side Valheim gameplay & combat QoL pack combining 5 modules (all toggleable in `BepInEx/config/com.wwwubster.gameplayandcombatqol.cfg`):
 
-- **Forsaken Power Selector**: Switch unlocked Forsaken Powers from your inventory (no spoilers) and activate even when encumbered or out of stamina.
+- **Forsaken Power Selector**: Switch unlocked Forsaken Powers from your inventory (no spoilers), activate even when encumbered or out of stamina, and automatically decrease your remaining Forsaken Power cooldown by the skipped overnight duration when sleeping.
 - **Attack Animation Cancel**: Cancel an attack swing mid-animation with Block, Dodge, Jump, or a custom hotkey.
 - **Auto Re-equip After Swim**: Restores drawn hand items automatically when exiting deep water.
 - **Status DoT Survival**: Clamps Poison, Burning, and Smoke DoT ticks at 1 HP so they never kill you (Freezing death remains enabled by default; configurable).

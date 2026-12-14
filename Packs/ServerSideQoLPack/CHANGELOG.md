@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.9
+- Updated `wwwubster-ServerSleepTimeSkip` to `1.0.16` (overnight Forsaken Power cooldown progression + updated `Majority Sleep` demo GIF).
+
 ## 1.0.8
 - Added `Automatic Sapling & Stump Regrowth` demo GIF, updated 2-player `Majority Sleep` demo GIF, bumped dependencies (`ServerSleepTimeSkip 1.0.15`, `ServerTreeRegrowth 1.0.2`), and tagged with `AI Generated` on Thunderstore.
 

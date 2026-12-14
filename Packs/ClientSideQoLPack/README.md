@@ -6,7 +6,7 @@ A curated 100% client-side Valheim quality-of-life modpack combining `wwwubster`
 
 ### wwwubster QoL Packs
 - **BaseAndCraftingQoL** (`1.0.25`): Zero-visual-loss base frametime optimizer, dismantle boats/carts anywhere, smelter overfill, fermenter timer, safe idol upgrades, fast teleports, precision pickaxe, and friendly-animal safe builds/crops/vehicles.
-- **GameplayAndCombatQoL** (`1.0.23`): Inventory Forsaken Power selector (no spoilers), attack animation cancel, auto re-equip after swim, status DoT survival (`1 HP` floor, Freezing death enabled), and `3x` skill recovery with peak display.
+- **GameplayAndCombatQoL** (`1.0.24`): Inventory Forsaken Power selector (no spoilers, overnight cooldown progression on sleep), attack animation cancel, auto re-equip after swim, status DoT survival (`1 HP` floor, Freezing death enabled), and `3x` skill recovery with peak display.
 - **MapAndMarkers** (`1.0.20`): Compact top-left marker text toggle (`Vanilla` / `Always Show` / `Hidden`), auto-cross & grey out past death markers, anti-clutter portal pins, and ship location pins.
 
 ### Community QoL Mods
