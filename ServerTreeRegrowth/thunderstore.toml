@@ -1,0 +1,33 @@
+[config]
+schemaVersion = "0.0.1"
+
+[package]
+namespace = "wwwubster"
+name = "ServerTreeRegrowth"
+versionNumber = "1.0.1"
+description = "100% server-side automatic tree regrowth when stumps are cleared. Plants vanilla saplings or schedules timed regrowth for sapling-less trees—clients do not need this mod."
+websiteUrl = "https://github.com/wwwubster/valheim-mods"
+containsNsfwContent = false
+
+[package.dependencies]
+denikson-BepInExPack_Valheim = "5.4.2360"
+
+[build]
+icon = "./icon.png"
+readme = "./README.md"
+outdir = "./build"
+
+[[build.copy]]
+source = "./bin/Release/net48/ServerTreeRegrowth.dll"
+target = "./ServerTreeRegrowth.dll"
+
+[[build.copy]]
+source = "./CHANGELOG.md"
+target = "./CHANGELOG.md"
+
+[publish]
+repository = "https://thunderstore.io"
+communities = ["valheim"]
+
+[publish.categories]
+valheim = ["mods", "server-side"]

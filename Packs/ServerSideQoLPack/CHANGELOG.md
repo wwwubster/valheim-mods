@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.6
+- Restored standalone `wwwubster-ServerTreeRegrowth` (`1.0.1`) alongside `wwwubster-ServerSleepTimeSkip` (`1.0.13`), both with updated icons.
+
 ## 1.0.5
 - Folded automatic server-side tree regrowth into `wwwubster-ServerSleepTimeSkip` (`1.0.12`), removed the standalone `ServerTreeRegrowth` dependency, and removed target circle from `icon.png`.
 

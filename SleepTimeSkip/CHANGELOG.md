@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.13
+- Kept `ServerSleepTimeSkip` focused exclusively on sleep & overnight timers (`ServerTreeRegrowth` remains its own standalone mod in `ServerSideQoLPack`).
+
 ## 1.0.12
 - Folded 100% server-side **Automatic Tree Regrowth** (stumps only, vanilla saplings + persistent world-clock regrowth for sapling-less biome stumps + player base protection) directly into `ServerSleepTimeSkip`, and removed target circles from `icon.png`.
 

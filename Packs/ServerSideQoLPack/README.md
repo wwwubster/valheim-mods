@@ -3,7 +3,8 @@
 A 100% server-side Valheim quality-of-life modpack for hosts and dedicated servers. Vanilla/unmodded clients can join normally without downloading anything from this pack.
 
 ## Included Mods
-- **ServerSleepTimeSkip** (`wwwubster-ServerSleepTimeSkip` `1.0.12`): Majority/percentage sleep voting with countdown, `1:1` overnight progression for taming (and optional multiplier for fermenters, smelters, crops, bees, and breeding), and 100% server-side automatic sapling/tree regrowth when stumps are cleared.
+- **ServerSleepTimeSkip** (`wwwubster-ServerSleepTimeSkip` `1.0.13`): Majority/percentage sleep voting with countdown, plus `1:1` overnight progression for taming and optional multiplier for fermenters, smelters, crops, bees, and breeding.
+- **ServerTreeRegrowth** (`wwwubster-ServerTreeRegrowth` `1.0.1`): Automatic 100% server-side tree regrowth when stumps are cleared—plants vanilla saplings (`5s` delay), schedules persistent world-clock regrowth (`50m`) for sapling-less biome stumps, and respects player base protection areas.
 - **Dependencies**: `denikson-BepInExPack_Valheim` (`5.4.2360`)
 
 ## Demos

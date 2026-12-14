@@ -10,6 +10,7 @@ dotnet build "$root\Packs\MapAndMarkers\MapAndMarkers.csproj" -c Release
 dotnet build "$root\Packs\GameplayAndCombatQoL\GameplayAndCombatQoL.csproj" -c Release
 dotnet build "$root\Packs\BaseAndCraftingQoL\BaseAndCraftingQoL.csproj" -c Release
 dotnet build "$root\SleepTimeSkip\SleepTimeSkip.csproj" -c Release
+dotnet build "$root\ServerTreeRegrowth\ServerTreeRegrowth.csproj" -c Release
 dotnet build "$root\ModTestRunner\ModTestRunner.csproj" -c Release
 
 $pluginsRoot = "C:\Users\Eric\AppData\Roaming\r2modmanPlus-local\Valheim\profiles\Default\BepInEx\plugins"
@@ -31,6 +32,7 @@ foreach ($p in $pairs) {
     }
 }
 Copy-Item "$root\SleepTimeSkip\bin\Release\net48\SleepTimeSkip.dll" $tempDir -Force
+Copy-Item "$root\ServerTreeRegrowth\bin\Release\net48\ServerTreeRegrowth.dll" $tempDir -Force
 Copy-Item "$root\ModTestRunner\bin\Release\net48\ModTestRunner.dll" $tempDir -Force
 
 $saveDir = "$root\test_save"
