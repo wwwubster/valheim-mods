@@ -1,9 +1,0 @@
-{
-  "name": "ServerTreeRegrowth",
-  "version_number": "1.0.0",
-  "website_url": "https://github.com/wwwubster/valheim-mods",
-  "description": "100% server-side automatic tree regrowth when stumps are cleared. Plants vanilla saplings or schedules timed regrowth for sapling-less trees—clients do not need this mod.",
-  "dependencies": [
-    "denikson-BepInExPack_Valheim-5.4.2360"
-  ]
-}

@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.5
+- Folded automatic server-side tree regrowth into `wwwubster-ServerSleepTimeSkip` (`1.0.12`), removed the standalone `ServerTreeRegrowth` dependency, and removed target circle from `icon.png`.
+
 ## 1.0.4
 - Added `wwwubster-ServerTreeRegrowth` (`1.0.0`) for 100% server-side automatic sapling & tree regrowth when stumps are cleared, plus its demo GIF in `README.md`.
 

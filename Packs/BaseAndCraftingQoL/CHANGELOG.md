@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.24
+- Updated `icon.png` to remove outer target circles.
+
 ## 1.0.23
 - Folded **Friendly Animal Safe Builds** (`9_FriendlyAnimalSafeBuilds`) directly into `BaseAndCraftingQoL`: prevents tamed animals and friendly allies from damaging or destroying player-created buildings, pens, vehicles, and planted crops.
 

@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.22
+- Updated `icon.png` to remove outer target circles.
+
 ## 1.0.21
 - Added `Auto Re-equip After Swim` demo GIF to `README.md`.
 

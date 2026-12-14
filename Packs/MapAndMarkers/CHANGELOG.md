@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.19
+- Updated `icon.png` to remove outer target circles.
+
 ## 1.0.18
 - Removed redundant marker visibility eye toggles and `Map Visuals` panel (vanilla right-click already toggles pin types); kept only the compact `Text` mode toggle button in the top-left of the large map.
 

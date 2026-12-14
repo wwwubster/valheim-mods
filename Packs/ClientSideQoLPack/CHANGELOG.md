@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.22
+- Updated `icon.png` (removed inner circle) and bumped `BaseAndCraftingQoL` (`1.0.24`), `GameplayAndCombatQoL` (`1.0.22`), and `MapAndMarkers` (`1.0.19`) with updated icons.
+
 ## 1.0.21
 - Folded friendly-animal building/vehicle/crop protection directly into `wwwubster-BaseAndCraftingQoL` (`1.0.23`) and removed the standalone `wwwubster-FriendlyAnimalSafeBuilds` dependency.
 
