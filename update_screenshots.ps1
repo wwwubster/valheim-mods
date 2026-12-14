@@ -11,6 +11,7 @@ dotnet build "$root\Packs\GameplayAndCombatQoL\GameplayAndCombatQoL.csproj" -c R
 dotnet build "$root\Packs\BaseAndCraftingQoL\BaseAndCraftingQoL.csproj" -c Release
 dotnet build "$root\SleepTimeSkip\SleepTimeSkip.csproj" -c Release
 dotnet build "$root\ServerTreeRegrowth\ServerTreeRegrowth.csproj" -c Release
+dotnet build "$root\FriendlyAnimalSafeBuilds\FriendlyAnimalSafeBuilds.csproj" -c Release
 dotnet build "$root\ModTestRunner\ModTestRunner.csproj" -c Release
 
 $pluginsRoot = "C:\Users\Eric\AppData\Roaming\r2modmanPlus-local\Valheim\profiles\Default\BepInEx\plugins"
@@ -20,7 +21,8 @@ New-Item -ItemType Directory -Path $tempDir -Force | Out-Null
 $pairs = @(
     @{ Name = "MapAndMarkers"; Dll = "$root\Packs\MapAndMarkers\bin\Release\net48\MapAndMarkers.dll" },
     @{ Name = "GameplayAndCombatQoL"; Dll = "$root\Packs\GameplayAndCombatQoL\bin\Release\net48\GameplayAndCombatQoL.dll" },
-    @{ Name = "BaseAndCraftingQoL"; Dll = "$root\Packs\BaseAndCraftingQoL\bin\Release\net48\BaseAndCraftingQoL.dll" }
+    @{ Name = "BaseAndCraftingQoL"; Dll = "$root\Packs\BaseAndCraftingQoL\bin\Release\net48\BaseAndCraftingQoL.dll" },
+    @{ Name = "FriendlyAnimalSafeBuilds"; Dll = "$root\FriendlyAnimalSafeBuilds\bin\Release\net48\FriendlyAnimalSafeBuilds.dll" }
 )
 
 foreach ($p in $pairs) {
@@ -76,6 +78,7 @@ CROPS = {
     'safe_idol_upgrade.gif': (120, 0, 1880, 1060, 640),
     'auto_reequip_swim.gif': (320, 160, 1600, 920, 640),
     'server_tree_regrowth.gif': (320, 160, 1600, 920, 640),
+    'friendly_animal_safe_builds.gif': (320, 160, 1600, 920, 640),
 }
 
 for frame_dir in sorted(glob.glob(os.path.join(shots_dir, '_frames_*'))):

@@ -1,0 +1,9 @@
+{
+  "name": "FriendlyAnimalSafeBuilds",
+  "version_number": "1.0.0",
+  "website_url": "https://github.com/wwwubster/valheim-mods",
+  "description": "Prevents tamed and friendly animals from damaging or destroying player-created buildings, fences, pens, vehicles, and planted crops.",
+  "dependencies": [
+    "denikson-BepInExPack_Valheim-5.4.2360"
+  ]
+}

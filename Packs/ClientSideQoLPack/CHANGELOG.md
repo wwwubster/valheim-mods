@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.20
+- Added `wwwubster-FriendlyAnimalSafeBuilds` (`1.0.0`) so tamed/friendly animals no longer destroy player-built structures, vehicles, or crops.
+
 ## 1.0.19
 - Removed `TastyChickenLegs-TreesReborn` (replaced by 100% server-side `wwwubster-ServerTreeRegrowth` in `wwwubsters_Server_Side_QoL_Pack`) and updated `wwwubster-BaseAndCraftingQoL` to `1.0.22`.
 
