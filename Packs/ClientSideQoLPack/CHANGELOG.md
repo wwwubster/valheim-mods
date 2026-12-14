@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.21
+- Folded friendly-animal building/vehicle/crop protection directly into `wwwubster-BaseAndCraftingQoL` (`1.0.23`) and removed the standalone `wwwubster-FriendlyAnimalSafeBuilds` dependency.
+
 ## 1.0.20
 - Added `wwwubster-FriendlyAnimalSafeBuilds` (`1.0.0`) so tamed/friendly animals no longer destroy player-built structures, vehicles, or crops.
 

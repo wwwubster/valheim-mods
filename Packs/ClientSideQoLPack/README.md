@@ -5,10 +5,9 @@ A curated 100% client-side Valheim quality-of-life modpack combining `wwwubster`
 ## Included Mods
 
 ### wwwubster QoL Packs
-- **BaseAndCraftingQoL** (`1.0.22`): Zero-visual-loss base frametime optimizer, dismantle boats/carts anywhere, smelter overfill, fermenter timer, safe idol upgrades, fast teleports, and precision pickaxe for recessed ore/scrap chunks.
+- **BaseAndCraftingQoL** (`1.0.23`): Zero-visual-loss base frametime optimizer, dismantle boats/carts anywhere, smelter overfill, fermenter timer, safe idol upgrades, fast teleports, precision pickaxe, and friendly-animal safe builds/crops/vehicles.
 - **GameplayAndCombatQoL** (`1.0.21`): Inventory Forsaken Power selector (no spoilers), attack animation cancel, auto re-equip after swim, status DoT survival (`1 HP` floor, Freezing death enabled), and `3x` skill recovery with peak display.
 - **MapAndMarkers** (`1.0.18`): Compact top-left marker text toggle (`Vanilla` / `Always Show` / `Hidden`), auto-cross & grey out past death markers, anti-clutter portal pins, and ship location pins.
-- **FriendlyAnimalSafeBuilds** (`1.0.0`): Prevents tamed animals and friendly allies from damaging or destroying player-created buildings, fences, pens, vehicles, and planted crops.
 
 ### Community QoL Mods
 - **PlantEverything** (`Advize-PlantEverything`)

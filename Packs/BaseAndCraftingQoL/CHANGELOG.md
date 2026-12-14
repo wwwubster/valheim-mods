@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.23
+- Folded **Friendly Animal Safe Builds** (`9_FriendlyAnimalSafeBuilds`) directly into `BaseAndCraftingQoL`: prevents tamed animals and friendly allies from damaging or destroying player-created buildings, pens, vehicles, and planted crops.
+
 ## 1.0.22
 - Moved automatic tree regrowth to the dedicated server-side `ServerTreeRegrowth` mod (`wwwubsters_Server_Side_QoL_Pack`) and removed the temporary `TreesReborn` client compatibility hook.
 

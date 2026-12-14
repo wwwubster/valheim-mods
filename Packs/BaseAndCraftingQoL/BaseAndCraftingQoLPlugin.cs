@@ -15,7 +15,7 @@ namespace BaseAndCraftingQoL
     {
         public const string PluginGuid = "com.wwwubster.baseandcraftingqol";
         public const string PluginName = "Base And Crafting QoL";
-        public const string PluginVersion = "1.0.22";
+        public const string PluginVersion = "1.0.23";
 
         // 1. Base Optimizer
         internal static ConfigEntry<bool> BaseOptimizerEnabled;
@@ -53,6 +53,14 @@ namespace BaseAndCraftingQoL
         internal static ConfigEntry<bool> PrecisionMiningEnabled;
         internal static ConfigEntry<float> PrecisionMiningRadius;
 
+        // 8. Friendly Animal Safe Builds
+        internal static ConfigEntry<bool> FriendlyAnimalSafeBuildsEnabled;
+        internal static ConfigEntry<bool> ProtectBuildingsAndConstructions;
+        internal static ConfigEntry<bool> ProtectVehiclesFromFriendlyAnimals;
+        internal static ConfigEntry<bool> ProtectPlantedCrops;
+        internal static ConfigEntry<bool> IncludePlayerFactionAllies;
+        internal static ConfigEntry<bool> AllowDamageWhileRidden;
+
         private Harmony _harmony;
         private float _lightScanTimer;
 
@@ -87,6 +95,13 @@ namespace BaseAndCraftingQoL
             PrecisionMiningEnabled = Config.Bind("8_PrecisionMining", "Enabled", true, "When a pickaxe swing clips a wall/floor and misses ore, apply a tight aimed fallback hit to MineRock5 chunks in your crosshair.");
             PrecisionMiningRadius = Config.Bind("8_PrecisionMining", "AimRadius", 0.25f, "Spherecast aim radius (m) for hitting recessed MineRock5 ore chunks.");
 
+            FriendlyAnimalSafeBuildsEnabled = Config.Bind("9_FriendlyAnimalSafeBuilds", "Enabled", true, "Prevent tamed and friendly animals from damaging player-created buildings and constructions.");
+            ProtectBuildingsAndConstructions = Config.Bind("9_FriendlyAnimalSafeBuilds", "ProtectBuildingsAndConstructions", true, "Protect all player-built pieces (walls, fences, pens, gates, crafting stations, chests, decorations).");
+            ProtectVehiclesFromFriendlyAnimals = Config.Bind("9_FriendlyAnimalSafeBuilds", "ProtectVehicles", true, "Protect carts and boats from friendly animal damage.");
+            ProtectPlantedCrops = Config.Bind("9_FriendlyAnimalSafeBuilds", "ProtectPlantedCrops", true, "Protect player-planted crops and saplings from being broken by friendly animals.");
+            IncludePlayerFactionAllies = Config.Bind("9_FriendlyAnimalSafeBuilds", "IncludePlayerFactionAllies", true, "Also prevent player-allied/summoned friendly creatures (Character.Faction.Players) from damaging player constructions.");
+            AllowDamageWhileRidden = Config.Bind("9_FriendlyAnimalSafeBuilds", "AllowDamageWhileRidden", false, "If true, allows a tamed mount to damage player structures while actively ridden by a player.");
+
             _harmony = new Harmony(PluginGuid);
             _harmony.PatchAll(typeof(OptimizerPatches));
             _harmony.PatchAll(typeof(DismantlePatches));
@@ -95,6 +110,7 @@ namespace BaseAndCraftingQoL
             _harmony.PatchAll(typeof(IdolUpgradePatches));
             _harmony.PatchAll(typeof(TeleportPatches));
             _harmony.PatchAll(typeof(PrecisionMiningPatches));
+            _harmony.PatchAll(typeof(FriendlyStructurePatches));
 
             Logger.LogInfo($"{PluginName} v{PluginVersion} loaded.");
         }
@@ -672,6 +688,124 @@ namespace BaseAndCraftingQoL
                 player.RaiseSkill(weapon.m_shared.m_skillType, 1f);
                 return;
             }
+        }
+    }
+    #endregion
+
+    #region 8. Friendly Animal Safe Builds
+    internal static class FriendlyStructurePatches
+    {
+        public static bool ShouldBlockDamage(Component target, HitData hit)
+        {
+            if (!BaseAndCraftingQoLPlugin.FriendlyAnimalSafeBuildsEnabled.Value || target == null || hit == null)
+                return false;
+
+            if (!IsProtectedConstruction(target))
+                return false;
+
+            return IsFriendlyAnimalHit(hit);
+        }
+
+        public static bool IsProtectedConstruction(Component target)
+        {
+            if (target == null)
+                return false;
+
+            if (BaseAndCraftingQoLPlugin.ProtectVehiclesFromFriendlyAnimals.Value)
+            {
+                if (target.GetComponentInParent<Ship>() != null || target.GetComponentInParent<Vagon>() != null)
+                    return true;
+            }
+
+            Piece piece = target.GetComponent<Piece>() ?? target.GetComponentInParent<Piece>();
+            Plant plant = target.GetComponent<Plant>() ?? target.GetComponentInParent<Plant>();
+
+            if (plant != null)
+                return BaseAndCraftingQoLPlugin.ProtectPlantedCrops.Value;
+
+            if (piece != null && IsPlayerCreatedPiece(piece))
+                return BaseAndCraftingQoLPlugin.ProtectBuildingsAndConstructions.Value;
+
+            return false;
+        }
+
+        private static bool IsPlayerCreatedPiece(Piece piece)
+        {
+            if (piece == null)
+                return false;
+
+            if (piece.IsPlacedByPlayer())
+                return true;
+
+            ZNetView nview = piece.GetComponent<ZNetView>();
+            ZDO zdo = nview != null && nview.IsValid() ? nview.GetZDO() : null;
+            return zdo != null && zdo.GetLong(ZDOVars.s_creator, 0L) != 0L;
+        }
+
+        public static bool IsFriendlyAnimalHit(HitData hit)
+        {
+            if (hit == null || hit.m_attacker.IsNone())
+                return false;
+
+            Character attacker = hit.GetAttacker();
+            if (attacker != null)
+            {
+                if (attacker.IsPlayer())
+                    return false;
+
+                bool isFriendly = attacker.IsTamed() ||
+                                  (BaseAndCraftingQoLPlugin.IncludePlayerFactionAllies.Value &&
+                                   attacker.GetFaction() == Character.Faction.Players);
+
+                if (!isFriendly)
+                    return false;
+
+                if (BaseAndCraftingQoLPlugin.AllowDamageWhileRidden.Value)
+                {
+                    Sadle saddle = attacker.GetComponentInChildren<Sadle>();
+                    if (saddle != null && saddle.HaveValidUser())
+                        return false;
+                }
+
+                return true;
+            }
+
+            if (ZDOMan.instance != null)
+            {
+                ZDO attackerZdo = ZDOMan.instance.GetZDO(hit.m_attacker);
+                if (attackerZdo != null && attackerZdo.GetBool(ZDOVars.s_tamed, false))
+                    return true;
+            }
+
+            return false;
+        }
+
+        [HarmonyPatch(typeof(WearNTear), nameof(WearNTear.Damage))]
+        [HarmonyPrefix]
+        private static bool WearNTearDamagePrefix(WearNTear __instance, HitData hit)
+        {
+            return !ShouldBlockDamage(__instance, hit);
+        }
+
+        [HarmonyPatch(typeof(WearNTear), "RPC_Damage")]
+        [HarmonyPrefix]
+        private static bool WearNTearRpcDamagePrefix(WearNTear __instance, HitData hit)
+        {
+            return !ShouldBlockDamage(__instance, hit);
+        }
+
+        [HarmonyPatch(typeof(Destructible), nameof(Destructible.Damage))]
+        [HarmonyPrefix]
+        private static bool DestructibleDamagePrefix(Destructible __instance, HitData hit)
+        {
+            return !ShouldBlockDamage(__instance, hit);
+        }
+
+        [HarmonyPatch(typeof(Destructible), "RPC_Damage")]
+        [HarmonyPrefix]
+        private static bool DestructibleRpcDamagePrefix(Destructible __instance, HitData hit)
+        {
+            return !ShouldBlockDamage(__instance, hit);
         }
     }
     #endregion
