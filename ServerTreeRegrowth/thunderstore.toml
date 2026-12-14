@@ -4,7 +4,7 @@ schemaVersion = "0.0.1"
 [package]
 namespace = "wwwubster"
 name = "ServerTreeRegrowth"
-versionNumber = "1.0.1"
+versionNumber = "1.0.2"
 description = "100% server-side automatic tree regrowth when stumps are cleared. Plants vanilla saplings or schedules timed regrowth for sapling-less trees—clients do not need this mod."
 websiteUrl = "https://github.com/wwwubster/valheim-mods"
 containsNsfwContent = false
@@ -30,4 +30,4 @@ repository = "https://thunderstore.io"
 communities = ["valheim"]
 
 [publish.categories]
-valheim = ["mods", "server-side"]
+valheim = ["mods", "server-side", "ai-generated"]

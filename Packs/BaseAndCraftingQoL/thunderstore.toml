@@ -4,7 +4,7 @@ schemaVersion = "0.0.1"
 [package]
 namespace = "wwwubster"
 name = "BaseAndCraftingQoL"
-versionNumber = "1.0.24"
+versionNumber = "1.0.25"
 description = "Client-side base & crafting QoL: base frametime optimizer, dismantle boats/carts anywhere, smelter overfill, fermenter timer, safe idol upgrades, and fast teleports."
 websiteUrl = "https://github.com/wwwubster/valheim-mods"
 containsNsfwContent = false
@@ -30,4 +30,4 @@ repository = "https://thunderstore.io"
 communities = ["valheim"]
 
 [publish.categories]
-valheim = ["mods", "client-side"]
+valheim = ["mods", "client-side", "ai-generated"]

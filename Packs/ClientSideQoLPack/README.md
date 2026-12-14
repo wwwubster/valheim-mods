@@ -5,9 +5,9 @@ A curated 100% client-side Valheim quality-of-life modpack combining `wwwubster`
 ## Included Mods
 
 ### wwwubster QoL Packs
-- **BaseAndCraftingQoL** (`1.0.24`): Zero-visual-loss base frametime optimizer, dismantle boats/carts anywhere, smelter overfill, fermenter timer, safe idol upgrades, fast teleports, precision pickaxe, and friendly-animal safe builds/crops/vehicles.
-- **GameplayAndCombatQoL** (`1.0.22`): Inventory Forsaken Power selector (no spoilers), attack animation cancel, auto re-equip after swim, status DoT survival (`1 HP` floor, Freezing death enabled), and `3x` skill recovery with peak display.
-- **MapAndMarkers** (`1.0.19`): Compact top-left marker text toggle (`Vanilla` / `Always Show` / `Hidden`), auto-cross & grey out past death markers, anti-clutter portal pins, and ship location pins.
+- **BaseAndCraftingQoL** (`1.0.25`): Zero-visual-loss base frametime optimizer, dismantle boats/carts anywhere, smelter overfill, fermenter timer, safe idol upgrades, fast teleports, precision pickaxe, and friendly-animal safe builds/crops/vehicles.
+- **GameplayAndCombatQoL** (`1.0.23`): Inventory Forsaken Power selector (no spoilers), attack animation cancel, auto re-equip after swim, status DoT survival (`1 HP` floor, Freezing death enabled), and `3x` skill recovery with peak display.
+- **MapAndMarkers** (`1.0.20`): Compact top-left marker text toggle (`Vanilla` / `Always Show` / `Hidden`), auto-cross & grey out past death markers, anti-clutter portal pins, and ship location pins.
 
 ### Community QoL Mods
 - **PlantEverything** (`Advize-PlantEverything`)
@@ -40,6 +40,9 @@ A curated 100% client-side Valheim quality-of-life modpack combining `wwwubster`
 
 ### Precision Pickaxe
 ![Precision Pickaxe](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/precision_pickaxe.gif)
+
+### Friendly Animal Safe Builds
+![Friendly Animal Safe Builds](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/friendly_animal_safe_builds.gif)
 
 ### Forsaken Power Selector
 ![Forsaken Power Selector](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/forsaken_power_selector.gif)

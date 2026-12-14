@@ -32,3 +32,6 @@
 
 ### Precision Pickaxe
 ![Precision Pickaxe](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/precision_pickaxe.gif)
+
+### Friendly Animal Safe Builds
+![Friendly Animal Safe Builds](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/friendly_animal_safe_builds.gif)

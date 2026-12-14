@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.23
+- Added `Friendly Animal Safe Builds` demo GIF, updated `Skill Recovery & Peak` demo GIF, bumped dependencies (`BaseAndCraftingQoL 1.0.25`, `GameplayAndCombatQoL 1.0.23`, `MapAndMarkers 1.0.20`), and tagged with `AI Generated` on Thunderstore.
+
 ## 1.0.22
 - Updated `icon.png` (removed inner circle) and bumped `BaseAndCraftingQoL` (`1.0.24`), `GameplayAndCombatQoL` (`1.0.22`), and `MapAndMarkers` (`1.0.19`) with updated icons.
 

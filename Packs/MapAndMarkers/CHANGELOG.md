@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.20
+- Tagged package with `AI Generated` on Thunderstore.
+
 ## 1.0.19
 - Updated `icon.png` to remove outer target circles.
 

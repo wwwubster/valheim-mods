@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.15
+- Updated `Majority / Partial Sleep` demo GIF with a live 2-instance multiplayer capture and tagged package with `AI Generated` on Thunderstore.
+
 ## 1.0.14
 - Fixed multiplayer Partial/Majority Sleep countdown never completing: `Game.UpdateSleeping()` runs on a 2-second `InvokeRepeating` timer rather than per-frame, so subtracting `Time.deltaTime` stalled the 5-second countdown. Switched to wall-clock `Time.unscaledTime` with immediate server wakeup on expiry and exact `UpdateSleepingPostfix` start-time capture (verified end-to-end across two live Valheim instances in both host-sleeps and unmodded-client-sleeps 50% scenarios).
 

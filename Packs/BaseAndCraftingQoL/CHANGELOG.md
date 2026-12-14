@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.25
+- Added `Friendly Animal Safe Builds` demo GIF to `README.md` and tagged package with `AI Generated` on Thunderstore.
+
 ## 1.0.24
 - Updated `icon.png` to remove outer target circles.
 

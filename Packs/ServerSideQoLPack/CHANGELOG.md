@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.8
+- Added `Automatic Sapling & Stump Regrowth` demo GIF, updated 2-player `Majority Sleep` demo GIF, bumped dependencies (`ServerSleepTimeSkip 1.0.15`, `ServerTreeRegrowth 1.0.2`), and tagged with `AI Generated` on Thunderstore.
+
 ## 1.0.7
 - Updated `wwwubster-ServerSleepTimeSkip` to `1.0.14` (fixes multiplayer 50% majority sleep countdown using wall-clock `Time.unscaledTime` across live multi-instance multiplayer).
 

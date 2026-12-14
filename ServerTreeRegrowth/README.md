@@ -11,3 +11,8 @@ Runs entirely on the server/host (`ZNet.IsServer()`) using **100% vanilla Valhei
 - **Player Base Protection**: Automatically skips replanting or regrowing inside player base areas (workbenches, campfires, wards, portals) so cleared building sites stay clear.
 
 Configurable via `BepInEx/config/com.wwwubster.servertreeregrowth.cfg` on the server.
+
+## Demos
+
+### Automatic Sapling & Stump Regrowth
+![Server Tree Regrowth](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/server_tree_regrowth.gif)

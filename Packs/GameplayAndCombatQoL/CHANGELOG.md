@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.23
+- Updated `Skill Recovery & Peak` demo GIF to show leveling up `Run` while running followed by opening the Skills menu showing the personal `max` level, and tagged package with `AI Generated` on Thunderstore.
+
 ## 1.0.22
 - Updated `icon.png` to remove outer target circles.
 
