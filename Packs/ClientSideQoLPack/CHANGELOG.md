@@ -1,7 +1,10 @@
 # Changelog
 
+## 1.0.19
+- Removed `TastyChickenLegs-TreesReborn` (replaced by 100% server-side `wwwubster-ServerTreeRegrowth` in `wwwubsters_Server_Side_QoL_Pack`) and updated `wwwubster-BaseAndCraftingQoL` to `1.0.22`.
+
 ## 1.0.18
-- Updated `wwwubster-BaseAndCraftingQoL` to `1.0.21` (restored full vanilla smoke in Base Optimizer + `TreesReborn` Mistlands replant fix).
+- Updated `wwwubster-BaseAndCraftingQoL` to `1.0.21` (restored full vanilla smoke in Base Optimizer).
 
 ## 1.0.17
 - Added `Auto Re-equip After Swim` demo GIF and updated `GameplayAndCombatQoL` to `1.0.21`.

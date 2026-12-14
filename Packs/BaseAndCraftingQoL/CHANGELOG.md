@@ -1,8 +1,10 @@
 # Changelog
 
+## 1.0.22
+- Moved automatic tree regrowth to the dedicated server-side `ServerTreeRegrowth` mod (`wwwubsters_Server_Side_QoL_Pack`) and removed the temporary `TreesReborn` client compatibility hook.
+
 ## 1.0.21
 - Restored 100% vanilla smoke lifetime & visual quality in Base Optimizer (removed `MaxSmokeCount` lifetime shortening), bumped default `MaxShadowLights` to `6` (`24m`), and added `ParticleSystem` `Automatic` culling on `Fireplace`/`Smelter` for zero-visual-loss efficiency.
-- Added Mistlands fix for `TreesReborn` (`9_TreesRebornMistlandsFix`): prevents `YggaShoot*` trees from replanting immediately on tree death and replaces `ShootStump -> YggaShoot1` with `Ygga_Sapling` (when available).
 
 ## 1.0.20
 - Simplified Safe Idol Upgrade failure message to `"Idol upgrade failed! Idol consumed."` and improved `Fast Teleport`, `Precision Pickaxe`, and `Safe Idol Upgrade` GIFs.

@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.4
+- Added `wwwubster-ServerTreeRegrowth` (`1.0.0`) for 100% server-side automatic sapling & tree regrowth when stumps are cleared, plus its demo GIF in `README.md`.
+
 ## 1.0.3
 - Added `## Demos` section with `Majority Sleep` GIF to `README.md` and updated `ServerSleepTimeSkip` to `1.0.11`.
 
