@@ -41,22 +41,34 @@ Remove-Item "$env:USERPROFILE\AppData\LocalLow\IronGate\Valheim\worlds_local\Tes
 Remove-Item "$root\docs\screenshots\_frames_*" -Recurse -Force -ErrorAction SilentlyContinue
 Remove-Item "$root\docs\screenshots\*.png" -Force -ErrorAction SilentlyContinue
 Remove-Item "$root\docs\screenshots\*.gif" -Force -ErrorAction SilentlyContinue
+$regPath = "HKCU:\Software\IronGate\Valheim"
+$regBackup = "$env:TEMP\valheim_prefs_backup.reg"
+if (Test-Path $regPath) {
+    reg export "HKCU\Software\IronGate\Valheim" $regBackup /y | Out-Null
+}
+
 $valheimExe = "C:\Program Files (x86)\Steam\steamapps\common\Valheim\valheim.exe"
 $preloader = "C:\Users\Eric\AppData\Roaming\r2modmanPlus-local\Valheim\profiles\Default\BepInEx\core\BepInEx.Preloader.dll"
 $argList = "--doorstop-enable true --doorstop-target-assembly `"$preloader`" -savedir `"$saveDir`" -screen-width 1920 -screen-height 1080 -screen-fullscreen 0 -console"
 
-$proc = Start-Process -FilePath $valheimExe -ArgumentList $argList -WorkingDirectory "C:\Program Files (x86)\Steam\steamapps\common\Valheim" -PassThru
-$exited = $proc.WaitForExit(240000)
-if (-not $exited) {
-    Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
-    Start-Sleep -Seconds 2
-    Write-Warning "TIMEOUT"
-} else {
-    Start-Sleep -Seconds 1
-    Write-Output "Valheim exited with code $($proc.ExitCode)"
+try {
+    $proc = Start-Process -FilePath $valheimExe -ArgumentList $argList -WorkingDirectory "C:\Program Files (x86)\Steam\steamapps\common\Valheim" -PassThru
+    $exited = $proc.WaitForExit(240000)
+    if (-not $exited) {
+        Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+        Start-Sleep -Seconds 2
+        Write-Warning "TIMEOUT"
+    } else {
+        Start-Sleep -Seconds 1
+        Write-Output "Valheim exited with code $($proc.ExitCode)"
+    }
+} finally {
+    if (Test-Path $tempDir) { Remove-Item $tempDir -Recurse -Force }
+    if (Test-Path $regBackup) {
+        reg import $regBackup | Out-Null
+        Remove-Item $regBackup -Force -ErrorAction SilentlyContinue
+    }
 }
-
-if (Test-Path $tempDir) { Remove-Item $tempDir -Recurse -Force }
 
 python -c "
 import glob, os, shutil
