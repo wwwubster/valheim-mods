@@ -18,7 +18,7 @@ namespace GameplayAndCombatQoL
     {
         public const string PluginGuid = "com.wwwubster.gameplayandcombatqol";
         public const string PluginName = "Gameplay And Combat QoL";
-        public const string PluginVersion = "1.0.28";
+        public const string PluginVersion = "1.0.29";
 
         // 1. Forsaken Power Selector
         internal static ConfigEntry<bool> ForsakenEnabled;
@@ -62,6 +62,10 @@ namespace GameplayAndCombatQoL
         internal static ConfigEntry<float> DodgeFallNoDamageMaxHeight;
         internal static ConfigEntry<float> DodgeFallHighMultiplier;
 
+        // 8. Staged Crossbow Reload
+        internal static ConfigEntry<bool> StagedCrossbowReloadEnabled;
+        internal static ConfigEntry<int> CrossbowReloadStages;
+
         private Harmony _harmony;
 
         private void Awake()
@@ -101,6 +105,9 @@ namespace GameplayAndCombatQoL
             DodgeFallNoDamageMaxHeight = Config.Bind("7_DodgeRollFallAvoidance", "NoDamageMaxHeight", 14.0f, "Fall height (m) up to which a landing dodge roll eliminates 100% of fall damage.");
             DodgeFallHighMultiplier = Config.Bind("7_DodgeRollFallAvoidance", "HighFallDamageMultiplier", 0.5f, "Damage multiplier cap for falls higher than NoDamageMaxHeight when dodge rolling.");
 
+            StagedCrossbowReloadEnabled = Config.Bind("8_StagedCrossbowReload", "Enabled", true, "Save crossbow reload progress in ratchet stages so interrupting a reload (dodge, sprint, block, swap) resumes from the last reached stage.");
+            CrossbowReloadStages = Config.Bind("8_StagedCrossbowReload", "Stages", 3, "Number of reload ratchet stages (2-6).");
+
             _harmony = new Harmony(PluginGuid);
             _harmony.PatchAll(typeof(ForsakenInventoryPatches));
             _harmony.PatchAll(typeof(GuardianPowerPatches));
@@ -109,6 +116,7 @@ namespace GameplayAndCombatQoL
             _harmony.PatchAll(typeof(SkillsPatches));
             _harmony.PatchAll(typeof(FloatingItemsPatches));
             _harmony.PatchAll(typeof(DodgeRollFallPatches));
+            _harmony.PatchAll(typeof(StagedCrossbowReloadPatches));
 
             Logger.LogInfo($"{PluginName} v{PluginVersion} loaded.");
         }
@@ -1149,6 +1157,75 @@ namespace GameplayAndCombatQoL
             float scaled = (overHeight / 16f) * 100f;
             hit.m_damage.m_damage = Mathf.Min(scaled, hit.m_damage.m_damage * highMult);
             return hit.m_damage.m_damage > 0.5f;
+        }
+    }
+    #endregion
+
+    #region 8. Staged Crossbow Reload
+    internal static class StagedCrossbowReloadPatches
+    {
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ItemDrop.ItemData, ReloadStageState> States = new();
+        private static readonly FieldInfo ActionQueueField = AccessTools.Field(typeof(Humanoid), "m_actionQueue");
+        private static readonly FieldInfo LeftItemField = AccessTools.Field(typeof(Humanoid), "m_leftItem");
+
+        private sealed class ReloadStageState
+        {
+            public float LatchedFraction;
+            public bool WasLoaded;
+        }
+
+        [HarmonyPatch(typeof(Player), "Update")]
+        [HarmonyPostfix]
+        private static void PlayerUpdatePostfix(Player __instance)
+        {
+            if (!GameplayAndCombatQoLPlugin.StagedCrossbowReloadEnabled.Value ||
+                __instance == null ||
+                __instance != Player.m_localPlayer ||
+                ActionQueueField == null)
+            {
+                return;
+            }
+
+            ItemDrop.ItemData leftItem = LeftItemField?.GetValue(__instance) as ItemDrop.ItemData;
+            if (leftItem == null || leftItem.m_shared?.m_attack == null || !leftItem.m_shared.m_attack.m_requiresReload)
+                return;
+
+            ReloadStageState state = States.GetOrCreateValue(leftItem);
+            if (__instance.IsWeaponLoaded())
+            {
+                state.WasLoaded = true;
+                state.LatchedFraction = 1f;
+                return;
+            }
+
+            if (state.WasLoaded)
+            {
+                state.WasLoaded = false;
+                state.LatchedFraction = 0f;
+            }
+
+            if (ActionQueueField.GetValue(__instance) is not List<Player.MinorActionData> queue)
+                return;
+
+            int stages = Mathf.Clamp(GameplayAndCombatQoLPlugin.CrossbowReloadStages.Value, 2, 6);
+            float step = 1f / stages;
+
+            for (int i = 0; i < queue.Count; i++)
+            {
+                Player.MinorActionData act = queue[i];
+                if (act == null || act.m_type != Player.MinorActionData.ActionType.Reload || act.m_duration <= 0.01f)
+                    continue;
+
+                float floorTime = state.LatchedFraction * act.m_duration;
+                if (act.m_time < floorTime)
+                    act.m_time = floorTime;
+
+                float curFrac = Mathf.Clamp01(act.m_time / act.m_duration);
+                float achieved = Mathf.Floor(curFrac / step + 0.001f) * step;
+                if (achieved > state.LatchedFraction)
+                    state.LatchedFraction = Mathf.Clamp01(achieved);
+                break;
+            }
         }
     }
     #endregion

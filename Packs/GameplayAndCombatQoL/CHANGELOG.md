@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.29
+- Added **Staged Crossbow Reload** (`8_StagedCrossbowReload.Enabled`, `Stages = 3`): latches crossbow reload progress in ratchet stages so interrupting a reload resumes from the last reached stage instead of restarting at zero.
+
 ## 1.0.28
 - Updated **Dodge Roll Fall Avoidance** to eliminate 100% of fall damage up to `NoDamageMaxHeight` (`14m`) and smoothly reduce fall damage above that (`HighFallDamageMultiplier = 0.5`).
 

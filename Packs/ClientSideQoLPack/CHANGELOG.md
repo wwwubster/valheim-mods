@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.30
+- Updated `wwwubster-GameplayAndCombatQoL` to `1.0.29` (added **Staged Crossbow Reload** so interrupted reloads resume from the last reached ratchet stage).
+
 ## 1.0.29
 - Updated `wwwubster-GameplayAndCombatQoL` to `1.0.28` (dodge roll eliminates fall damage up to `14m` and reduces it above `14m`).
 
