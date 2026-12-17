@@ -18,7 +18,7 @@ namespace GameplayAndCombatQoL
     {
         public const string PluginGuid = "com.wwwubster.gameplayandcombatqol";
         public const string PluginName = "Gameplay And Combat QoL";
-        public const string PluginVersion = "1.0.27";
+        public const string PluginVersion = "1.0.28";
 
         // 1. Forsaken Power Selector
         internal static ConfigEntry<bool> ForsakenEnabled;
@@ -59,6 +59,8 @@ namespace GameplayAndCombatQoL
         // 7. Dodge Roll Fall Avoidance
         internal static ConfigEntry<bool> DodgeRollFallAvoidanceEnabled;
         internal static ConfigEntry<float> AirDodgeBufferSeconds;
+        internal static ConfigEntry<float> DodgeFallNoDamageMaxHeight;
+        internal static ConfigEntry<float> DodgeFallHighMultiplier;
 
         private Harmony _harmony;
 
@@ -94,8 +96,10 @@ namespace GameplayAndCombatQoL
 
             AllItemsFloatEnabled = Config.Bind("6_FloatingItems", "Enabled", true, "Make every dropped item float on water instead of sinking.");
 
-            DodgeRollFallAvoidanceEnabled = Config.Bind("7_DodgeRollFallAvoidance", "Enabled", true, "Avoid fall damage by dodge rolling on landing, with a wider air-dodge input buffer.");
+            DodgeRollFallAvoidanceEnabled = Config.Bind("7_DodgeRollFallAvoidance", "Enabled", true, "Avoid or reduce fall damage by dodge rolling on landing, with a wider air-dodge input buffer.");
             AirDodgeBufferSeconds = Config.Bind("7_DodgeRollFallAvoidance", "AirDodgeBufferSeconds", 1.0f, "How long (seconds) an in-air dodge input stays buffered to roll on landing.");
+            DodgeFallNoDamageMaxHeight = Config.Bind("7_DodgeRollFallAvoidance", "NoDamageMaxHeight", 14.0f, "Fall height (m) up to which a landing dodge roll eliminates 100% of fall damage.");
+            DodgeFallHighMultiplier = Config.Bind("7_DodgeRollFallAvoidance", "HighFallDamageMultiplier", 0.5f, "Damage multiplier cap for falls higher than NoDamageMaxHeight when dodge rolling.");
 
             _harmony = new Harmony(PluginGuid);
             _harmony.PatchAll(typeof(ForsakenInventoryPatches));
@@ -1057,6 +1061,7 @@ namespace GameplayAndCombatQoL
     {
         private static readonly FieldInfo QueuedDodgeTimerField = AccessTools.Field(typeof(Player), "m_queuedDodgeTimer");
         private static readonly FieldInfo QueuedDodgeDirField = AccessTools.Field(typeof(Player), "m_queuedDodgeDir");
+        private static readonly FieldInfo MaxAirAltitudeField = AccessTools.Field(typeof(Character), "m_maxAirAltitude");
         private static float _airDodgeUntilRealtime;
 
         [HarmonyPatch(typeof(Player), "SetControls")]
@@ -1128,10 +1133,22 @@ namespace GameplayAndCombatQoL
 
             Player p = (Player)__instance;
             float queued = QueuedDodgeTimerField != null ? (float)QueuedDodgeTimerField.GetValue(p) : 0f;
-            if (p.InDodge() || p.IsDodgeInvincible() || queued > 0f || Time.realtimeSinceStartup <= _airDodgeUntilRealtime)
+            if (!p.InDodge() && !p.IsDodgeInvincible() && queued <= 0f && Time.realtimeSinceStartup > _airDodgeUntilRealtime)
+                return true;
+
+            float noDamageHeight = Mathf.Max(4f, GameplayAndCombatQoLPlugin.DodgeFallNoDamageMaxHeight.Value);
+            float highMult = Mathf.Clamp01(GameplayAndCombatQoLPlugin.DodgeFallHighMultiplier.Value);
+            float fallHeight = MaxAirAltitudeField != null
+                ? Mathf.Max(0f, (float)MaxAirAltitudeField.GetValue(p) - p.transform.position.y)
+                : 0f;
+
+            if (fallHeight <= noDamageHeight)
                 return false;
 
-            return true;
+            float overHeight = fallHeight - noDamageHeight;
+            float scaled = (overHeight / 16f) * 100f;
+            hit.m_damage.m_damage = Mathf.Min(scaled, hit.m_damage.m_damage * highMult);
+            return hit.m_damage.m_damage > 0.5f;
         }
     }
     #endregion

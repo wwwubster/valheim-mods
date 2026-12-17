@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.28
+- Updated **Dodge Roll Fall Avoidance** to eliminate 100% of fall damage up to `NoDamageMaxHeight` (`14m`) and smoothly reduce fall damage above that (`HighFallDamageMultiplier = 0.5`).
+
 ## 1.0.27
 - Added **Dodge Roll Fall Avoidance** (`7_DodgeRollFallAvoidance.Enabled`, `AirDodgeBufferSeconds = 1.0`): dodge rolling on landing prevents `HitType.Fall` damage, and in-air dodge inputs stay buffered (`1.0s` by default) for easy landing rolls.
 

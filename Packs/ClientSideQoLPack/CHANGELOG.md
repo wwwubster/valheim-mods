@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.29
+- Updated `wwwubster-GameplayAndCombatQoL` to `1.0.28` (dodge roll eliminates fall damage up to `14m` and reduces it above `14m`).
+
 ## 1.0.28
 - Updated `wwwubster-GameplayAndCombatQoL` to `1.0.27` (added **Dodge Roll Fall Avoidance** with `1.0s` mid-air dodge buffering).
 

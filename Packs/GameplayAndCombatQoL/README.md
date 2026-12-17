@@ -10,7 +10,7 @@
 - **Status DoT Survival**: Clamps Poison, Burning, and Smoke DoT ticks at 1 HP so they never kill you (Freezing death remains enabled by default; configurable).
 - **Skill Recovery & Peak**: Tracks each skill's greatest ever level, boosts XP (`3x`) until recovered, and displays your peak in the Skills menu.
 - **Floating Items**: Makes every dropped item float on water instead of sinking.
-- **Dodge Roll Fall Avoidance**: Dodge rolling on landing avoids fall damage, with an extended `1.0s` mid-air dodge input buffer so timing the landing roll is responsive.
+- **Dodge Roll Fall Avoidance**: Dodge rolling on landing eliminates fall damage up to `14m` and reduces damage for higher falls, with a `1.0s` mid-air dodge input buffer.
 
 ## Demos
 
