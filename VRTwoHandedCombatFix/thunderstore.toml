@@ -1,0 +1,33 @@
+[config]
+schemaVersion = "0.0.1"
+
+[package]
+namespace = "wwwubster"
+name = "VRTwoHandedCombatFix"
+versionNumber = "1.0.0"
+description = "Improves ValheimVR (vhvr-mod) two-handed weapons (including two-handed swords and crossbows), fists/dual-wield punching, and Saints & Sinners style swinging with lighter heft."
+websiteUrl = "https://github.com/wwwubster/valheim-mods"
+containsNsfwContent = false
+
+[package.dependencies]
+denikson-BepInExPack_Valheim = "5.4.2360"
+
+[build]
+icon = "./icon.png"
+readme = "./README.md"
+outdir = "./build"
+
+[[build.copy]]
+source = "./bin/Release/net48/VRTwoHandedCombatFix.dll"
+target = "./VRTwoHandedCombatFix.dll"
+
+[[build.copy]]
+source = "./CHANGELOG.md"
+target = "./CHANGELOG.md"
+
+[publish]
+repository = "https://thunderstore.io"
+communities = ["valheim"]
+
+[publish.categories]
+valheim = ["mods", "client-side", "ai-generated"]
