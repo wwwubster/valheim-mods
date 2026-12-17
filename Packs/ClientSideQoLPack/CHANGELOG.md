@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.28
+- Updated `wwwubster-GameplayAndCombatQoL` to `1.0.27` (added **Dodge Roll Fall Avoidance** with `1.0s` mid-air dodge buffering).
+
 ## 1.0.27
 - Updated `wwwubster-GameplayAndCombatQoL` to `1.0.26` (smooth `R`-key unsheath animation when auto re-equipping after swimming).
 

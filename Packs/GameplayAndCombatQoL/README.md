@@ -2,7 +2,7 @@
 
 > *Part of **[wwwubster's Client-Side QoL Pack](https://thunderstore.io/c/valheim/p/wwwubster/wwwubsters_Client_Side_QoL_Pack/)**.*
 
-100% client-side Valheim gameplay & combat QoL pack combining 6 modules (all toggleable in `BepInEx/config/com.wwwubster.gameplayandcombatqol.cfg`):
+100% client-side Valheim gameplay & combat QoL pack combining 7 modules (all toggleable in `BepInEx/config/com.wwwubster.gameplayandcombatqol.cfg`):
 
 - **Forsaken Power Selector**: Switch unlocked Forsaken Powers from your inventory (no spoilers), activate even when encumbered or out of stamina, and automatically decrease your remaining Forsaken Power cooldown by the skipped overnight duration when sleeping.
 - **Attack Animation Cancel**: Cancel an attack swing mid-animation with Block, Dodge, Jump, or a custom hotkey.
@@ -10,6 +10,7 @@
 - **Status DoT Survival**: Clamps Poison, Burning, and Smoke DoT ticks at 1 HP so they never kill you (Freezing death remains enabled by default; configurable).
 - **Skill Recovery & Peak**: Tracks each skill's greatest ever level, boosts XP (`3x`) until recovered, and displays your peak in the Skills menu.
 - **Floating Items**: Makes every dropped item float on water instead of sinking.
+- **Dodge Roll Fall Avoidance**: Dodge rolling on landing avoids fall damage, with an extended `1.0s` mid-air dodge input buffer so timing the landing roll is responsive.
 
 ## Demos
 

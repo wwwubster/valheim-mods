@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.27
+- Added **Dodge Roll Fall Avoidance** (`7_DodgeRollFallAvoidance.Enabled`, `AirDodgeBufferSeconds = 1.0`): dodge rolling on landing prevents `HitType.Fall` damage, and in-air dodge inputs stay buffered (`1.0s` by default) for easy landing rolls.
+
 ## 1.0.26
 - Updated **Auto Re-equip After Swim** to use Valheim's native `Humanoid.ShowHandItems(false, true)` (`equip_hip` unsheath animation, identical to pressing `R`) instead of snapping items directly into hand.
 

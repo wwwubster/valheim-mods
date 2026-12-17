@@ -18,7 +18,7 @@ namespace GameplayAndCombatQoL
     {
         public const string PluginGuid = "com.wwwubster.gameplayandcombatqol";
         public const string PluginName = "Gameplay And Combat QoL";
-        public const string PluginVersion = "1.0.26";
+        public const string PluginVersion = "1.0.27";
 
         // 1. Forsaken Power Selector
         internal static ConfigEntry<bool> ForsakenEnabled;
@@ -56,6 +56,10 @@ namespace GameplayAndCombatQoL
         // 6. Floating Items
         internal static ConfigEntry<bool> AllItemsFloatEnabled;
 
+        // 7. Dodge Roll Fall Avoidance
+        internal static ConfigEntry<bool> DodgeRollFallAvoidanceEnabled;
+        internal static ConfigEntry<float> AirDodgeBufferSeconds;
+
         private Harmony _harmony;
 
         private void Awake()
@@ -90,6 +94,9 @@ namespace GameplayAndCombatQoL
 
             AllItemsFloatEnabled = Config.Bind("6_FloatingItems", "Enabled", true, "Make every dropped item float on water instead of sinking.");
 
+            DodgeRollFallAvoidanceEnabled = Config.Bind("7_DodgeRollFallAvoidance", "Enabled", true, "Avoid fall damage by dodge rolling on landing, with a wider air-dodge input buffer.");
+            AirDodgeBufferSeconds = Config.Bind("7_DodgeRollFallAvoidance", "AirDodgeBufferSeconds", 1.0f, "How long (seconds) an in-air dodge input stays buffered to roll on landing.");
+
             _harmony = new Harmony(PluginGuid);
             _harmony.PatchAll(typeof(ForsakenInventoryPatches));
             _harmony.PatchAll(typeof(GuardianPowerPatches));
@@ -97,6 +104,7 @@ namespace GameplayAndCombatQoL
             _harmony.PatchAll(typeof(StatusDotPatches));
             _harmony.PatchAll(typeof(SkillsPatches));
             _harmony.PatchAll(typeof(FloatingItemsPatches));
+            _harmony.PatchAll(typeof(DodgeRollFallPatches));
 
             Logger.LogInfo($"{PluginName} v{PluginVersion} loaded.");
         }
@@ -1040,6 +1048,90 @@ namespace GameplayAndCombatQoL
             fl.m_force = 0.5f;
             fl.m_balanceForceFraction = 0.02f;
             fl.m_damping = 0.05f;
+        }
+    }
+    #endregion
+
+    #region 7. Dodge Roll Fall Avoidance
+    internal static class DodgeRollFallPatches
+    {
+        private static readonly FieldInfo QueuedDodgeTimerField = AccessTools.Field(typeof(Player), "m_queuedDodgeTimer");
+        private static readonly FieldInfo QueuedDodgeDirField = AccessTools.Field(typeof(Player), "m_queuedDodgeDir");
+        private static float _airDodgeUntilRealtime;
+
+        [HarmonyPatch(typeof(Player), "SetControls")]
+        [HarmonyPostfix]
+        private static void SetControlsPostfix(Player __instance, Vector3 movedir, bool dodge)
+        {
+            if (!GameplayAndCombatQoLPlugin.DodgeRollFallAvoidanceEnabled.Value ||
+                !dodge ||
+                __instance == null ||
+                __instance != Player.m_localPlayer ||
+                __instance.IsOnGround() ||
+                __instance.IsSwimming() ||
+                __instance.IsDead() ||
+                __instance.IsSleeping() ||
+                __instance.IsAttached() ||
+                __instance.IsEncumbered())
+            {
+                return;
+            }
+
+            float buffer = Mathf.Clamp(GameplayAndCombatQoLPlugin.AirDodgeBufferSeconds.Value, 0.3f, 2.5f);
+            BufferAirDodge(__instance, movedir, buffer);
+        }
+
+        [HarmonyPatch(typeof(Player), "Dodge")]
+        [HarmonyPostfix]
+        private static void DodgePostfix(Player __instance, Vector3 dodgeDir)
+        {
+            if (!GameplayAndCombatQoLPlugin.DodgeRollFallAvoidanceEnabled.Value ||
+                __instance == null ||
+                __instance != Player.m_localPlayer ||
+                __instance.IsOnGround())
+            {
+                return;
+            }
+
+            float buffer = Mathf.Clamp(GameplayAndCombatQoLPlugin.AirDodgeBufferSeconds.Value, 0.3f, 2.5f);
+            BufferAirDodge(__instance, dodgeDir, buffer);
+        }
+
+        private static void BufferAirDodge(Player player, Vector3 dir, float bufferSeconds)
+        {
+            if (QueuedDodgeTimerField != null)
+            {
+                float cur = (float)QueuedDodgeTimerField.GetValue(player);
+                if (cur < bufferSeconds)
+                    QueuedDodgeTimerField.SetValue(player, bufferSeconds);
+            }
+            if (QueuedDodgeDirField != null)
+            {
+                Vector3 d = dir.sqrMagnitude > 0.01f ? dir.normalized : player.transform.forward;
+                QueuedDodgeDirField.SetValue(player, d);
+            }
+            _airDodgeUntilRealtime = Time.realtimeSinceStartup + bufferSeconds;
+        }
+
+        [HarmonyPatch(typeof(Character), nameof(Character.Damage))]
+        [HarmonyPrefix]
+        private static bool AvoidFallDamageWhenDodging(Character __instance, HitData hit)
+        {
+            if (!GameplayAndCombatQoLPlugin.DodgeRollFallAvoidanceEnabled.Value ||
+                __instance == null ||
+                __instance != Player.m_localPlayer ||
+                hit == null ||
+                hit.m_hitType != HitData.HitType.Fall)
+            {
+                return true;
+            }
+
+            Player p = (Player)__instance;
+            float queued = QueuedDodgeTimerField != null ? (float)QueuedDodgeTimerField.GetValue(p) : 0f;
+            if (p.InDodge() || p.IsDodgeInvincible() || queued > 0f || Time.realtimeSinceStartup <= _airDodgeUntilRealtime)
+                return false;
+
+            return true;
         }
     }
     #endregion
