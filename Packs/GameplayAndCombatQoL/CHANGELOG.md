@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.26
+- Updated **Auto Re-equip After Swim** to use Valheim's native `Humanoid.ShowHandItems(false, true)` (`equip_hip` unsheath animation, identical to pressing `R`) instead of snapping items directly into hand.
+
 ## 1.0.25
 - Added **Floating Items** (`6_FloatingItems.Enabled`, enabled by default): every dropped `ItemDrop` floats on water instead of sinking.
 - Added sleep damage protection (`Character.Damage` / `RPC_Damage` blocked while `Player.IsSleeping()` plus a `2s` wake-up grace window).

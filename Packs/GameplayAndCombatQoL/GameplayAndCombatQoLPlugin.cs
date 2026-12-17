@@ -18,7 +18,7 @@ namespace GameplayAndCombatQoL
     {
         public const string PluginGuid = "com.wwwubster.gameplayandcombatqol";
         public const string PluginName = "Gameplay And Combat QoL";
-        public const string PluginVersion = "1.0.25";
+        public const string PluginVersion = "1.0.26";
 
         // 1. Forsaken Power Selector
         internal static ConfigEntry<bool> ForsakenEnabled;
@@ -673,6 +673,9 @@ namespace GameplayAndCombatQoL
     {
         private static readonly FieldInfo RightItemField = AccessTools.Field(typeof(Humanoid), "m_rightItem");
         private static readonly FieldInfo LeftItemField = AccessTools.Field(typeof(Humanoid), "m_leftItem");
+        private static readonly FieldInfo HiddenRightItemField = AccessTools.Field(typeof(Humanoid), "m_hiddenRightItem");
+        private static readonly FieldInfo HiddenLeftItemField = AccessTools.Field(typeof(Humanoid), "m_hiddenLeftItem");
+        private static readonly MethodInfo ShowHandItemsMethod = AccessTools.Method(typeof(Humanoid), "ShowHandItems", new[] { typeof(bool), typeof(bool) });
 
         private static bool _wasSwimming;
         private static ItemDrop.ItemData _lastDryRight;
@@ -738,11 +741,26 @@ namespace GameplayAndCombatQoL
             if (RightItemField?.GetValue(player) != null || LeftItemField?.GetValue(player) != null)
                 return;
 
-            bool fx = GameplayAndCombatQoLPlugin.TriggerEquipEffects.Value;
-            if (rightToEquip != null && inv.ContainsItem(rightToEquip))
-                player.EquipItem(rightToEquip, fx);
-            if (leftToEquip != null && inv.ContainsItem(leftToEquip) && !player.IsItemEquiped(leftToEquip))
-                player.EquipItem(leftToEquip, fx);
+            ItemDrop.ItemData r = (rightToEquip != null && inv.ContainsItem(rightToEquip)) ? rightToEquip : null;
+            ItemDrop.ItemData l = (leftToEquip != null && inv.ContainsItem(leftToEquip) && leftToEquip != r) ? leftToEquip : null;
+            if (r == null && l == null)
+                return;
+
+            // Use Valheim's native ShowHandItems (same equip_hip unsheath animation as pressing 'R')
+            if (GameplayAndCombatQoLPlugin.TriggerEquipEffects.Value &&
+                HiddenRightItemField != null &&
+                HiddenLeftItemField != null &&
+                ShowHandItemsMethod != null)
+            {
+                HiddenRightItemField.SetValue(player, r);
+                HiddenLeftItemField.SetValue(player, l);
+                ShowHandItemsMethod.Invoke(player, new object[] { false, true });
+            }
+            else
+            {
+                if (r != null) player.EquipItem(r, false);
+                if (l != null && !player.IsItemEquiped(l)) player.EquipItem(l, false);
+            }
         }
     }
     #endregion

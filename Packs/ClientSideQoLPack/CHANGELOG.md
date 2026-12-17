@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.27
+- Updated `wwwubster-GameplayAndCombatQoL` to `1.0.26` (smooth `R`-key unsheath animation when auto re-equipping after swimming).
+
 ## 1.0.26
 - Updated `wwwubster-GameplayAndCombatQoL` to `1.0.25` (added **Floating Items** so every dropped item floats on water, plus sleep damage invulnerability + `2s` wake grace) and `wwwubster-MapAndMarkers` to `1.0.21` (added **Sight-Based Mapping**, live Cart pins, and ghost-pin cleanup).
 
