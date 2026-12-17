@@ -18,7 +18,7 @@ namespace GameplayAndCombatQoL
     {
         public const string PluginGuid = "com.wwwubster.gameplayandcombatqol";
         public const string PluginName = "Gameplay And Combat QoL";
-        public const string PluginVersion = "1.0.24";
+        public const string PluginVersion = "1.0.25";
 
         // 1. Forsaken Power Selector
         internal static ConfigEntry<bool> ForsakenEnabled;
@@ -53,6 +53,9 @@ namespace GameplayAndCombatQoL
         internal static ConfigEntry<bool> SkillRecoveryEnabled;
         internal static ConfigEntry<float> RecoveryXPMultiplier;
 
+        // 6. Floating Items
+        internal static ConfigEntry<bool> AllItemsFloatEnabled;
+
         private Harmony _harmony;
 
         private void Awake()
@@ -85,12 +88,15 @@ namespace GameplayAndCombatQoL
             SkillRecoveryEnabled = Config.Bind("5_SkillRecovery", "Enabled", true, "Track peak skill levels and boost XP gain until recovered.");
             RecoveryXPMultiplier = Config.Bind("5_SkillRecovery", "RecoveryXPMultiplier", 3.0f, "XP multiplier when a skill is below its greatest ever level.");
 
+            AllItemsFloatEnabled = Config.Bind("6_FloatingItems", "Enabled", true, "Make every dropped item float on water instead of sinking.");
+
             _harmony = new Harmony(PluginGuid);
             _harmony.PatchAll(typeof(ForsakenInventoryPatches));
             _harmony.PatchAll(typeof(GuardianPowerPatches));
             _harmony.PatchAll(typeof(AttackCancelPatches));
             _harmony.PatchAll(typeof(StatusDotPatches));
             _harmony.PatchAll(typeof(SkillsPatches));
+            _harmony.PatchAll(typeof(FloatingItemsPatches));
 
             Logger.LogInfo($"{PluginName} v{PluginVersion} loaded.");
         }
@@ -492,6 +498,7 @@ namespace GameplayAndCombatQoL
         private const string AppliedPowerCdShaderKey = "_StsAppliedPowerCd";
         private static double _sleepStartNetTime;
         private static bool _sleepActive;
+        private static float _sleepWakeGraceUntil;
 
         [HarmonyPatch(typeof(Game), "Start")]
         [HarmonyPostfix]
@@ -521,6 +528,9 @@ namespace GameplayAndCombatQoL
         [HarmonyPrefix]
         private static void OnSleepStopPrefix()
         {
+            if (_sleepActive)
+                _sleepWakeGraceUntil = Time.realtimeSinceStartup + 2.0f;
+
             if (!_sleepActive) return;
             _sleepActive = false;
             if (!GameplayAndCombatQoLPlugin.SleepAdvancesPowerCooldown.Value || ZNet.instance == null) return;
@@ -528,6 +538,34 @@ namespace GameplayAndCombatQoL
             double elapsed = Math.Max(0.0, ZNet.instance.GetTimeSeconds() - _sleepStartNetTime);
             if (elapsed > 1.0)
                 ApplyPowerCooldownTarget((float)elapsed);
+        }
+
+        [HarmonyPatch(typeof(Character), nameof(Character.Damage))]
+        [HarmonyPrefix]
+        private static bool BlockDamageWhileSleepingPrefix(Character __instance)
+        {
+            return !IsProtectedBySleep(__instance);
+        }
+
+        [HarmonyPatch(typeof(Character), "RPC_Damage")]
+        [HarmonyPrefix]
+        private static bool BlockRpcDamageWhileSleepingPrefix(Character __instance)
+        {
+            return !IsProtectedBySleep(__instance);
+        }
+
+        private static bool IsProtectedBySleep(Character ch)
+        {
+            if (ch is not Player p)
+                return false;
+
+            if (p.IsSleeping())
+                return true;
+
+            if (p == Player.m_localPlayer && Time.realtimeSinceStartup < _sleepWakeGraceUntil)
+                return true;
+
+            return false;
         }
 
         private static void OnServerPowerCooldownRpc(long sender, float targetAdvanceSeconds)
@@ -958,6 +996,32 @@ namespace GameplayAndCombatQoL
                     }
                 }
             }
+        }
+    }
+    #endregion
+
+    #region 6. Floating Items
+    internal static class FloatingItemsPatches
+    {
+        [HarmonyPatch(typeof(ItemDrop), "Awake")]
+        [HarmonyPrefix]
+        private static void ItemDropAwakePrefix(ItemDrop __instance)
+        {
+            if (!GameplayAndCombatQoLPlugin.AllItemsFloatEnabled.Value || __instance == null)
+                return;
+
+            if (__instance.GetComponent<Floating>() != null)
+                return;
+
+            if (__instance.GetComponent<Rigidbody>() == null)
+                return;
+
+            Floating fl = __instance.gameObject.AddComponent<Floating>();
+            fl.m_waterLevelOffset = 0.05f;
+            fl.m_forceDistance = 1.0f;
+            fl.m_force = 0.5f;
+            fl.m_balanceForceFraction = 0.02f;
+            fl.m_damping = 0.05f;
         }
     }
     #endregion

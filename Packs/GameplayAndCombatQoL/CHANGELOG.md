@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.25
+- Added **Floating Items** (`6_FloatingItems.Enabled`, enabled by default): every dropped `ItemDrop` floats on water instead of sinking.
+- Added sleep damage protection (`Character.Damage` / `RPC_Damage` blocked while `Player.IsSleeping()` plus a `2s` wake-up grace window).
+
 ## 1.0.24
 - Added `SleepAdvancesPowerCooldown` (`1_ForsakenPower`, enabled by default): sleeping decreases remaining Forsaken Power cooldown by the skipped overnight duration (syncs seamlessly with `ServerSleepTimeSkip` multipliers without double-counting).
 

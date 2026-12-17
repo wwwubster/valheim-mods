@@ -13,7 +13,7 @@ namespace SleepTimeSkip
     {
         public const string PluginGuid = "com.wwwubster.sleeptimeskip";
         public const string PluginName = "Sleep Time Skip & Majority Sleep (Server-Side)";
-        public const string PluginVersion = "1.0.16";
+        public const string PluginVersion = "1.0.17";
 
         // 1. Sleep Time Skip
         internal static ConfigEntry<float> SleepTimeMultiplier;
@@ -30,6 +30,8 @@ namespace SleepTimeSkip
         internal static ConfigEntry<float> RequiredSleepPercentage;
         internal static ConfigEntry<float> SleepCountdownSeconds;
         internal static ConfigEntry<bool> BroadcastSleepMessages;
+        internal static ConfigEntry<bool> OnlySleepInBedPlayers;
+        internal static ConfigEntry<bool> ProtectSleepingPlayers;
 
         private Harmony _harmony;
 
@@ -78,6 +80,20 @@ namespace SleepTimeSkip
                 "Broadcast sleep count and countdown messages to players."
             );
 
+            OnlySleepInBedPlayers = Config.Bind(
+                "MajoritySleep",
+                "OnlySleepInBedPlayers",
+                true,
+                "Keep players who are NOT in bed able to see, move, and fight normally while the night skips (prevents black screen/freeze on awake players)."
+            );
+
+            ProtectSleepingPlayers = Config.Bind(
+                "MajoritySleep",
+                "ProtectSleepingPlayers",
+                true,
+                "Make sleeping players invulnerable to damage while asleep (plus a 2s wake-up grace window)."
+            );
+
             _harmony = new Harmony(PluginGuid);
             _harmony.PatchAll(typeof(SleepPatches));
 
@@ -107,6 +123,7 @@ namespace SleepTimeSkip
         private static double _sleepStartNetTime;
         private static double _localSleepStartNetTime;
         private static bool _localSleepActive;
+        private static float _wakeGraceUntilRealtime;
         private static int _lastSleepingCount = -1;
         private static int _lastTotalCount = -1;
         private static float _partialSleepReadyAt = -1f;
@@ -304,10 +321,56 @@ namespace SleepTimeSkip
             _localSleepStartNetTime = ZNet.instance != null ? ZNet.instance.GetTimeSeconds() : 0.0;
         }
 
+        [HarmonyPatch(typeof(ZRoutedRpc), nameof(ZRoutedRpc.InvokeRoutedRPC), new[] { typeof(long), typeof(string), typeof(object[]) })]
+        [HarmonyPrefix]
+        private static bool RouteSleepStartOnlyToInBedPlayers(ZRoutedRpc __instance, long targetPeerID, string methodName)
+        {
+            if (!SleepTimeSkipPlugin.OnlySleepInBedPlayers.Value ||
+                targetPeerID != ZRoutedRpc.Everybody ||
+                methodName != "SleepStart" ||
+                ZNet.instance == null || !ZNet.instance.IsServer() || ZDOMan.instance == null)
+            {
+                return true;
+            }
+
+            // Host player: only trigger SleepStart if Host's local player is actually in bed
+            if (Player.m_localPlayer != null)
+            {
+                ZDOID hostCharId = Player.m_localPlayer.GetZDOID();
+                if (!hostCharId.IsNone())
+                {
+                    ZDO hostZdo = ZDOMan.instance.GetZDO(hostCharId);
+                    if (hostZdo != null && hostZdo.GetBool(ZDOVars.s_inBed, false))
+                        __instance.InvokeRoutedRPC(ZNet.GetUID(), "SleepStart");
+                }
+            }
+
+            // Remote peers: only trigger SleepStart for peers whose character ZDO is in bed
+            List<ZNetPeer> peers = ZNet.instance.GetPeers();
+            if (peers != null)
+            {
+                for (int i = 0; i < peers.Count; i++)
+                {
+                    ZNetPeer peer = peers[i];
+                    if (peer == null || !peer.IsReady() || peer.m_characterID.IsNone())
+                        continue;
+
+                    ZDO peerZdo = ZDOMan.instance.GetZDO(peer.m_characterID);
+                    if (peerZdo != null && peerZdo.GetBool(ZDOVars.s_inBed, false))
+                        __instance.InvokeRoutedRPC(peer.m_uid, "SleepStart");
+                }
+            }
+
+            return false;
+        }
+
         [HarmonyPatch(typeof(Game), "SleepStop")]
         [HarmonyPrefix]
         private static void OnLocalSleepStopPrefix()
         {
+            if (_localSleepActive)
+                _wakeGraceUntilRealtime = Time.realtimeSinceStartup + 2.0f;
+
             if (!_localSleepActive) return;
             _localSleepActive = false;
             if (!SleepTimeSkipPlugin.AffectForsakenPowerCooldown.Value || ZNet.instance == null) return;
@@ -316,6 +379,34 @@ namespace SleepTimeSkip
             float mult = ZNet.instance.IsServer() ? Mathf.Max(1.0f, SleepTimeSkipPlugin.SleepTimeMultiplier.Value) : 1.0f;
             if (elapsed > 1.0)
                 ApplyLocalPowerCooldownTarget((float)(elapsed * mult));
+        }
+
+        [HarmonyPatch(typeof(Character), nameof(Character.Damage))]
+        [HarmonyPrefix]
+        private static bool ProtectSleepingDamagePrefix(Character __instance)
+        {
+            return !ShouldBlockSleepDamage(__instance);
+        }
+
+        [HarmonyPatch(typeof(Character), "RPC_Damage")]
+        [HarmonyPrefix]
+        private static bool ProtectSleepingRpcDamagePrefix(Character __instance)
+        {
+            return !ShouldBlockSleepDamage(__instance);
+        }
+
+        private static bool ShouldBlockSleepDamage(Character ch)
+        {
+            if (!SleepTimeSkipPlugin.ProtectSleepingPlayers.Value || ch is not Player p)
+                return false;
+
+            if (p.IsSleeping())
+                return true;
+
+            if (p == Player.m_localPlayer && Time.realtimeSinceStartup < _wakeGraceUntilRealtime)
+                return true;
+
+            return false;
         }
 
         private static void OnPowerCooldownRpc(long sender, float targetAdvanceSeconds)

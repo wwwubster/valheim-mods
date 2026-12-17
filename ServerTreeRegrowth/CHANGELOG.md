@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.3
+- Fixed tree replanting when trees are knocked down: added `AutoRemoveStump` (enabled by default, `1.5s` delay) so knocking down a live tree automatically removes the leftover stump and plants the matching vanilla sapling (`2.5s` delay) or schedules the `50m` world-clock regrowth timer for sapling-less biome trees.
+
 ## 1.0.2
 - Added `Automatic Sapling & Stump Regrowth` demo GIF to `README.md` and tagged package with `AI Generated` on Thunderstore.
 

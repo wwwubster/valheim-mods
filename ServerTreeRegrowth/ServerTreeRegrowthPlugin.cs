@@ -16,11 +16,13 @@ namespace ServerTreeRegrowth
     {
         public const string PluginGuid = "com.wwwubster.servertreeregrowth";
         public const string PluginName = "Server Tree Regrowth (Server-Side)";
-        public const string PluginVersion = "1.0.2";
+        public const string PluginVersion = "1.0.3";
 
         internal static ManualLogSource Log;
 
         internal static ConfigEntry<bool> ModEnabled;
+        internal static ConfigEntry<bool> AutoRemoveStump;
+        internal static ConfigEntry<float> AutoRemoveStumpDelaySeconds;
         internal static ConfigEntry<float> SaplingReplantDelaySeconds;
         internal static ConfigEntry<float> RegrowMinutesWithoutSapling;
         internal static ConfigEntry<float> ReplantChance;
@@ -42,11 +44,25 @@ namespace ServerTreeRegrowth
                 "Enable 100% server-side tree regrowth when tree stumps are cleared."
             );
 
+            AutoRemoveStump = Config.Bind(
+                "1_General",
+                "AutoRemoveStump",
+                true,
+                "Automatically remove the leftover tree stump shortly after a tree is knocked down and schedule regrowth."
+            );
+
+            AutoRemoveStumpDelaySeconds = Config.Bind(
+                "1_General",
+                "AutoRemoveStumpDelaySeconds",
+                1.5f,
+                "Delay (real seconds) after a tree is knocked down before auto-removing its stump."
+            );
+
             SaplingReplantDelaySeconds = Config.Bind(
                 "1_General",
                 "SaplingReplantDelaySeconds",
-                5.0f,
-                "Delay (real seconds) after a stump is cleared before planting its vanilla sapling."
+                2.5f,
+                "Delay (real seconds) after a tree is knocked down (or stump cleared) before planting its vanilla sapling."
             );
 
             ReplantChance = Config.Bind(
@@ -96,7 +112,7 @@ namespace ServerTreeRegrowth
                 return;
 
             _tickTimer += Time.unscaledDeltaTime;
-            if (_tickTimer >= 1.0f)
+            if (_tickTimer >= 0.25f)
             {
                 _tickTimer = 0f;
                 RegrowthManager.ProcessPending();
@@ -129,16 +145,28 @@ namespace ServerTreeRegrowth
         public bool UseWorldClock;
     }
 
+    internal sealed class PendingStumpRemoval
+    {
+        public int StumpHash;
+        public Vector3 Position;
+        public int SectorIndex;
+        public float DueRealtime;
+        public float ExpiresRealtime;
+    }
+
     internal static class RegrowthManager
     {
         private static readonly FieldInfo ObjectsBySectorField = AccessTools.Field(typeof(ZDOMan), "m_objectsBySector");
 
-        // Stump prefab hash -> rule (NEVER contains live TreeBase hashes, only stump Destructibles!)
+        // Stump prefab hash -> rule, and live TreeBase hash -> its stump prefab hash
         internal static readonly Dictionary<int, StumpRule> StumpRules = new();
+        internal static readonly Dictionary<int, int> TreeToStumpHash = new();
         internal static readonly HashSet<int> LiveTreeHashes = new();
         internal static readonly HashSet<int> PlayerBasePieceHashes = new();
 
         private static readonly List<PendingRegrowth> Pending = new();
+        private static readonly List<PendingStumpRemoval> PendingStumps = new();
+        private static readonly HashSet<ZDOID> AutoRemovedStumpIds = new();
         private static bool _dirty;
         private static string _loadedWorldName;
 
@@ -157,6 +185,7 @@ namespace ServerTreeRegrowth
         public static void BuildRulesFromZNetScene(ZNetScene scene)
         {
             StumpRules.Clear();
+            TreeToStumpHash.Clear();
             LiveTreeHashes.Clear();
             PlayerBasePieceHashes.Clear();
 
@@ -169,8 +198,14 @@ namespace ServerTreeRegrowth
                 if (p == null) continue;
                 byNameCI[p.name] = p;
 
-                if (p.GetComponent<TreeBase>() != null)
-                    LiveTreeHashes.Add(p.name.GetStableHashCode());
+                TreeBase tb = p.GetComponent<TreeBase>();
+                if (tb != null)
+                {
+                    int treeHash = p.name.GetStableHashCode();
+                    LiveTreeHashes.Add(treeHash);
+                    if (tb.m_stubPrefab != null)
+                        TreeToStumpHash[treeHash] = tb.m_stubPrefab.name.GetStableHashCode();
+                }
 
                 foreach (EffectArea ea in p.GetComponentsInChildren<EffectArea>(true))
                 {
@@ -276,8 +311,48 @@ namespace ServerTreeRegrowth
                 return;
 
             int prefabHash = zdo.GetPrefab();
-            // Safety guard: NEVER trigger regrowth when a live TreeBase dies—only stumps!
+            Vector3 pos = zdo.GetPosition();
+            ZoneSystem.SectorIndex si = zdo.GetSectorIndex();
+            int sectorIndex = si.Sector < int.MaxValue ? (int)si.Sector : -1;
+
+            // Case 1: A live TreeBase was felled -> queue auto stump removal + regrowth
             if (LiveTreeHashes.Contains(prefabHash))
+            {
+                if (!ServerTreeRegrowthPlugin.AutoRemoveStump.Value)
+                    return;
+
+                if (!TreeToStumpHash.TryGetValue(prefabHash, out int stubHash))
+                    return;
+
+                if (!StumpRules.TryGetValue(stubHash, out StumpRule treeRule) || treeRule.TargetPrefabNames.Count == 0)
+                    return;
+
+                if (!treeRule.IsPlantSapling && !ServerTreeRegrowthPlugin.EnableStumpsWithoutSaplings.Value)
+                    return;
+
+                float treeChance = Mathf.Clamp01(ServerTreeRegrowthPlugin.ReplantChance.Value);
+                if (treeChance <= 0f || (treeChance < 1f && UnityEngine.Random.value > treeChance))
+                    return;
+
+                if (IsNearPlayerBase(pos, sectorIndex))
+                    return;
+
+                float stumpDelay = Mathf.Max(0.25f, ServerTreeRegrowthPlugin.AutoRemoveStumpDelaySeconds.Value);
+                PendingStumps.Add(new PendingStumpRemoval
+                {
+                    StumpHash = stubHash,
+                    Position = pos,
+                    SectorIndex = sectorIndex,
+                    DueRealtime = Time.realtimeSinceStartup + stumpDelay,
+                    ExpiresRealtime = Time.realtimeSinceStartup + stumpDelay + 12.0f
+                });
+
+                ScheduleRegrowth(treeRule, pos, sectorIndex, stumpDelay + 0.5f);
+                return;
+            }
+
+            // Case 2: A stump was cleared manually (skip if we just auto-removed it above)
+            if (AutoRemovedStumpIds.Remove(zdo.m_uid))
                 return;
 
             if (!StumpRules.TryGetValue(prefabHash, out StumpRule rule) || rule.TargetPrefabNames.Count == 0)
@@ -290,12 +365,14 @@ namespace ServerTreeRegrowth
             if (chance <= 0f || (chance < 1f && UnityEngine.Random.value > chance))
                 return;
 
-            Vector3 pos = zdo.GetPosition();
-            ZoneSystem.SectorIndex si = zdo.GetSectorIndex();
-            int sectorIndex = si.Sector < int.MaxValue ? (int)si.Sector : -1;
             if (IsNearPlayerBase(pos, sectorIndex))
                 return;
 
+            ScheduleRegrowth(rule, pos, sectorIndex, 0f);
+        }
+
+        private static void ScheduleRegrowth(StumpRule rule, Vector3 pos, int sectorIndex, float minRealtimeDelay)
+        {
             EnsureWorldLoaded();
 
             string chosenPrefab = rule.TargetPrefabNames[UnityEngine.Random.Range(0, rule.TargetPrefabNames.Count)];
@@ -303,7 +380,7 @@ namespace ServerTreeRegrowth
 
             if (rule.IsPlantSapling)
             {
-                float delay = Mathf.Max(0.2f, ServerTreeRegrowthPlugin.SaplingReplantDelaySeconds.Value);
+                float delay = Mathf.Max(minRealtimeDelay, Mathf.Max(0.2f, ServerTreeRegrowthPlugin.SaplingReplantDelaySeconds.Value));
                 Pending.Add(new PendingRegrowth
                 {
                     PrefabName = chosenPrefab,
@@ -341,11 +418,22 @@ namespace ServerTreeRegrowth
                 return;
 
             EnsureWorldLoaded();
-            if (Pending.Count == 0)
-                return;
-
             double nowWorld = ZNet.instance.GetTimeSeconds();
             float nowReal = Time.realtimeSinceStartup;
+
+            // 1. Auto-remove leftover stumps from felled trees
+            for (int i = PendingStumps.Count - 1; i >= 0; i--)
+            {
+                PendingStumpRemoval s = PendingStumps[i];
+                if (nowReal < s.DueRealtime)
+                    continue;
+
+                if (TryRemoveStumpAt(s.Position, s.StumpHash, s.SectorIndex) || nowReal >= s.ExpiresRealtime)
+                    PendingStumps.RemoveAt(i);
+            }
+
+            if (Pending.Count == 0)
+                return;
 
             for (int i = Pending.Count - 1; i >= 0; i--)
             {
@@ -368,6 +456,58 @@ namespace ServerTreeRegrowth
             }
 
             SavePendingIfDirty();
+        }
+
+        private static bool TryRemoveStumpAt(Vector3 pos, int stumpHash, int sectorIndex)
+        {
+            if (ZDOMan.instance == null || ObjectsBySectorField?.GetValue(ZDOMan.instance) is not List<ZDO>[] sectors)
+                return false;
+
+            ZDO found = null;
+            float bestDistSq = 3.5f * 3.5f;
+
+            void ScanList(List<ZDO> list)
+            {
+                if (list == null) return;
+                for (int i = 0; i < list.Count; i++)
+                {
+                    ZDO z = list[i];
+                    if (z == null || z.GetPrefab() != stumpHash) continue;
+                    float dSq = (z.GetPosition() - pos).sqrMagnitude;
+                    if (dSq <= bestDistSq)
+                    {
+                        bestDistSq = dSq;
+                        found = z;
+                    }
+                }
+            }
+
+            if (sectorIndex >= 0 && sectorIndex < sectors.Length)
+                ScanList(sectors[sectorIndex]);
+
+            if (found == null)
+            {
+                for (int s = 0; s < sectors.Length; s++)
+                {
+                    if (s != sectorIndex && sectors[s] != null)
+                        ScanList(sectors[s]);
+                }
+            }
+
+            if (found == null)
+                return false;
+
+            AutoRemovedStumpIds.Add(found.m_uid);
+            if (!found.IsOwner())
+                found.SetOwner(ZDOMan.GetSessionID());
+
+            ZNetView nv = ZNetScene.instance != null ? ZNetScene.instance.FindInstance(found) : null;
+            if (nv != null)
+                ZNetScene.instance.Destroy(nv.gameObject);
+            else
+                ZDOMan.instance.DestroyZDO(found);
+
+            return true;
         }
 
         public static bool SpawnVanillaPrefabServerSide(string prefabName, Vector3 pos, Quaternion rot, bool isPlantSapling)

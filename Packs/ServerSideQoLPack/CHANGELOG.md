@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.11
+- Updated `wwwubster-ServerSleepTimeSkip` to `1.0.17` (awake players no longer get blinded/frozen during majority sleep, and sleeping players are invulnerable to damage).
+
+## 1.0.10
+- Updated `wwwubster-ServerTreeRegrowth` to `1.0.3` (auto-removes leftover stumps when trees are knocked down and plants saplings / schedules regrowth).
+
 ## 1.0.9
 - Updated `wwwubster-ServerSleepTimeSkip` to `1.0.16` (overnight Forsaken Power cooldown progression + updated `Majority Sleep` demo GIF).
 

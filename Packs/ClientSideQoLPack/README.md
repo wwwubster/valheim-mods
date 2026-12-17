@@ -6,8 +6,8 @@ A curated 100% client-side Valheim quality-of-life modpack combining `wwwubster`
 
 ### wwwubster QoL Packs
 - **BaseAndCraftingQoL** (`1.0.25`): Zero-visual-loss base frametime optimizer, dismantle boats/carts anywhere, smelter overfill, fermenter timer, safe idol upgrades, fast teleports, precision pickaxe, and friendly-animal safe builds/crops/vehicles.
-- **GameplayAndCombatQoL** (`1.0.24`): Inventory Forsaken Power selector (no spoilers, overnight cooldown progression on sleep), attack animation cancel, auto re-equip after swim, status DoT survival (`1 HP` floor, Freezing death enabled), and `3x` skill recovery with peak display.
-- **MapAndMarkers** (`1.0.20`): Compact top-left marker text toggle (`Vanilla` / `Always Show` / `Hidden`), auto-cross & grey out past death markers, anti-clutter portal pins, and ship location pins.
+- **GameplayAndCombatQoL** (`1.0.25`): Inventory Forsaken Power selector (no spoilers, overnight cooldown progression on sleep), sleep damage protection, attack animation cancel, auto re-equip after swim, status DoT survival (`1 HP` floor, Freezing death enabled), `3x` skill recovery with peak display, and floating dropped items.
+- **MapAndMarkers** (`1.0.21`): Compact top-left marker text toggle (`Vanilla` / `Always Show` / `Hidden`), auto-cross & grey out past death markers, anti-clutter portal pins, live ship & cart location pins, and sight-based map reveal.
 
 ### Community QoL Mods
 - **PlantEverything** (`Advize-PlantEverything`)
@@ -22,6 +22,9 @@ A curated 100% client-side Valheim quality-of-life modpack combining `wwwubster`
 
 ### Map Visuals & Markers
 ![Map And Markers](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/map_and_markers.gif)
+
+### Sight-Based Mapping
+![Sight-Based Mapping](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/sight_mapping.gif)
 
 ### Dismantle Vehicles
 ![Dismantle Vehicles](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/dismantle_vehicles.gif)
@@ -58,3 +61,6 @@ A curated 100% client-side Valheim quality-of-life modpack combining `wwwubster`
 
 ### Skill Recovery & Peak
 ![Skill Recovery and Peak](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/skill_recovery_peak.gif)
+
+### Floating Items
+![Floating Items](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/floating_items.gif)

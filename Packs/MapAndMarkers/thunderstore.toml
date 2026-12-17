@@ -4,8 +4,8 @@ schemaVersion = "0.0.1"
 [package]
 namespace = "wwwubster"
 name = "MapAndMarkers"
-versionNumber = "1.0.20"
-description = "All-in-one client-side map QoL: in-map marker text & filter panel, auto-cross & grey out past death markers, anti-clutter portal pins, and ship location pins."
+versionNumber = "1.0.21"
+description = "All-in-one client-side map QoL: compact marker text toggle, auto-cross & grey out past death markers, anti-clutter portal pins, and live ship & cart location pins."
 websiteUrl = "https://github.com/wwwubster/valheim-mods"
 containsNsfwContent = false
 

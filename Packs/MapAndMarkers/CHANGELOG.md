@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.21
+- Added **Sight-Based Mapping** (`5_SightMapping.Enabled`, `MaxRange = 400`, `FieldOfView = 100`, `RayCount = 15`): reveals terrain and ocean in your forward camera cone as far as you have clear line-of-sight (blocked by mountains/hills, cliffs, interiors, and dense fog/mist).
+- Added live **Cart Pins** (`CartPinsEnabled`, `CartPinIcon`) alongside Ship Pins: carts (`Vagon`) are automatically pinned on the map, updated live as you pull them, and removed when destroyed or dismantled.
+- Fixed leftover ghost pins on boats/carts by updating `PinData.m_pos` in-place, tracking `ZDOID` destruction via `ZDOMan.HandleDestroyedZDO` (including remote/unloaded destructions), widening re-attach radius to `60m`, and deduplicating nearby matching pins.
+
 ## 1.0.20
 - Tagged package with `AI Generated` on Thunderstore.
 

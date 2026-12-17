@@ -22,7 +22,7 @@ namespace MapAndMarkers
     {
         public const string PluginGuid = "com.wwwubster.mapandmarkers";
         public const string PluginName = "Map And Markers QoL";
-        public const string PluginVersion = "1.0.20";
+        public const string PluginVersion = "1.0.21";
 
         // Map Text Toggle
         internal static ConfigEntry<bool> MapVisualsEnabled;
@@ -40,10 +40,18 @@ namespace MapAndMarkers
         internal static ConfigEntry<string> PortalHubLabelFormat;
         internal static ConfigEntry<string> UntaggedPortalLabel;
 
-        // Ship Pins
+        // Ship & Cart Pins
         internal static ConfigEntry<bool> ShipPinsEnabled;
         internal static ConfigEntry<Minimap.PinType> ShipPinIcon;
+        internal static ConfigEntry<bool> CartPinsEnabled;
+        internal static ConfigEntry<Minimap.PinType> CartPinIcon;
         internal static ConfigEntry<float> ShipUpdateDistanceThreshold;
+
+        // Sight-Based Mapping
+        internal static ConfigEntry<bool> LineOfSightMappingEnabled;
+        internal static ConfigEntry<float> SightMappingMaxRange;
+        internal static ConfigEntry<float> SightMappingFieldOfView;
+        internal static ConfigEntry<int> SightMappingRayCount;
 
         private Harmony _harmony;
         private float _portalSyncTimer;
@@ -67,16 +75,25 @@ namespace MapAndMarkers
             PortalHubLabelFormat = Config.Bind("3_AutoPortalPins", "HubLabelFormat", "Portal Hub ({0})", "Label format for clustered base hubs.");
             UntaggedPortalLabel = Config.Bind("3_AutoPortalPins", "UntaggedPortalLabel", "Portal", "Label for an untagged single portal.");
 
-            // 4. Ship Pins
+            // 4. Ship & Cart Pins
             ShipPinsEnabled = Config.Bind("4_ShipPins", "Enabled", true, "Automatically pin ships on the map and update as you sail.");
             ShipPinIcon = Config.Bind("4_ShipPins", "ShipPinIcon", Minimap.PinType.Icon3, "Map pin icon type for ships.");
-            ShipUpdateDistanceThreshold = Config.Bind("4_ShipPins", "UpdateDistanceThreshold", 8f, "Minimum distance (m) a ship moves before updating its pin.");
+            CartPinsEnabled = Config.Bind("4_ShipPins", "CartPinsEnabled", true, "Automatically pin carts on the map and update live as you pull them.");
+            CartPinIcon = Config.Bind("4_ShipPins", "CartPinIcon", Minimap.PinType.Icon3, "Map pin icon type for carts.");
+            ShipUpdateDistanceThreshold = Config.Bind("4_ShipPins", "UpdateDistanceThreshold", 8f, "Minimum distance (m) a ship or cart moves before updating its pin.");
+
+            // 5. Sight-Based Mapping
+            LineOfSightMappingEnabled = Config.Bind("5_SightMapping", "Enabled", true, "Reveal map terrain and ocean as far as you can physically see in front of you (occluded by hills, cliffs, interiors, and fog/mist).");
+            SightMappingMaxRange = Config.Bind("5_SightMapping", "MaxRange", 400f, "Maximum clear-weather line-of-sight mapping distance (m).");
+            SightMappingFieldOfView = Config.Bind("5_SightMapping", "FieldOfView", 100f, "Horizontal field-of-view cone (degrees) in front of the camera that gets mapped.");
+            SightMappingRayCount = Config.Bind("5_SightMapping", "RayCount", 15, "Number of sight rays sampled across the forward field-of-view cone.");
 
             _harmony = new Harmony(PluginGuid);
             _harmony.PatchAll(typeof(MapVisualsPatches));
             _harmony.PatchAll(typeof(CrossDeathPatches));
             _harmony.PatchAll(typeof(PortalPatches));
             _harmony.PatchAll(typeof(ShipPatches));
+            _harmony.PatchAll(typeof(SightMappingPatches));
 
             Logger.LogInfo($"{PluginName} v{PluginVersion} loaded.");
         }
@@ -94,13 +111,13 @@ namespace MapAndMarkers
                 }
             }
 
-            if (ShipPinsEnabled.Value)
+            if (ShipPinsEnabled.Value || CartPinsEnabled.Value)
             {
                 _shipUpdateTimer += Time.unscaledDeltaTime;
                 if (_shipUpdateTimer >= 1.5f)
                 {
                     _shipUpdateTimer = 0f;
-                    ShipPinManager.SyncAllActiveShips();
+                    VehiclePinManager.SyncAllActiveVehicles();
                 }
             }
         }
@@ -622,99 +639,182 @@ namespace MapAndMarkers
         }
     }
 
-    internal static class ShipPinManager
+    internal static class VehiclePinManager
     {
-        private static readonly Dictionary<Ship, Minimap.PinData> ActiveShipPins = new();
-
-        public static void RegisterShip(Ship ship)
+        private sealed class TrackedVehicle
         {
-            if (ship == null)
-                return;
-
-            if (!ActiveShipPins.ContainsKey(ship))
-                ActiveShipPins[ship] = null;
-
-            SyncShip(ship);
+            public MonoBehaviour Vehicle;
+            public ZDOID ZdoId;
+            public bool IsCart;
+            public Minimap.PinData Pin;
         }
 
-        public static void OnShipDestroyed(Ship ship)
+        private static readonly Dictionary<MonoBehaviour, TrackedVehicle> ActiveVehiclePins = new();
+        private static readonly Dictionary<ZDOID, TrackedVehicle> TrackedByZdoId = new();
+
+        public static void RegisterVehicle(MonoBehaviour vehicle, bool isCart)
         {
-            if (ship == null)
+            if (vehicle == null)
+                return;
+
+            ZNetView nv = vehicle.GetComponent<ZNetView>();
+            ZDOID uid = (nv != null && nv.IsValid()) ? nv.GetZDO().m_uid : ZDOID.None;
+
+            if (!ActiveVehiclePins.TryGetValue(vehicle, out TrackedVehicle entry))
+            {
+                entry = new TrackedVehicle { Vehicle = vehicle, ZdoId = uid, IsCart = isCart, Pin = null };
+                ActiveVehiclePins[vehicle] = entry;
+            }
+            else if (entry.ZdoId.IsNone() && !uid.IsNone())
+            {
+                entry.ZdoId = uid;
+            }
+
+            if (!uid.IsNone())
+                TrackedByZdoId[uid] = entry;
+
+            SyncVehicle(vehicle, entry);
+        }
+
+        public static void OnVehicleDestroyed(MonoBehaviour vehicle, bool isCart)
+        {
+            if (vehicle == null)
                 return;
 
             Minimap minimap = Minimap.instance;
-            if (minimap != null)
+            if (ActiveVehiclePins.TryGetValue(vehicle, out TrackedVehicle tracked))
             {
-                if (ActiveShipPins.TryGetValue(ship, out Minimap.PinData tracked) && tracked != null)
-                    minimap.RemovePin(tracked);
-                else
-                    RemoveMatchingPinNear(ship.transform.position, GetShipLabel(ship), 15f);
-
-                MinimapReflection.UpdateRequiredField?.SetValue(minimap, true);
+                if (minimap != null)
+                {
+                    if (tracked.Pin != null)
+                        minimap.RemovePin(tracked.Pin);
+                    RemoveMatchingPinNear(vehicle.transform.position, GetVehicleLabel(vehicle, isCart), GetPinType(isCart), 20f, keepPin: null);
+                    MinimapReflection.UpdateRequiredField?.SetValue(minimap, true);
+                }
+                if (!tracked.ZdoId.IsNone())
+                    TrackedByZdoId.Remove(tracked.ZdoId);
+                ActiveVehiclePins.Remove(vehicle);
+                return;
             }
 
-            ActiveShipPins.Remove(ship);
+            if (minimap != null)
+            {
+                RemoveMatchingPinNear(vehicle.transform.position, GetVehicleLabel(vehicle, isCart), GetPinType(isCart), 20f, keepPin: null);
+                MinimapReflection.UpdateRequiredField?.SetValue(minimap, true);
+            }
         }
 
-        public static void SyncAllActiveShips()
+        public static void OnZdoDestroyed(ZDO zdo)
+        {
+            if (zdo == null || Minimap.instance == null)
+                return;
+
+            if (TrackedByZdoId.TryGetValue(zdo.m_uid, out TrackedVehicle tracked))
+            {
+                if (tracked.Pin != null)
+                    Minimap.instance.RemovePin(tracked.Pin);
+                string label = tracked.Vehicle != null ? GetVehicleLabel(tracked.Vehicle, tracked.IsCart) : (tracked.IsCart ? "Cart" : "Ship");
+                RemoveMatchingPinNear(zdo.GetPosition(), label, GetPinType(tracked.IsCart), 20f, keepPin: null);
+                MinimapReflection.UpdateRequiredField?.SetValue(Minimap.instance, true);
+                TrackedByZdoId.Remove(zdo.m_uid);
+                if (tracked.Vehicle != null)
+                    ActiveVehiclePins.Remove(tracked.Vehicle);
+                return;
+            }
+        }
+
+        public static void SyncAllActiveVehicles()
         {
             if (Minimap.instance == null || Player.m_localPlayer == null)
                 return;
 
-            var keys = new List<Ship>(ActiveShipPins.Keys);
-            foreach (Ship ship in keys)
+            var keys = new List<MonoBehaviour>(ActiveVehiclePins.Keys);
+            foreach (MonoBehaviour vehicle in keys)
             {
-                if (ship == null)
+                if (vehicle == null)
                 {
-                    ActiveShipPins.Remove(ship);
+                    // Unloaded (zone out of range) — stop tracking MonoBehaviour, keep ZDOID -> Pin mapping so remote destruction still cleans it up!
+                    ActiveVehiclePins.Remove(vehicle);
                     continue;
                 }
-                SyncShip(ship);
+                TrackedVehicle entry = ActiveVehiclePins[vehicle];
+                if ((entry.IsCart && !MapAndMarkersPlugin.CartPinsEnabled.Value) ||
+                    (!entry.IsCart && !MapAndMarkersPlugin.ShipPinsEnabled.Value))
+                    continue;
+
+                SyncVehicle(vehicle, entry);
             }
         }
 
-        private static void SyncShip(Ship ship)
+        private static Minimap.PinType GetPinType(bool isCart)
+        {
+            return isCart ? MapAndMarkersPlugin.CartPinIcon.Value : MapAndMarkersPlugin.ShipPinIcon.Value;
+        }
+
+        private static void SyncVehicle(MonoBehaviour vehicle, TrackedVehicle entry)
         {
             Minimap minimap = Minimap.instance;
-            if (minimap == null || Player.m_localPlayer == null || ship == null)
+            if (minimap == null || Player.m_localPlayer == null || vehicle == null)
                 return;
 
-            Vector3 pos = ship.transform.position;
-            string label = GetShipLabel(ship);
-            Minimap.PinType pinType = MapAndMarkersPlugin.ShipPinIcon.Value;
+            if (entry.ZdoId.IsNone())
+            {
+                ZNetView nv = vehicle.GetComponent<ZNetView>();
+                if (nv != null && nv.IsValid())
+                {
+                    entry.ZdoId = nv.GetZDO().m_uid;
+                    TrackedByZdoId[entry.ZdoId] = entry;
+                }
+            }
+
+            Vector3 pos = vehicle.transform.position;
+            string label = GetVehicleLabel(vehicle, entry.IsCart);
+            Minimap.PinType pinType = GetPinType(entry.IsCart);
             float threshold = Math.Max(1f, MapAndMarkersPlugin.ShipUpdateDistanceThreshold.Value);
+            var pins = MinimapReflection.PinsField?.GetValue(minimap) as List<Minimap.PinData>;
 
-            ActiveShipPins.TryGetValue(ship, out Minimap.PinData existing);
-            if (existing == null)
-            {
-                existing = FindExistingShipPin(minimap, pos, label, pinType, 25f);
-                if (existing != null)
-                    ActiveShipPins[ship] = existing;
-            }
+            if (entry.Pin != null && pins != null && !pins.Contains(entry.Pin))
+                entry.Pin = null;
 
-            if (existing != null)
+            if (entry.Pin == null)
+                entry.Pin = FindExistingVehiclePin(minimap, pos, label, pinType, 60f);
+
+            if (entry.Pin != null)
             {
-                if (Utils.DistanceXZ(existing.m_pos, pos) < threshold && existing.m_type == pinType)
+                if (entry.Pin.m_type != pinType)
+                {
+                    minimap.RemovePin(entry.Pin);
+                    entry.Pin = null;
+                }
+                else if (Utils.DistanceXZ(entry.Pin.m_pos, pos) >= threshold)
+                {
+                    // Update pin position in-place so moving boats/carts never leave stale pins behind
+                    entry.Pin.m_pos = pos;
+                    RemoveMatchingPinNear(pos, label, pinType, 30f, keepPin: entry.Pin);
+                    MinimapReflection.UpdateRequiredField?.SetValue(minimap, true);
                     return;
-                minimap.RemovePin(existing);
+                }
+                else
+                {
+                    return;
+                }
             }
 
-            Minimap.PinData created = minimap.AddPin(pos, pinType, label, true, false);
-            ActiveShipPins[ship] = created;
+            entry.Pin = minimap.AddPin(pos, pinType, label, true, false);
+            RemoveMatchingPinNear(pos, label, pinType, 30f, keepPin: entry.Pin);
             MinimapReflection.UpdateRequiredField?.SetValue(minimap, true);
         }
 
-        private static string GetShipLabel(Ship ship)
+        private static string GetVehicleLabel(MonoBehaviour vehicle, bool isCart)
         {
-            Piece piece = ship.GetComponent<Piece>();
+            Piece piece = vehicle.GetComponent<Piece>();
             if (piece != null && !string.IsNullOrEmpty(piece.m_name))
-            {
                 return Localization.instance != null ? Localization.instance.Localize(piece.m_name) : piece.m_name;
-            }
-            return "Ship";
+
+            return isCart ? "Cart" : "Ship";
         }
 
-        private static Minimap.PinData FindExistingShipPin(Minimap minimap, Vector3 pos, string label, Minimap.PinType pinType, float radius)
+        private static Minimap.PinData FindExistingVehiclePin(Minimap minimap, Vector3 pos, string label, Minimap.PinType pinType, float radius)
         {
             if (MinimapReflection.PinsField?.GetValue(minimap) is not List<Minimap.PinData> pins)
                 return null;
@@ -738,17 +838,16 @@ namespace MapAndMarkers
             return best;
         }
 
-        private static void RemoveMatchingPinNear(Vector3 pos, string label, float radius)
+        private static void RemoveMatchingPinNear(Vector3 pos, string label, Minimap.PinType pinType, float radius, Minimap.PinData keepPin)
         {
             Minimap minimap = Minimap.instance;
             if (minimap == null || MinimapReflection.PinsField?.GetValue(minimap) is not List<Minimap.PinData> pins)
                 return;
 
-            Minimap.PinType pinType = MapAndMarkersPlugin.ShipPinIcon.Value;
             for (int i = pins.Count - 1; i >= 0; i--)
             {
                 Minimap.PinData pin = pins[i];
-                if (pin != null && pin.m_type == pinType &&
+                if (pin != null && pin != keepPin && pin.m_type == pinType &&
                     string.Equals(pin.m_name, label, StringComparison.Ordinal) &&
                     Utils.DistanceXZ(pos, pin.m_pos) <= radius)
                 {
@@ -762,26 +861,178 @@ namespace MapAndMarkers
     {
         [HarmonyPatch(typeof(Ship), "Awake")]
         [HarmonyPostfix]
-        private static void AwakePostfix(Ship __instance)
+        private static void ShipAwakePostfix(Ship __instance)
         {
             if (MapAndMarkersPlugin.ShipPinsEnabled.Value)
-                ShipPinManager.RegisterShip(__instance);
+                VehiclePinManager.RegisterVehicle(__instance, isCart: false);
+        }
+
+        [HarmonyPatch(typeof(Vagon), "Awake")]
+        [HarmonyPostfix]
+        private static void CartAwakePostfix(Vagon __instance)
+        {
+            if (MapAndMarkersPlugin.CartPinsEnabled.Value)
+                VehiclePinManager.RegisterVehicle(__instance, isCart: true);
+        }
+
+        [HarmonyPatch(typeof(ZDOMan), "HandleDestroyedZDO")]
+        [HarmonyPrefix]
+        private static void HandleDestroyedZdoPrefix(ZDOMan __instance, ZDOID uid)
+        {
+            if (__instance == null || (Game.instance != null && Game.instance.IsShuttingDown()))
+                return;
+            ZDO zdo = __instance.GetZDO(uid);
+            if (zdo != null)
+                VehiclePinManager.OnZdoDestroyed(zdo);
         }
 
         [HarmonyPatch(typeof(WearNTear), nameof(WearNTear.Remove))]
         [HarmonyPrefix]
         private static void WearRemovePrefix(WearNTear __instance)
         {
-            if (MapAndMarkersPlugin.ShipPinsEnabled.Value && __instance != null && __instance.TryGetComponent(out Ship ship))
-                ShipPinManager.OnShipDestroyed(ship);
+            HandleVehicleCleanup(__instance != null ? __instance.gameObject : null);
         }
 
         [HarmonyPatch(typeof(WearNTear), nameof(WearNTear.Destroy))]
         [HarmonyPrefix]
         private static void WearDestroyPrefix(WearNTear __instance)
         {
-            if (MapAndMarkersPlugin.ShipPinsEnabled.Value && __instance != null && __instance.TryGetComponent(out Ship ship))
-                ShipPinManager.OnShipDestroyed(ship);
+            HandleVehicleCleanup(__instance != null ? __instance.gameObject : null);
+        }
+
+        [HarmonyPatch(typeof(ZNetScene), nameof(ZNetScene.Destroy))]
+        [HarmonyPrefix]
+        private static void ZNetSceneDestroyPrefix(GameObject go)
+        {
+            HandleVehicleCleanup(go);
+        }
+
+        private static void HandleVehicleCleanup(GameObject go)
+        {
+            if (go == null) return;
+            if (MapAndMarkersPlugin.ShipPinsEnabled.Value && go.TryGetComponent(out Ship ship))
+                VehiclePinManager.OnVehicleDestroyed(ship, isCart: false);
+            if (MapAndMarkersPlugin.CartPinsEnabled.Value && go.TryGetComponent(out Vagon cart))
+                VehiclePinManager.OnVehicleDestroyed(cart, isCart: true);
+        }
+    }
+
+    internal static class SightMappingPatches
+    {
+        private static readonly MethodInfo ExploreMethod = AccessTools.Method(typeof(Minimap), "Explore", new[] { typeof(Vector3), typeof(float) });
+        private static float _nextSweepTime;
+        private static int _blockLayerMask = -1;
+
+        [HarmonyPatch(typeof(Minimap), "UpdateExplore")]
+        [HarmonyPostfix]
+        private static void UpdateExplorePostfix(Minimap __instance, Player player)
+        {
+            if (!MapAndMarkersPlugin.LineOfSightMappingEnabled.Value ||
+                __instance == null ||
+                player == null ||
+                player.IsDead() ||
+                player.IsTeleporting() ||
+                ExploreMethod == null ||
+                WorldGenerator.instance == null)
+            {
+                return;
+            }
+
+            // Do not x-ray map the surface while inside elevated crypts/caves/dungeons
+            if (player.transform.position.y > 3000f)
+                return;
+
+            float now = Time.realtimeSinceStartup;
+            if (now < _nextSweepTime)
+                return;
+            _nextSweepTime = now + 0.25f;
+
+            if (_blockLayerMask < 0)
+                _blockLayerMask = LayerMask.GetMask("terrain", "static_solid");
+
+            float maxRange = Mathf.Clamp(MapAndMarkersPlugin.SightMappingMaxRange.Value, 60f, 800f);
+            maxRange = ApplyWeatherAndBiomeSightLimit(player, maxRange);
+
+            Vector3 eyePos = player.transform.position + Vector3.up * 1.8f;
+            Camera cam = Utils.GetMainCamera();
+            Vector3 fwd = cam != null ? cam.transform.forward : player.transform.forward;
+            fwd.y = 0f;
+            if (fwd.sqrMagnitude < 0.001f)
+            {
+                fwd = player.transform.forward;
+                fwd.y = 0f;
+            }
+            if (fwd.sqrMagnitude < 0.001f)
+                fwd = Vector3.forward;
+            fwd.Normalize();
+
+            float baseAngle = Mathf.Atan2(fwd.z, fwd.x);
+            float halfFovRad = Mathf.Clamp(MapAndMarkersPlugin.SightMappingFieldOfView.Value, 20f, 180f) * 0.5f * Mathf.Deg2Rad;
+            int rays = Mathf.Clamp(MapAndMarkersPlugin.SightMappingRayCount.Value, 5, 45);
+            const float step = 25f;
+            const float revealRadius = 34f;
+            const float waterLevel = 30f;
+
+            object[] args = new object[2];
+            for (int i = 0; i < rays; i++)
+            {
+                float t = rays == 1 ? 0.5f : i / (float)(rays - 1);
+                float angle = baseAngle + Mathf.Lerp(-halfFovRad, halfFovRad, t);
+                Vector3 dir = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+
+                float rayMax = maxRange;
+                if (_blockLayerMask != 0 &&
+                    Physics.Raycast(eyePos, dir, out RaycastHit hit, Mathf.Min(80f, maxRange), _blockLayerMask, QueryTriggerInteraction.Ignore) &&
+                    hit.collider.GetComponentInParent<Ship>() == null)
+                {
+                    rayMax = Mathf.Min(rayMax, hit.distance + 12f);
+                }
+
+                float maxElevAngle = -Mathf.PI * 0.5f;
+                for (float d = 50f; d <= rayMax; d += step)
+                {
+                    float wx = eyePos.x + dir.x * d;
+                    float wz = eyePos.z + dir.z * d;
+                    float terrainY = WorldGenerator.instance.GetHeight(wx, wz);
+                    float surfaceY = Mathf.Max(terrainY, waterLevel);
+                    float elevAngle = Mathf.Atan2(surfaceY - eyePos.y, d);
+
+                    if (elevAngle >= maxElevAngle - 0.015f)
+                    {
+                        args[0] = new Vector3(wx, surfaceY, wz);
+                        args[1] = revealRadius;
+                        ExploreMethod.Invoke(__instance, args);
+                        if (elevAngle > maxElevAngle)
+                            maxElevAngle = elevAngle;
+                    }
+                }
+            }
+        }
+
+        private static float ApplyWeatherAndBiomeSightLimit(Player player, float maxRange)
+        {
+            if (player.GetCurrentBiome() == Heightmap.Biome.Mistlands && player.transform.position.y < 80f)
+                return Mathf.Min(maxRange, 100f);
+
+            if (EnvMan.instance == null)
+                return maxRange;
+
+            EnvSetup env = EnvMan.instance.GetCurrentEnvironment();
+            string envName = env != null ? (env.m_name ?? string.Empty) : string.Empty;
+            if (envName.IndexOf("Fog", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                envName.IndexOf("Misty", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                envName.IndexOf("SnowStorm", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return Mathf.Min(maxRange, 150f);
+            }
+
+            if (envName.IndexOf("Storm", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                envName.IndexOf("Rain", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return Mathf.Min(maxRange, 250f);
+            }
+
+            return maxRange;
         }
     }
 }

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.17
+- Added `OnlySleepInBedPlayers` (default `true`): only players actually in bed receive `SleepStart`, so awake players on the server (including unmodded clients) never get blinded or movement-locked while the night skips.
+- Added `ProtectSleepingPlayers` (default `true`): sleeping players take zero damage while asleep plus a `2s` wake-up grace window.
+
 ## 1.0.16
 - Added `AffectForsakenPowerCooldown` (enabled by default): decreases Forsaken Power cooldowns by the skipped overnight duration (`sleptSeconds * SleepTimeMultiplier`), synced to clients running `GameplayAndCombatQoL` (`wwwubsters_Client_Side_QoL_Pack`) or `ServerSleepTimeSkip`, and updated `majority_sleep.gif`.
 
