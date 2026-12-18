@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.30
+- Added **Retrievable Arrows** (`9_RetrievableArrows.Enabled`, `RecoveryChance = 0.50`): arrows/bolts have a configurable chance to drop on the ground when landing (unless hitting an enemy), and enemies drop `RecoveryChance * numArrows` on death.
+
 ## 1.0.29
 - Added **Staged Crossbow Reload** (`8_StagedCrossbowReload.Enabled`, `Stages = 3`): latches crossbow reload progress in ratchet stages so interrupting a reload resumes from the last reached stage instead of restarting at zero.
 

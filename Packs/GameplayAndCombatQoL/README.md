@@ -2,7 +2,7 @@
 
 > *Part of **[wwwubster's Client-Side QoL Pack](https://thunderstore.io/c/valheim/p/wwwubster/wwwubsters_Client_Side_QoL_Pack/)**.*
 
-100% client-side Valheim gameplay & combat QoL pack combining 8 modules (all toggleable in `BepInEx/config/com.wwwubster.gameplayandcombatqol.cfg`):
+100% client-side Valheim gameplay & combat QoL pack combining 9 modules (all toggleable in `BepInEx/config/com.wwwubster.gameplayandcombatqol.cfg`):
 
 - **Forsaken Power Selector**: Switch unlocked Forsaken Powers from your inventory (no spoilers), activate even when encumbered or out of stamina, and automatically decrease your remaining Forsaken Power cooldown by the skipped overnight duration when sleeping.
 - **Attack Animation Cancel**: Cancel an attack swing mid-animation with Block, Dodge, Jump, or a custom hotkey.
@@ -12,6 +12,7 @@
 - **Floating Items**: Makes every dropped item float on water instead of sinking.
 - **Dodge Roll Fall Avoidance**: Dodge rolling on landing eliminates fall damage up to `14m` and reduces damage for higher falls, with a `1.0s` mid-air dodge input buffer.
 - **Staged Crossbow Reload**: Saves crossbow reload progress in ratchet stages (`3` stages by default) so interrupting a reload (dodge, sprint, block, weapon swap) resumes from the last reached stage.
+- **Retrievable Arrows**: Arrows and bolts have a configurable chance (`50%` default) to drop on the ground when landing, or drop from enemies on death scaled by `RecoveryChance * numArrows` hit.
 
 ## Demos
 

@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.31
+- Updated `wwwubster-GameplayAndCombatQoL` to `1.0.30` (added **Retrievable Arrows** for both ground hits and `RecoveryChance * numArrows` enemy death drops).
+
 ## 1.0.30
 - Updated `wwwubster-GameplayAndCombatQoL` to `1.0.29` (added **Staged Crossbow Reload** so interrupted reloads resume from the last reached ratchet stage).
 

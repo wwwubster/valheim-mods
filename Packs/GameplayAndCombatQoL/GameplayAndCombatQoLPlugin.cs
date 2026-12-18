@@ -18,7 +18,7 @@ namespace GameplayAndCombatQoL
     {
         public const string PluginGuid = "com.wwwubster.gameplayandcombatqol";
         public const string PluginName = "Gameplay And Combat QoL";
-        public const string PluginVersion = "1.0.29";
+        public const string PluginVersion = "1.0.30";
 
         // 1. Forsaken Power Selector
         internal static ConfigEntry<bool> ForsakenEnabled;
@@ -66,6 +66,10 @@ namespace GameplayAndCombatQoL
         internal static ConfigEntry<bool> StagedCrossbowReloadEnabled;
         internal static ConfigEntry<int> CrossbowReloadStages;
 
+        // 9. Retrievable Arrows
+        internal static ConfigEntry<bool> RetrievableArrowsEnabled;
+        internal static ConfigEntry<float> ArrowRecoveryChance;
+
         private Harmony _harmony;
 
         private void Awake()
@@ -108,6 +112,9 @@ namespace GameplayAndCombatQoL
             StagedCrossbowReloadEnabled = Config.Bind("8_StagedCrossbowReload", "Enabled", true, "Save crossbow reload progress in ratchet stages so interrupting a reload (dodge, sprint, block, swap) resumes from the last reached stage.");
             CrossbowReloadStages = Config.Bind("8_StagedCrossbowReload", "Stages", 3, "Number of reload ratchet stages (2-6).");
 
+            RetrievableArrowsEnabled = Config.Bind("9_RetrievableArrows", "Enabled", true, "Arrows and bolts have a chance to drop on the ground when landing, or drop from enemies on death scaled by how many hit them.");
+            ArrowRecoveryChance = Config.Bind("9_RetrievableArrows", "RecoveryChance", 0.50f, "Base recovery chance per arrow/bolt (0.0 - 1.0). Enemy death drops RecoveryChance * numArrows.");
+
             _harmony = new Harmony(PluginGuid);
             _harmony.PatchAll(typeof(ForsakenInventoryPatches));
             _harmony.PatchAll(typeof(GuardianPowerPatches));
@@ -117,6 +124,7 @@ namespace GameplayAndCombatQoL
             _harmony.PatchAll(typeof(FloatingItemsPatches));
             _harmony.PatchAll(typeof(DodgeRollFallPatches));
             _harmony.PatchAll(typeof(StagedCrossbowReloadPatches));
+            _harmony.PatchAll(typeof(RetrievableArrowsPatches));
 
             Logger.LogInfo($"{PluginName} v{PluginVersion} loaded.");
         }
@@ -1226,6 +1234,126 @@ namespace GameplayAndCombatQoL
                     state.LatchedFraction = Mathf.Clamp01(achieved);
                 break;
             }
+        }
+    }
+    #endregion
+
+    #region 9. Retrievable Arrows
+    internal static class RetrievableArrowsPatches
+    {
+        private static readonly FieldInfo DidHitField = AccessTools.Field(typeof(Projectile), "m_didHit");
+        private static readonly FieldInfo OwnerField = AccessTools.Field(typeof(Projectile), "m_owner");
+        private static readonly FieldInfo AmmoField = AccessTools.Field(typeof(Projectile), "m_ammo");
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Character, Dictionary<GameObject, int>> EmbeddedArrows = new();
+
+        private static GameObject ResolveAmmoPrefab(ItemDrop.ItemData ammo)
+        {
+            if (ammo == null || ammo.m_shared == null || ammo.m_shared.m_itemType != ItemDrop.ItemData.ItemType.Ammo)
+                return null;
+
+            if (ammo.m_dropPrefab != null)
+                return ammo.m_dropPrefab;
+
+            if (ObjectDB.instance != null && !string.IsNullOrEmpty(ammo.m_shared.m_name))
+            {
+                foreach (GameObject pf in ObjectDB.instance.m_items)
+                {
+                    ItemDrop id = pf != null ? pf.GetComponent<ItemDrop>() : null;
+                    if (id != null && id.m_itemData?.m_shared?.m_name == ammo.m_shared.m_name)
+                        return pf;
+                }
+            }
+            return null;
+        }
+
+        private static void SpawnAmmoDrop(GameObject prefab, int count, Vector3 pos)
+        {
+            if (prefab == null || count <= 0)
+                return;
+
+            int remaining = count;
+            while (remaining > 0)
+            {
+                GameObject go = UnityEngine.Object.Instantiate(prefab, pos, Quaternion.Euler(0f, UnityEngine.Random.Range(0f, 360f), 0f));
+                ItemDrop id = go != null ? go.GetComponent<ItemDrop>() : null;
+                if (id == null)
+                    break;
+
+                int maxStack = Math.Max(1, id.m_itemData.m_shared.m_maxStackSize);
+                int stack = Math.Min(remaining, maxStack);
+                id.m_itemData.m_stack = stack;
+                remaining -= stack;
+            }
+        }
+
+        [HarmonyPatch(typeof(Projectile), "OnHit")]
+        [HarmonyPrefix]
+        private static void ProjectileOnHitPrefix(Projectile __instance, out bool __state)
+        {
+            __state = __instance != null && DidHitField != null && (bool)DidHitField.GetValue(__instance);
+        }
+
+        [HarmonyPatch(typeof(Projectile), "OnHit")]
+        [HarmonyPostfix]
+        private static void ProjectileOnHitPostfix(Projectile __instance, Collider collider, Vector3 hitPoint, bool water, Vector3 normal, bool __state)
+        {
+            if (!GameplayAndCombatQoLPlugin.RetrievableArrowsEnabled.Value || __instance == null || __state)
+                return;
+
+            if (__instance.m_respawnItemOnHit || DidHitField == null || !(bool)DidHitField.GetValue(__instance))
+                return;
+
+            if (OwnerField?.GetValue(__instance) is not Character owner || owner != Player.m_localPlayer)
+                return;
+
+            if (AmmoField?.GetValue(__instance) is not ItemDrop.ItemData ammo)
+                return;
+
+            GameObject ammoPrefab = ResolveAmmoPrefab(ammo);
+            if (ammoPrefab == null)
+                return;
+
+            Character hitChar = collider != null ? collider.GetComponentInParent<Character>() : null;
+            if (hitChar != null && !hitChar.IsPlayer())
+            {
+                var map = EmbeddedArrows.GetOrCreateValue(hitChar);
+                map[ammoPrefab] = map.TryGetValue(ammoPrefab, out int cur) ? cur + 1 : 1;
+                return;
+            }
+
+            float chance = Mathf.Clamp01(GameplayAndCombatQoLPlugin.ArrowRecoveryChance.Value);
+            if (UnityEngine.Random.value <= chance)
+            {
+                Vector3 dropPos = hitPoint + normal * 0.15f + Vector3.up * 0.08f;
+                SpawnAmmoDrop(ammoPrefab, 1, dropPos);
+            }
+        }
+
+        [HarmonyPatch(typeof(Character), "OnDeath")]
+        [HarmonyPrefix]
+        private static void CharacterOnDeathPrefix(Character __instance)
+        {
+            if (!GameplayAndCombatQoLPlugin.RetrievableArrowsEnabled.Value || __instance == null || __instance.IsPlayer())
+                return;
+
+            if (!EmbeddedArrows.TryGetValue(__instance, out Dictionary<GameObject, int> map) || map.Count == 0)
+                return;
+
+            float chance = Mathf.Clamp01(GameplayAndCombatQoLPlugin.ArrowRecoveryChance.Value);
+            Vector3 dropPos = __instance.GetCenterPoint() + Vector3.up * 0.25f;
+
+            foreach (var kv in map)
+            {
+                float expected = chance * kv.Value;
+                int dropCount = Mathf.FloorToInt(expected);
+                if (UnityEngine.Random.value < (expected - dropCount))
+                    dropCount++;
+
+                if (dropCount > 0)
+                    SpawnAmmoDrop(kv.Key, dropCount, dropPos);
+            }
+
+            map.Clear();
         }
     }
     #endregion
