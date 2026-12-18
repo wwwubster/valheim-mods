@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.31
+- Added **Bow Out-of-Stamina Auto-Fire** (`10_BowOutOfStaminaFire.Enabled`): running out of stamina while drawing a bow fires at your current draw amount (`m_attackDrawTime`) instead of canceling the shot.
+
 ## 1.0.30
 - Added **Retrievable Arrows** (`9_RetrievableArrows.Enabled`, `RecoveryChance = 0.50`): arrows/bolts have a configurable chance to drop on the ground when landing (unless hitting an enemy), and enemies drop `RecoveryChance * numArrows` on death.
 

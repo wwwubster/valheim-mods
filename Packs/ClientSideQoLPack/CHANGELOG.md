@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.32
+- Updated `wwwubster-GameplayAndCombatQoL` to `1.0.31` (added **Bow Out-of-Stamina Auto-Fire** so running out of stamina fires at current draw instead of canceling).
+
 ## 1.0.31
 - Updated `wwwubster-GameplayAndCombatQoL` to `1.0.30` (added **Retrievable Arrows** for both ground hits and `RecoveryChance * numArrows` enemy death drops).
 

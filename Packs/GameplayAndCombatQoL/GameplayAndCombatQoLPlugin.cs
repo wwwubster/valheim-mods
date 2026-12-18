@@ -18,7 +18,7 @@ namespace GameplayAndCombatQoL
     {
         public const string PluginGuid = "com.wwwubster.gameplayandcombatqol";
         public const string PluginName = "Gameplay And Combat QoL";
-        public const string PluginVersion = "1.0.30";
+        public const string PluginVersion = "1.0.31";
 
         // 1. Forsaken Power Selector
         internal static ConfigEntry<bool> ForsakenEnabled;
@@ -70,6 +70,9 @@ namespace GameplayAndCombatQoL
         internal static ConfigEntry<bool> RetrievableArrowsEnabled;
         internal static ConfigEntry<float> ArrowRecoveryChance;
 
+        // 10. Bow Out-of-Stamina Auto-Fire
+        internal static ConfigEntry<bool> BowOutOfStaminaFireEnabled;
+
         private Harmony _harmony;
 
         private void Awake()
@@ -115,6 +118,8 @@ namespace GameplayAndCombatQoL
             RetrievableArrowsEnabled = Config.Bind("9_RetrievableArrows", "Enabled", true, "Arrows and bolts have a chance to drop on the ground when landing, or drop from enemies on death scaled by how many hit them.");
             ArrowRecoveryChance = Config.Bind("9_RetrievableArrows", "RecoveryChance", 0.50f, "Base recovery chance per arrow/bolt (0.0 - 1.0). Enemy death drops RecoveryChance * numArrows.");
 
+            BowOutOfStaminaFireEnabled = Config.Bind("10_BowOutOfStaminaFire", "Enabled", true, "When drawing a bow and running out of stamina, fire the arrow at the current draw amount instead of canceling the shot.");
+
             _harmony = new Harmony(PluginGuid);
             _harmony.PatchAll(typeof(ForsakenInventoryPatches));
             _harmony.PatchAll(typeof(GuardianPowerPatches));
@@ -125,6 +130,7 @@ namespace GameplayAndCombatQoL
             _harmony.PatchAll(typeof(DodgeRollFallPatches));
             _harmony.PatchAll(typeof(StagedCrossbowReloadPatches));
             _harmony.PatchAll(typeof(RetrievableArrowsPatches));
+            _harmony.PatchAll(typeof(BowOutOfStaminaFirePatches));
 
             Logger.LogInfo($"{PluginName} v{PluginVersion} loaded.");
         }
@@ -1354,6 +1360,64 @@ namespace GameplayAndCombatQoL
             }
 
             map.Clear();
+        }
+    }
+    #endregion
+
+    #region 10. Bow Out-of-Stamina Auto-Fire
+    internal static class BowOutOfStaminaFirePatches
+    {
+        private static readonly FieldInfo AttackDrawTimeField = AccessTools.Field(typeof(Humanoid), "m_attackDrawTime");
+        private static readonly FieldInfo AttackHoldField = AccessTools.Field(typeof(Character), "m_attackHold");
+        private static readonly FieldInfo BlockingField = AccessTools.Field(typeof(Character), "m_blocking");
+
+        [HarmonyPatch(typeof(Player), "UpdateAttackBowDraw")]
+        [HarmonyPrefix]
+        private static void UpdateAttackBowDrawPrefix(Player __instance, out float __state)
+        {
+            __state = 0f;
+            if (!GameplayAndCombatQoLPlugin.BowOutOfStaminaFireEnabled.Value ||
+                __instance == null ||
+                __instance != Player.m_localPlayer ||
+                AttackDrawTimeField == null)
+            {
+                return;
+            }
+
+            float drawTime = (float)AttackDrawTimeField.GetValue(__instance);
+            if (drawTime > 0f)
+                __state = drawTime;
+        }
+
+        [HarmonyPatch(typeof(Player), "UpdateAttackBowDraw")]
+        [HarmonyPostfix]
+        private static void UpdateAttackBowDrawPostfix(Player __instance, float __state)
+        {
+            if (!GameplayAndCombatQoLPlugin.BowOutOfStaminaFireEnabled.Value ||
+                __state <= 0f ||
+                __instance == null ||
+                __instance != Player.m_localPlayer ||
+                AttackDrawTimeField == null ||
+                AttackHoldField == null)
+            {
+                return;
+            }
+
+            float curDrawTime = (float)AttackDrawTimeField.GetValue(__instance);
+            bool attackHold = (bool)AttackHoldField.GetValue(__instance);
+            bool blocking = BlockingField != null && (bool)BlockingField.GetValue(__instance);
+
+            if (curDrawTime <= 0f &&
+                attackHold &&
+                !blocking &&
+                !__instance.InAttack() &&
+                !__instance.InMinorAction() &&
+                !__instance.IsAttached())
+            {
+                AttackDrawTimeField.SetValue(__instance, __state);
+                __instance.StartAttack(null, false);
+                AttackDrawTimeField.SetValue(__instance, 0f);
+            }
         }
     }
     #endregion
