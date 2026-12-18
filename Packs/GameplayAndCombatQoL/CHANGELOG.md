@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.32
+- Added **Keep Loaded Bolt on Holster** (`8_StagedCrossbowReload.KeepLoadedBoltOnHolster = true`): holstering or swapping away from a loaded crossbow preserves its loaded bolt and restores `SetWeaponLoaded` when re-equipped.
+
 ## 1.0.31
 - Added **Bow Out-of-Stamina Auto-Fire** (`10_BowOutOfStaminaFire.Enabled`): running out of stamina while drawing a bow fires at your current draw amount (`m_attackDrawTime`) instead of canceling the shot.
 

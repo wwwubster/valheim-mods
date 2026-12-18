@@ -18,7 +18,7 @@ namespace GameplayAndCombatQoL
     {
         public const string PluginGuid = "com.wwwubster.gameplayandcombatqol";
         public const string PluginName = "Gameplay And Combat QoL";
-        public const string PluginVersion = "1.0.31";
+        public const string PluginVersion = "1.0.32";
 
         // 1. Forsaken Power Selector
         internal static ConfigEntry<bool> ForsakenEnabled;
@@ -65,6 +65,7 @@ namespace GameplayAndCombatQoL
         // 8. Staged Crossbow Reload
         internal static ConfigEntry<bool> StagedCrossbowReloadEnabled;
         internal static ConfigEntry<int> CrossbowReloadStages;
+        internal static ConfigEntry<bool> KeepLoadedBoltOnHolster;
 
         // 9. Retrievable Arrows
         internal static ConfigEntry<bool> RetrievableArrowsEnabled;
@@ -114,6 +115,7 @@ namespace GameplayAndCombatQoL
 
             StagedCrossbowReloadEnabled = Config.Bind("8_StagedCrossbowReload", "Enabled", true, "Save crossbow reload progress in ratchet stages so interrupting a reload (dodge, sprint, block, swap) resumes from the last reached stage.");
             CrossbowReloadStages = Config.Bind("8_StagedCrossbowReload", "Stages", 3, "Number of reload ratchet stages (2-6).");
+            KeepLoadedBoltOnHolster = Config.Bind("8_StagedCrossbowReload", "KeepLoadedBoltOnHolster", true, "Keep a loaded crossbow's bolt loaded when holstering or swapping weapons instead of unloading it.");
 
             RetrievableArrowsEnabled = Config.Bind("9_RetrievableArrows", "Enabled", true, "Arrows and bolts have a chance to drop on the ground when landing, or drop from enemies on death scaled by how many hit them.");
             ArrowRecoveryChance = Config.Bind("9_RetrievableArrows", "RecoveryChance", 0.50f, "Base recovery chance per arrow/bolt (0.0 - 1.0). Enemy death drops RecoveryChance * numArrows.");
@@ -1181,11 +1183,82 @@ namespace GameplayAndCombatQoL
         private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ItemDrop.ItemData, ReloadStageState> States = new();
         private static readonly FieldInfo ActionQueueField = AccessTools.Field(typeof(Humanoid), "m_actionQueue");
         private static readonly FieldInfo LeftItemField = AccessTools.Field(typeof(Humanoid), "m_leftItem");
+        private static readonly FieldInfo WeaponLoadedField = AccessTools.Field(typeof(Player), "m_weaponLoaded");
+        private static readonly MethodInfo SetWeaponLoadedMethod = AccessTools.Method(typeof(Player), "SetWeaponLoaded", new[] { typeof(ItemDrop.ItemData) });
+        private static bool _inUnequipItem;
 
         private sealed class ReloadStageState
         {
             public float LatchedFraction;
             public bool WasLoaded;
+            public bool KeepLoadedOnHolster;
+        }
+
+        [HarmonyPatch(typeof(Humanoid), nameof(Humanoid.UnequipItem))]
+        [HarmonyPrefix]
+        private static void UnequipItemPrefix(Humanoid __instance, ItemDrop.ItemData item)
+        {
+            if (!GameplayAndCombatQoLPlugin.KeepLoadedBoltOnHolster.Value ||
+                __instance == null ||
+                __instance != Player.m_localPlayer ||
+                item == null ||
+                WeaponLoadedField == null)
+            {
+                return;
+            }
+
+            _inUnequipItem = true;
+            if (WeaponLoadedField.GetValue(__instance) == item)
+            {
+                ReloadStageState state = States.GetOrCreateValue(item);
+                state.KeepLoadedOnHolster = true;
+                state.WasLoaded = true;
+                state.LatchedFraction = 1f;
+            }
+        }
+
+        [HarmonyPatch(typeof(Humanoid), nameof(Humanoid.UnequipItem))]
+        [HarmonyPostfix]
+        private static void UnequipItemPostfix()
+        {
+            _inUnequipItem = false;
+        }
+
+        [HarmonyPatch(typeof(Player), nameof(Player.ResetLoadedWeapon))]
+        [HarmonyPrefix]
+        private static void ResetLoadedWeaponPrefix(Player __instance)
+        {
+            if (_inUnequipItem || __instance == null || __instance != Player.m_localPlayer || WeaponLoadedField == null)
+                return;
+
+            if (WeaponLoadedField.GetValue(__instance) is ItemDrop.ItemData loaded && States.TryGetValue(loaded, out ReloadStageState state))
+            {
+                state.KeepLoadedOnHolster = false;
+                state.WasLoaded = false;
+                state.LatchedFraction = 0f;
+            }
+        }
+
+        [HarmonyPatch(typeof(Humanoid), nameof(Humanoid.EquipItem))]
+        [HarmonyPostfix]
+        private static void EquipItemPostfix(Humanoid __instance, ItemDrop.ItemData item, bool __result)
+        {
+            if (!GameplayAndCombatQoLPlugin.KeepLoadedBoltOnHolster.Value ||
+                !__result ||
+                __instance == null ||
+                __instance != Player.m_localPlayer ||
+                item == null ||
+                SetWeaponLoadedMethod == null)
+            {
+                return;
+            }
+
+            if (States.TryGetValue(item, out ReloadStageState state) && state.KeepLoadedOnHolster)
+            {
+                SetWeaponLoadedMethod.Invoke(__instance, new object[] { item });
+                state.WasLoaded = true;
+                state.LatchedFraction = 1f;
+            }
         }
 
         [HarmonyPatch(typeof(Player), "Update")]

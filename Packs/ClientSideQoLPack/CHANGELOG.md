@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.33
+- Updated `wwwubster-GameplayAndCombatQoL` to `1.0.32` (added **Keep Loaded Bolt on Holster** so holstering a loaded crossbow no longer drops its loaded bolt).
+
 ## 1.0.32
 - Updated `wwwubster-GameplayAndCombatQoL` to `1.0.31` (added **Bow Out-of-Stamina Auto-Fire** so running out of stamina fires at current draw instead of canceling).
 
