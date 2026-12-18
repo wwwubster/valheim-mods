@@ -18,7 +18,7 @@ namespace GameplayAndCombatQoL
     {
         public const string PluginGuid = "com.wwwubster.gameplayandcombatqol";
         public const string PluginName = "Gameplay And Combat QoL";
-        public const string PluginVersion = "1.0.32";
+        public const string PluginVersion = "1.0.34";
 
         // 1. Forsaken Power Selector
         internal static ConfigEntry<bool> ForsakenEnabled;
@@ -1181,7 +1181,7 @@ namespace GameplayAndCombatQoL
     internal static class StagedCrossbowReloadPatches
     {
         private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ItemDrop.ItemData, ReloadStageState> States = new();
-        private static readonly FieldInfo ActionQueueField = AccessTools.Field(typeof(Humanoid), "m_actionQueue");
+        private static readonly FieldInfo ActionQueueField = AccessTools.Field(typeof(Player), "m_actionQueue");
         private static readonly FieldInfo LeftItemField = AccessTools.Field(typeof(Humanoid), "m_leftItem");
         private static readonly FieldInfo WeaponLoadedField = AccessTools.Field(typeof(Player), "m_weaponLoaded");
         private static readonly MethodInfo SetWeaponLoadedMethod = AccessTools.Method(typeof(Player), "SetWeaponLoaded", new[] { typeof(ItemDrop.ItemData) });
