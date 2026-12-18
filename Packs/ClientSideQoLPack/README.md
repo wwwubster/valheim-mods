@@ -64,3 +64,15 @@ A curated 100% client-side Valheim quality-of-life modpack combining `wwwubster`
 
 ### Floating Items
 ![Floating Items](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/floating_items.gif)
+
+### Dodge Roll Fall Avoidance
+![Dodge Roll Fall Avoidance](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/dodge_roll_fall.gif)
+
+### Staged Crossbow Reload
+![Staged Crossbow Reload](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/staged_crossbow_reload.gif)
+
+### Retrievable Arrows
+![Retrievable Arrows](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/retrievable_arrows.gif)
+
+### Bow Out-of-Stamina Auto-Fire
+![Bow Out-of-Stamina Auto-Fire](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/bow_out_of_stamina_fire.gif)
