@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.46
+- Updated `wwwubster-SmartStorageAndFactories` to `1.0.9` (merged `Lock`/`R-Lock` into one cycling `Lock` button; simplified `Link` button to click Input → click Output → done; verified multi-factory shared chest linking).
+
 ## 1.0.45
 - Updated `wwwubster-SmartStorageAndFactories` to `1.0.8` (added dedicated VR-friendly **`Target`** slider toolbar button so VR players can adjust stack target counts with a single pointer click).
 

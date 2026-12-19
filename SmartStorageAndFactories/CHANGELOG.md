@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.9
+- Merged **`Lock`** and **`R-Lock`** into a **single unified `Lock` button** (5-button toolbar: `Stock`, `Restock`, `Lock`, `Target`, `Link`). Clicking an item with `Lock` active (or `Alt+Click`) cycles: **Lock → Restock-Lock → Unlocked**.
+- Simplified **`Link` button** to a direct 2-step flow (no popup!): click **`Link`** → click **Input** chest → click **Output** chest → back to normal mode!
+- Multiple factories can share the same chest as Input and/or Output (links live per-factory in ZDO).
+- `Ctrl+Alt+Click` shortcut still toggles Restock-Lock directly on flatscreen; `L` / `O` still toggle multi-chest Input/Output links directly; `U` toggles Auto-Output.
+- Refreshed `ssf_custom_lock_count.gif` showing the cleaner 5-button toolbar.
+
 ## 1.0.8
 - Added a dedicated **VR-friendly `Target` slider button** (dual-slider icon) on the inventory toolbar: click `Target`, then left-click / VR-trigger any stackable item to open Valheim's native **`SET TARGET COUNT`** slider — zero modifier keys or right-click required.
 - Added optional short button labels underneath all 6 toolbar buttons (`Stock`, `Restock`, `Lock`, `R-Lock`, `Target`, `Link`), controlled by `2_Hotkeys.ShowToolbarButtonLabels` (default `true`).

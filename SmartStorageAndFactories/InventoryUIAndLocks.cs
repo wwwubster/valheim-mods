@@ -283,9 +283,8 @@ namespace SmartStorageAndFactories
 
     internal static class InventoryUIAndLockPatches
     {
-        private static int _brushMode; // 0 = off, 1 = Lock, 2 = Restock-Lock, 3 = Target Slider
+        private static int _brushMode; // 0 = off, 1 = Lock/Restock cycle, 3 = Target Slider
         private static Image _lockBtnBg;
-        private static Image _restockLockBtnBg;
         private static Image _targetBtnBg;
         private static GameObject _factoryPopup;
         private static ZNetView _popupFactory;
@@ -583,8 +582,6 @@ namespace SmartStorageAndFactories
         {
             if (_lockBtnBg != null)
                 _lockBtnBg.color = _brushMode == 1 ? new Color(1.00f, 0.72f, 0.15f, 1f) : Color.white;
-            if (_restockLockBtnBg != null)
-                _restockLockBtnBg.color = _brushMode == 2 ? new Color(0.30f, 0.80f, 0.95f, 1f) : Color.white;
             if (_targetBtnBg != null)
                 _targetBtnBg.color = _brushMode == 3 ? new Color(0.82f, 0.58f, 1.00f, 1f) : Color.white;
         }
@@ -615,7 +612,7 @@ namespace SmartStorageAndFactories
             barRt.anchorMax = new Vector2(1f, 0f);
             barRt.pivot = new Vector2(1f, 1f);
             barRt.anchoredPosition = new Vector2(-8f, -4f);
-            barRt.sizeDelta = new Vector2(308f, 48f);
+            barRt.sizeDelta = new Vector2(256f, 48f);
             barRt.SetAsLastSibling();
 
             TMP_FontAsset font = null;
@@ -640,27 +637,30 @@ namespace SmartStorageAndFactories
                 if (p != null) RestockService.Execute(p);
             });
 
-            _lockBtnBg = CreateIconButton(bar.transform, templateBtn, "LockBtn", icons[2], "Lock", "Lock Item Brush (Alt+Click to lock current count, Alt+Right-Click for slider)", new Vector2(104f, 0f), () =>
+            _lockBtnBg = CreateIconButton(bar.transform, templateBtn, "LockBtn", icons[2], "Lock", "Lock / Restock-Lock Brush (click cycles: Lock -> Restock-Lock -> Unlock; Alt+Click)", new Vector2(104f, 0f), () =>
             {
                 _brushMode = _brushMode == 1 ? 0 : 1;
                 UpdateBrushLabels();
             });
 
-            _restockLockBtnBg = CreateIconButton(bar.transform, templateBtn, "RestockLockBtn", icons[3], "R-Lock", "Restock-Lock Brush (Ctrl+Alt+Click to quick-set, Ctrl+Alt+Right-Click for slider)", new Vector2(156f, 0f), () =>
-            {
-                _brushMode = _brushMode == 2 ? 0 : 2;
-                UpdateBrushLabels();
-            });
-
-            _targetBtnBg = CreateIconButton(bar.transform, templateBtn, "TargetBtn", icons[5], "Target", "Set Target Count Slider (click item to adjust; VR-friendly)", new Vector2(208f, 0f), () =>
+            _targetBtnBg = CreateIconButton(bar.transform, templateBtn, "TargetBtn", icons[5], "Target", "Set Target Count Slider (click item to adjust; VR-friendly)", new Vector2(156f, 0f), () =>
             {
                 _brushMode = _brushMode == 3 ? 0 : 3;
                 UpdateBrushLabels();
             });
 
-            CreateIconButton(bar.transform, templateBtn, "LinkBtn", icons[4], "Link", "Link Factory Chests", new Vector2(260f, 0f), () =>
+            CreateIconButton(bar.transform, templateBtn, "LinkBtn", icons[4], "Link", "Link Factory (click Input chest, then Output chest)", new Vector2(208f, 0f), () =>
             {
-                ToggleFactoryPopup(gui, font);
+                Player p = Player.m_localPlayer;
+                if (p == null) return;
+                ZNetView nearest = FactoryLinkingManager.FindNearestFactory(p.transform.position, 6f, out string fName);
+                if (nearest == null)
+                {
+                    p.Message(MessageHud.MessageType.Center, "Stand near a factory (within 6m) to link");
+                    return;
+                }
+                InventoryGui.instance?.Hide();
+                FactoryLinkingManager.StartQuickLinkSequence(nearest, fName, p);
             });
             RefreshToolbarLabels();
         }
@@ -880,7 +880,7 @@ namespace SmartStorageAndFactories
                     return false;
                 }
 
-                if (_brushMode == 2 || restockMarkHeld)
+                if (restockMarkHeld)
                 {
                     bool newRestock = !RestockList.Contains(player, item.m_shared.m_name);
                     int target = (newRestock && item.m_shared.m_maxStackSize > 1) ? item.m_stack : 0;
@@ -891,17 +891,41 @@ namespace SmartStorageAndFactories
                     inv.Changed();
                     ChestCountCache.Invalidate();
                     if (newRestock && target > 0)
-                        player.Message(MessageHud.MessageType.Center, $"Restock target set to {target} (Right-Click with modifier to adjust)");
+                        player.Message(MessageHud.MessageType.Center, $"Restock target set to {target}");
                 }
                 else
                 {
-                    bool newLocked = !ItemFlags.IsLocked(item);
-                    ItemFlags.SetLocked(item, newLocked);
-                    if (newLocked && item.m_shared.m_maxStackSize > 1)
+                    // Unified cycle: Unlocked -> Lock -> Restock-Lock -> Unlocked
+                    bool isLocked = ItemFlags.IsLocked(item);
+                    bool isRestock = RestockList.Contains(player, item.m_shared.m_name);
+                    int stackTarget = item.m_shared.m_maxStackSize > 1 ? item.m_stack : 0;
+
+                    if (!isLocked)
                     {
-                        ItemFlags.SetTargetCount(item, item.m_stack);
-                        player.Message(MessageHud.MessageType.Center, $"Locked target set to {item.m_stack} (Right-Click with modifier to adjust)");
+                        ItemFlags.SetLocked(item, true);
+                        if (stackTarget > 0)
+                            ItemFlags.SetTargetCount(item, stackTarget);
+                        player.Message(MessageHud.MessageType.Center,
+                            stackTarget > 0 ? $"Locked (keep {stackTarget})" : "Locked");
                     }
+                    else if (!isRestock)
+                    {
+                        int target = ItemFlags.GetTargetCount(item);
+                        if (target <= 0) target = stackTarget;
+                        RestockList.Set(player, item.m_shared.m_name, true, target);
+                        ItemFlags.SetLocked(item, true);
+                        if (target > 0)
+                            ItemFlags.SetTargetCount(item, target);
+                        player.Message(MessageHud.MessageType.Center,
+                            target > 0 ? $"Restock-Lock (target {target})" : "Restock-Lock");
+                    }
+                    else
+                    {
+                        RestockList.Set(player, item.m_shared.m_name, false);
+                        ItemFlags.SetLocked(item, false);
+                        player.Message(MessageHud.MessageType.Center, "Unlocked");
+                    }
+
                     inv.Changed();
                     ChestCountCache.Invalidate();
                 }

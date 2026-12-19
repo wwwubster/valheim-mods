@@ -8,7 +8,7 @@
 - **One-Click Inventory Management**:
   - **Quick Stack (`Stock` / `Shift+E`)**: Automatically sorts matching items from your backpack into nearby chests.
   - **Restock (`Restock` / `Ctrl+E`)**: Tops up your marked essentials (food, arrows, wood, potions) from nearby chests.
-  - **Item Locking (`Lock` / `R-Lock` / `Target` / `Alt+Click` / `Ctrl+Alt+Click`)**: Lock items so they never get quick-stacked or consumed, or Restock-Lock them so they stay in your bag and refill automatically. Click the **VR-friendly `Target` slider button** (no modifiers or right-click needed!) and click any stackable item to open Valheim's native **`SET TARGET COUNT`** slider — or use `Alt+Right-Click` / `Ctrl+Alt+Right-Click` on flatscreen.
+  - **Item Locking (`Lock` / `Target` / `Alt+Click` / `Ctrl+Alt+Click`)**: One unified **`Lock`** button cycles each item through **Lock** (keep on Quick Stack) → **Restock-Lock** (keep & top up on Restock) → **Unlocked**. Click the **VR-friendly `Target` slider button** (no modifiers or right-click needed!) and click any stackable item to open Valheim's native **`SET TARGET COUNT`** slider — or use `Alt+Right-Click` / `Ctrl+Alt+Right-Click` on flatscreen.
 - **Automated Factories with Explicit Chest Links**:
   - Link any Smelter, Blast Furnace, Charcoal Kiln, Windmill, Spinning Wheel, Eitr Refinery, Cooking Station, Oven, Fermenter, Beehive, Sap Extractor, or Hearth/Campfire directly to **Input** and **Output** chests.
   - Factories automatically pull raw materials from their linked Input chests and push finished goods into their linked Output chests (with an **Auto-Output ON/OFF** toggle per factory).
@@ -21,7 +21,7 @@ Inspired by **Zellds' SmartCraft-Storage**, **Smart Storage And Factories** is a
 ## What's New & Fixed vs. SmartCraft-Storage
 
 - **Full VR + Flatscreen Support**:
-  - **VR / Pointer Buttons** right on your inventory toolbar: `Stock`, `Restock`, `Lock`, `R-Lock`, and `Link` (`Link In`, `Link Out`, `Auto-Out`), plus interacting with the factory itself exits Link Mode (zero keyboard-only requirements).
+  - **VR / Pointer Buttons** right on your inventory toolbar: `Stock`, `Restock`, `Lock` (cycles Lock → Restock-Lock → Unlock), `Target` (opens the native target-count slider), and `Link` (click Input chest → click Output chest → done!). Optional short button labels via `ShowToolbarButtonLabels` (default `true`). Multiple factories can share the same chest as Input and/or Output.
   - **All Original Flatscreen Shortcuts Preserved**: `Shift+E` (Quick Stack), `Ctrl+E` (Restock), `LeftAlt+Click` (Lock), and `LeftCtrl+LeftAlt+Click` (Restock-Lock) on both player and chest inventories.
 - **Explicit Factory Input & Output Chest Linking**:
   - Link specific chests as **Input** (`L` / `Link In`) or **Output** (`O` / `Link Out`) for **every factory type** (Smelters, Blast Furnaces, Charcoal Kilns, Windmills, Spinning Wheels, Eitr Refineries, Cooking Stations, Stone Ovens, Fermenters, Beehives, Mistlands Sap Extractors, and Campfires/Hearths/Torches).

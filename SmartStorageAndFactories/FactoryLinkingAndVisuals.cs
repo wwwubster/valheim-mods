@@ -24,6 +24,7 @@ namespace SmartStorageAndFactories
         private static ZNetView _linkingFactory;
         private static string _linkingFactoryName;
         private static LinkModeKind _linkMode = LinkModeKind.None;
+        private static bool _quickSequenceMode;
 
         private static Material _lineMat;
         private static readonly List<GameObject> _activeVisuals = new List<GameObject>();
@@ -81,10 +82,24 @@ namespace SmartStorageAndFactories
             _linkingFactory = factoryNView;
             _linkingFactoryName = factoryName;
             _linkMode = mode;
+            _quickSequenceMode = false;
             string kind = mode == LinkModeKind.Input ? "In" : "Out";
             player?.Message(MessageHud.MessageType.Center, $"Link {kind}: [E] Chest");
             RefreshVisualsNow(_linkingFactory);
         }
+
+        public static void StartQuickLinkSequence(ZNetView factoryNView, string factoryName, Player player)
+        {
+            if (factoryNView == null || !factoryNView.IsValid()) return;
+            _linkingFactory = factoryNView;
+            _linkingFactoryName = factoryName;
+            _linkMode = LinkModeKind.Input;
+            _quickSequenceMode = true;
+            player?.Message(MessageHud.MessageType.Center, "Link Input: [E] Chest");
+            RefreshVisualsNow(_linkingFactory);
+        }
+
+        public static LinkModeKind CurrentLinkMode => _linkMode;
 
         public static bool IsLinkingThisFactory(ZNetView nview) => IsLinking && nview == _linkingFactory;
 
@@ -401,6 +416,7 @@ namespace SmartStorageAndFactories
         public static void CancelLinking(Player player = null)
         {
             _linkMode = LinkModeKind.None;
+            _quickSequenceMode = false;
             _linkingFactory = null;
             _linkingFactoryName = null;
             CleanupVisuals();
@@ -412,7 +428,29 @@ namespace SmartStorageAndFactories
             if (!IsLinking || chest == null || user != Player.m_localPlayer)
                 return false;
 
-            ToggleChestLink(_linkingFactory, chest, _linkMode == LinkModeKind.Input, Player.m_localPlayer);
+            Player player = Player.m_localPlayer;
+            bool wasInput = _linkMode == LinkModeKind.Input;
+            ToggleChestLink(_linkingFactory, chest, wasInput, player);
+
+            if (_quickSequenceMode)
+            {
+                if (wasInput)
+                {
+                    _linkMode = LinkModeKind.Output;
+                    player?.Message(MessageHud.MessageType.Center, "Link Output: [E] Chest");
+                    RefreshVisualsNow(_linkingFactory);
+                }
+                else
+                {
+                    ZNetView doneFactory = _linkingFactory;
+                    _quickSequenceMode = false;
+                    _linkMode = LinkModeKind.None;
+                    _linkingFactory = null;
+                    _linkingFactoryName = null;
+                    player?.Message(MessageHud.MessageType.Center, "Linked!");
+                    RefreshVisualsNow(doneFactory);
+                }
+            }
             return true;
         }
 
