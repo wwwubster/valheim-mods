@@ -1,0 +1,616 @@
+using System;
+using System.Collections.Generic;
+using HarmonyLib;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace SmartStorageAndFactories
+{
+    internal static class QuickStackService
+    {
+        public static void Execute(Player player)
+        {
+            if (player == null)
+                return;
+
+            Inventory playerInv = player.GetInventory();
+            var containers = new List<Container>(ContainerAccess.Find(player.transform.position, SmartStoragePlugin.QuickStackRadius.Value, player));
+            if (containers.Count == 0)
+            {
+                player.Message(MessageHud.MessageType.Center, "No chests nearby");
+                return;
+            }
+
+            int movedTotal = 0;
+            var snapshot = new List<ItemDrop.ItemData>(playerInv.GetAllItems());
+            foreach (ItemDrop.ItemData item in snapshot)
+            {
+                if (item == null || item.m_equipped || item.m_stack <= 0 || ItemFlags.IsLocked(item))
+                    continue;
+
+                movedTotal += MoveItem(playerInv, item, containers);
+            }
+
+            ChestCountCache.Invalidate();
+            player.Message(MessageHud.MessageType.Center,
+                movedTotal > 0 ? $"Quick-stacked {movedTotal} item(s)" : "Nothing to quick-stack");
+        }
+
+        private static int MoveItem(Inventory playerInv, ItemDrop.ItemData item, List<Container> containers)
+        {
+            int startStack = item.m_stack;
+            var matchingContainers = new List<Container>();
+
+            // Pass 1: Top up existing partial stacks across all matching chests first
+            foreach (Container c in containers)
+            {
+                if (item.m_stack <= 0)
+                    break;
+
+                Inventory previewInv = c.GetInventory();
+                if (!HasMatchingItem(previewInv, item))
+                    continue;
+
+                matchingContainers.Add(c);
+
+                if (!ContainerAccess.TryGetFreshWriteInventory(c, out Inventory chestInv))
+                    continue;
+
+                var matches = chestInv.GetAllItems().FindAll(i =>
+                    i != null && i.m_shared.m_name == item.m_shared.m_name && i.m_quality == item.m_quality);
+
+                foreach (ItemDrop.ItemData stack in matches)
+                {
+                    if (item.m_stack <= 0)
+                        break;
+
+                    int free = stack.m_shared.m_maxStackSize - stack.m_stack;
+                    if (free <= 0)
+                        continue;
+
+                    int take = Mathf.Min(free, item.m_stack);
+                    int before = item.m_stack;
+                    if (!chestInv.MoveItemToThis(playerInv, item, take, stack.m_gridPos.x, stack.m_gridPos.y) || item.m_stack >= before)
+                        continue;
+                }
+            }
+
+            // Pass 2: Spill remainder into empty slots of chests that already hold this item
+            foreach (Container c in matchingContainers)
+            {
+                if (item.m_stack <= 0)
+                    break;
+
+                if (!ContainerAccess.TryGetFreshWriteInventory(c, out Inventory chestInv))
+                    continue;
+
+                while (item.m_stack > 0)
+                {
+                    Vector2i slot = chestInv.FindEmptySlot(false);
+                    if (slot.x < 0)
+                        break;
+
+                    int take = Mathf.Min(item.m_shared.m_maxStackSize, item.m_stack);
+                    int before = item.m_stack;
+                    if (!chestInv.MoveItemToThis(playerInv, item, take, slot.x, slot.y) || item.m_stack >= before)
+                        return startStack - item.m_stack;
+                }
+            }
+
+            return startStack - item.m_stack;
+        }
+
+        private static bool HasMatchingItem(Inventory inv, ItemDrop.ItemData item)
+        {
+            if (inv == null)
+                return false;
+            var items = inv.GetAllItems();
+            for (int i = 0; i < items.Count; i++)
+            {
+                ItemDrop.ItemData x = items[i];
+                if (x != null && x.m_shared.m_name == item.m_shared.m_name && x.m_quality == item.m_quality)
+                    return true;
+            }
+            return false;
+        }
+    }
+
+    internal static class RestockService
+    {
+        public static void Execute(Player player)
+        {
+            if (player == null)
+                return;
+
+            var itemNames = RestockList.GetAll(player);
+            if (itemNames.Count == 0)
+            {
+                player.Message(MessageHud.MessageType.Center, "No restock items marked (Shift+Alt+Click an item)");
+                return;
+            }
+
+            Inventory playerInv = player.GetInventory();
+            var containers = new List<Container>(ContainerAccess.Find(player.transform.position, SmartStoragePlugin.QuickStackRadius.Value, player));
+            int restocked = 0;
+
+            foreach (string itemName in itemNames)
+                restocked += RestockOne(playerInv, itemName, containers);
+
+            ChestCountCache.Invalidate();
+            player.Message(MessageHud.MessageType.Center,
+                restocked > 0 ? $"Restocked {restocked} item(s)" : "Nothing to restock");
+        }
+
+        private static int RestockOne(Inventory playerInv, string itemName, List<Container> containers)
+        {
+            int maxStack = FindMaxStackSize(playerInv, itemName, containers);
+            if (maxStack <= 0)
+                return 0;
+
+            int owned = CountPlayerOwned(playerInv, itemName);
+            int needed = maxStack - owned;
+            if (needed <= 0)
+                return 0;
+
+            int moved = 0;
+            foreach (Container c in containers)
+            {
+                if (needed <= 0)
+                    break;
+
+                if (!HasUnlockedNamed(c.GetInventory(), itemName))
+                    continue;
+
+                if (!ContainerAccess.TryGetFreshWriteInventory(c, out Inventory chestInv))
+                    continue;
+
+                var stacks = chestInv.GetAllItems().FindAll(i =>
+                    i != null && !ItemFlags.IsLocked(i) && i.m_shared.m_name == itemName && i.m_stack > 0);
+
+                foreach (ItemDrop.ItemData stackInChest in stacks)
+                {
+                    if (needed <= 0)
+                        break;
+
+                    while (needed > 0 && stackInChest.m_stack > 0)
+                    {
+                        Vector2i target = FindTargetSlot(playerInv, stackInChest, out int slotCapacity);
+                        if (target.x < 0 || slotCapacity <= 0)
+                            return moved;
+
+                        int take = Math.Min(needed, Math.Min(stackInChest.m_stack, slotCapacity));
+                        int beforeChest = stackInChest.m_stack;
+                        if (!playerInv.MoveItemToThis(chestInv, stackInChest, take, target.x, target.y)
+                            || stackInChest.m_stack >= beforeChest)
+                        {
+                            break;
+                        }
+
+                        int actual = beforeChest - stackInChest.m_stack;
+                        needed -= actual;
+                        moved += actual;
+                    }
+                }
+            }
+
+            return moved;
+        }
+
+        private static Vector2i FindTargetSlot(Inventory playerInv, ItemDrop.ItemData source, out int capacity)
+        {
+            var items = playerInv.GetAllItems();
+            for (int i = 0; i < items.Count; i++)
+            {
+                ItemDrop.ItemData pItem = items[i];
+                if (pItem != null
+                    && pItem.m_shared.m_name == source.m_shared.m_name
+                    && pItem.m_quality == source.m_quality
+                    && pItem.m_worldLevel == source.m_worldLevel
+                    && pItem.m_stack < pItem.m_shared.m_maxStackSize)
+                {
+                    capacity = pItem.m_shared.m_maxStackSize - pItem.m_stack;
+                    return pItem.m_gridPos;
+                }
+            }
+
+            Vector2i empty = playerInv.FindEmptySlot(false);
+            capacity = empty.x >= 0 ? source.m_shared.m_maxStackSize : 0;
+            return empty;
+        }
+
+        private static bool HasUnlockedNamed(Inventory inv, string itemName)
+        {
+            if (inv == null)
+                return false;
+            var items = inv.GetAllItems();
+            for (int i = 0; i < items.Count; i++)
+            {
+                if (items[i] != null && !ItemFlags.IsLocked(items[i]) && items[i].m_shared.m_name == itemName)
+                    return true;
+            }
+            return false;
+        }
+
+        private static int CountPlayerOwned(Inventory inv, string itemName)
+        {
+            int total = 0;
+            var items = inv.GetAllItems();
+            for (int i = 0; i < items.Count; i++)
+            {
+                if (items[i] != null && items[i].m_shared.m_name == itemName)
+                    total += items[i].m_stack;
+            }
+            return total;
+        }
+
+        private static int FindMaxStackSize(Inventory playerInv, string itemName, List<Container> containers)
+        {
+            var p = playerInv.GetItem(itemName);
+            if (p != null)
+                return p.m_shared.m_maxStackSize;
+
+            foreach (Container c in containers)
+            {
+                var inv = c.GetInventory();
+                if (inv == null) continue;
+                var item = inv.GetItem(itemName);
+                if (item != null)
+                    return item.m_shared.m_maxStackSize;
+            }
+            return 0;
+        }
+    }
+
+    internal static class InventoryUIAndLockPatches
+    {
+        private static int _brushMode; // 0 = off, 1 = Lock, 2 = Restock-Lock
+        private static TMP_Text _lockBtnLabel;
+        private static TMP_Text _restockLockBtnLabel;
+        private static TMP_Text _factoryLinkLabel;
+        private static GameObject _factoryPopup;
+        private static ZNetView _popupFactory;
+        private static Sprite _dotSprite;
+
+        private static Sprite GetDotSprite()
+        {
+            if (_dotSprite != null)
+                return _dotSprite;
+
+            var tex = new Texture2D(16, 16, TextureFormat.RGBA32, false);
+            var center = new Vector2(7.5f, 7.5f);
+            for (int y = 0; y < 16; y++)
+            {
+                for (int x = 0; x < 16; x++)
+                {
+                    float d = Vector2.Distance(new Vector2(x, y), center);
+                    float a = Mathf.Clamp01(1f - Mathf.Max(0f, d - 5.2f) / 1.8f);
+                    tex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+                }
+            }
+            tex.Apply();
+            _dotSprite = Sprite.Create(tex, new Rect(0, 0, 16, 16), new Vector2(0.5f, 0.5f));
+            return _dotSprite;
+        }
+
+        [HarmonyPatch(typeof(InventoryGui), "Awake")]
+        private static class InventoryGuiAwakePatch
+        {
+            private static void Postfix(InventoryGui __instance)
+            {
+                if (__instance == null || __instance.m_player == null)
+                    return;
+
+                EnsureButtons(__instance);
+            }
+        }
+
+        [HarmonyPatch(typeof(InventoryGui), nameof(InventoryGui.Show))]
+        private static class InventoryGuiShowPatch
+        {
+            private static void Postfix(InventoryGui __instance)
+            {
+                if (__instance == null || __instance.m_player == null)
+                    return;
+
+                EnsureButtons(__instance);
+            }
+        }
+
+        [HarmonyPatch(typeof(InventoryGui), "Hide")]
+        private static class InventoryGuiHidePatch
+        {
+            private static void Postfix()
+            {
+                _brushMode = 0;
+                UpdateBrushLabels();
+                if (_factoryPopup != null)
+                    _factoryPopup.SetActive(false);
+            }
+        }
+
+        private static void UpdateBrushLabels()
+        {
+            if (_lockBtnLabel != null)
+                _lockBtnLabel.text = _brushMode == 1 ? "Lock:ON" : "Lock";
+            if (_restockLockBtnLabel != null)
+                _restockLockBtnLabel.text = _brushMode == 2 ? "R-Lock:ON" : "R-Lock";
+        }
+
+        private static void EnsureButtons(InventoryGui gui)
+        {
+            if (gui.m_player.Find("SSF_Toolbar") != null)
+                return;
+
+            var bar = new GameObject("SSF_Toolbar", typeof(RectTransform));
+            bar.transform.SetParent(gui.m_player, false);
+            var barRt = bar.GetComponent<RectTransform>();
+            barRt.anchorMin = new Vector2(0f, 1f);
+            barRt.anchorMax = new Vector2(0f, 1f);
+            barRt.pivot = new Vector2(0f, 0f);
+            barRt.anchoredPosition = new Vector2(8f, 4f);
+            barRt.sizeDelta = new Vector2(360f, 28f);
+
+            TMP_FontAsset font = null;
+            TMP_Text templateTxt = gui.m_player.GetComponentInChildren<TMP_Text>(true);
+            if (templateTxt != null)
+                font = templateTxt.font;
+
+            CreateButton(bar.transform, "StockBtn", "Stock", new Vector2(0f, 0f), 64f, font, () =>
+            {
+                Player p = Player.m_localPlayer;
+                if (p != null) QuickStackService.Execute(p);
+            });
+
+            CreateButton(bar.transform, "RestockBtn", "Restock", new Vector2(68f, 0f), 72f, font, () =>
+            {
+                Player p = Player.m_localPlayer;
+                if (p != null) RestockService.Execute(p);
+            });
+
+            _lockBtnLabel = CreateButton(bar.transform, "LockBtn", "Lock", new Vector2(144f, 0f), 66f, font, () =>
+            {
+                _brushMode = _brushMode == 1 ? 0 : 1;
+                UpdateBrushLabels();
+            });
+
+            _restockLockBtnLabel = CreateButton(bar.transform, "RestockLockBtn", "R-Lock", new Vector2(214f, 0f), 72f, font, () =>
+            {
+                _brushMode = _brushMode == 2 ? 0 : 2;
+                UpdateBrushLabels();
+            });
+
+            _factoryLinkLabel = CreateButton(bar.transform, "LinkBtn", "Link", new Vector2(290f, 0f), 60f, font, () =>
+            {
+                ToggleFactoryPopup(gui, font);
+            });
+        }
+
+        private static void ToggleFactoryPopup(InventoryGui gui, TMP_FontAsset font)
+        {
+            Player p = Player.m_localPlayer;
+            if (p == null) return;
+
+            if (_factoryPopup != null && _factoryPopup.activeSelf)
+            {
+                _factoryPopup.SetActive(false);
+                return;
+            }
+
+            _popupFactory = FactoryLinkingManager.FindNearestFactory(p.transform.position, 6f, out string fName);
+            if (_popupFactory == null)
+            {
+                p.Message(MessageHud.MessageType.Center, "Stand near a factory (within 6m) to link");
+                return;
+            }
+
+            if (_factoryPopup == null)
+            {
+                _factoryPopup = new GameObject("SSF_FactoryPopup", typeof(RectTransform), typeof(Image));
+                _factoryPopup.transform.SetParent(gui.m_player, false);
+                var rt = _factoryPopup.GetComponent<RectTransform>();
+                rt.anchorMin = new Vector2(0f, 1f);
+                rt.anchorMax = new Vector2(0f, 1f);
+                rt.pivot = new Vector2(0f, 0f);
+                rt.anchoredPosition = new Vector2(8f, 36f);
+                rt.sizeDelta = new Vector2(350f, 30f);
+                _factoryPopup.GetComponent<Image>().color = new Color(0.10f, 0.09f, 0.08f, 0.94f);
+
+                CreateButton(_factoryPopup.transform, "LinkInBtn", "Link In", new Vector2(4f, -2f), 108f, font, () =>
+                {
+                    if (_popupFactory != null)
+                    {
+                        FactoryLinkingManager.StartLinkMode(_popupFactory, fName, LinkModeKind.Input, Player.m_localPlayer);
+                        InventoryGui.instance?.Hide();
+                    }
+                });
+                CreateButton(_factoryPopup.transform, "LinkOutBtn", "Link Out", new Vector2(118f, -2f), 112f, font, () =>
+                {
+                    if (_popupFactory != null)
+                    {
+                        FactoryLinkingManager.StartLinkMode(_popupFactory, fName, LinkModeKind.Output, Player.m_localPlayer);
+                        InventoryGui.instance?.Hide();
+                    }
+                });
+                CreateButton(_factoryPopup.transform, "AutoOutBtn", "Auto-Out", new Vector2(236f, -2f), 110f, font, () =>
+                {
+                    if (_popupFactory != null)
+                        FactoryLinkingManager.ToggleAutoOutput(_popupFactory, Player.m_localPlayer);
+                });
+            }
+
+            _factoryPopup.SetActive(true);
+        }
+
+        private static TMP_Text CreateButton(Transform parent, string name, string label, Vector2 pos, float width, TMP_FontAsset font, Action onClick)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button));
+            go.transform.SetParent(parent, false);
+            var rt = go.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0f, 1f);
+            rt.anchorMax = new Vector2(0f, 1f);
+            rt.pivot = new Vector2(0f, 1f);
+            rt.anchoredPosition = pos;
+            rt.sizeDelta = new Vector2(width, 26f);
+
+            var img = go.GetComponent<Image>();
+            img.color = new Color(0.16f, 0.13f, 0.10f, 0.90f);
+
+            var btn = go.GetComponent<Button>();
+            var colors = btn.colors;
+            colors.normalColor = new Color(0.16f, 0.13f, 0.10f, 0.90f);
+            colors.highlightedColor = new Color(0.32f, 0.25f, 0.18f, 0.95f);
+            colors.pressedColor = new Color(0.45f, 0.34f, 0.22f, 1f);
+            btn.colors = colors;
+            btn.onClick.AddListener(() => onClick());
+
+            var txtGo = new GameObject("Text", typeof(RectTransform), typeof(TextMeshProUGUI));
+            txtGo.transform.SetParent(go.transform, false);
+            var txtRt = txtGo.GetComponent<RectTransform>();
+            txtRt.anchorMin = Vector2.zero;
+            txtRt.anchorMax = Vector2.one;
+            txtRt.offsetMin = Vector2.zero;
+            txtRt.offsetMax = Vector2.zero;
+
+            var tmp = txtGo.GetComponent<TextMeshProUGUI>();
+            if (font != null) tmp.font = font;
+            tmp.text = label;
+            tmp.fontSize = 13f;
+            tmp.alignment = TextAlignmentOptions.Center;
+            tmp.color = new Color(0.95f, 0.85f, 0.60f, 1f);
+            tmp.raycastTarget = false;
+            return tmp;
+        }
+
+        [HarmonyPatch(typeof(InventoryGrid), "OnLeftDown")]
+        private static class GridClickLockPatch
+        {
+            private static bool Prefix(InventoryGrid __instance, UIInputHandler clickHandler)
+            {
+                if (__instance == null || clickHandler == null)
+                    return true;
+
+                bool restockMarkHeld = AreAllKeysHeld(SmartStoragePlugin.RestockMarkClickShortcut.Value);
+                bool lockHeld = AreAllKeysHeld(SmartStoragePlugin.LockClickShortcut.Value);
+                if (!restockMarkHeld && !lockHeld && _brushMode == 0)
+                    return true;
+
+                Inventory inv = __instance.GetInventory();
+                Player player = Player.m_localPlayer;
+                if (inv == null || player == null)
+                    return true;
+
+                Vector2i pos = __instance.GetButtonPos(clickHandler.gameObject);
+                ItemDrop.ItemData item = inv.GetItemAt(pos.x, pos.y);
+                if (item == null)
+                    return true;
+
+                if (_brushMode == 2 || restockMarkHeld)
+                {
+                    bool newRestock = !RestockList.Contains(player, item.m_shared.m_name);
+                    RestockList.Set(player, item.m_shared.m_name, newRestock);
+                    ItemFlags.SetLocked(item, newRestock);
+                    inv.Changed();
+                    ChestCountCache.Invalidate();
+                }
+                else
+                {
+                    ItemFlags.ToggleLocked(item);
+                    inv.Changed();
+                    ChestCountCache.Invalidate();
+                }
+
+                return false;
+            }
+
+            private static bool AreAllKeysHeld(BepInEx.Configuration.KeyboardShortcut shortcut)
+            {
+                if (shortcut.MainKey == KeyCode.None || !ZInput.GetKey(shortcut.MainKey))
+                    return false;
+                foreach (KeyCode mod in shortcut.Modifiers)
+                {
+                    if (!ZInput.GetKey(mod))
+                        return false;
+                }
+                return true;
+            }
+        }
+
+        [HarmonyPatch(typeof(InventoryGrid), "UpdateGui")]
+        private static class GridOverlayPatch
+        {
+            private static void Postfix(InventoryGrid __instance, Player player)
+            {
+                if (__instance == null)
+                    return;
+
+                Inventory inv = __instance.GetInventory();
+                if (inv == null)
+                    return;
+
+                var elements = __instance.m_elements;
+                if (elements == null)
+                    return;
+
+                int w = inv.GetWidth();
+                int h = inv.GetHeight();
+                HashSet<string> restockSet = (player != null && inv == player.GetInventory())
+                    ? RestockList.GetSet(player)
+                    : null;
+
+                for (int y = 0; y < h; y++)
+                {
+                    for (int x = 0; x < w; x++)
+                    {
+                        int idx = y * w + x;
+                        if (idx < 0 || idx >= elements.Count)
+                            continue;
+
+                        var el = elements[idx];
+                        if (el == null || el.gameObject == null)
+                            continue;
+
+                        ItemDrop.ItemData item = inv.GetItemAt(x, y);
+                        bool locked = item != null && ItemFlags.IsLocked(item);
+                        bool restock = item != null && restockSet != null && restockSet.Contains(item.m_shared.m_name);
+
+                        UpdateDot(el.gameObject.transform, "SSF_LockDot", locked, new Vector2(6f, -6f), new Color(1f, 0.72f, 0.05f, 0.95f));
+                        UpdateDot(el.gameObject.transform, "SSF_RestockDot", restock, new Vector2(18f, -6f), new Color(0.30f, 0.80f, 0.95f, 0.95f));
+                    }
+                }
+            }
+
+            private static void UpdateDot(Transform slotTf, string dotName, bool active, Vector2 pos, Color color)
+            {
+                Transform existing = slotTf.Find(dotName);
+                if (!active)
+                {
+                    if (existing != null) existing.gameObject.SetActive(false);
+                    return;
+                }
+
+                Image img;
+                if (existing == null)
+                {
+                    var go = new GameObject(dotName, typeof(RectTransform), typeof(Image));
+                    go.transform.SetParent(slotTf, false);
+                    var rt = go.GetComponent<RectTransform>();
+                    rt.anchorMin = new Vector2(0f, 1f);
+                    rt.anchorMax = new Vector2(0f, 1f);
+                    rt.pivot = new Vector2(0.5f, 0.5f);
+                    rt.anchoredPosition = pos;
+                    rt.sizeDelta = new Vector2(9f, 9f);
+                    img = go.GetComponent<Image>();
+                    img.sprite = GetDotSprite();
+                    img.raycastTarget = false;
+                }
+                else
+                {
+                    existing.gameObject.SetActive(true);
+                    img = existing.GetComponent<Image>();
+                }
+                img.color = color;
+            }
+        }
+    }
+}

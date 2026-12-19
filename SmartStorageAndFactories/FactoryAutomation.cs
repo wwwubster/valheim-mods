@@ -1,0 +1,598 @@
+using System;
+using System.Collections.Generic;
+using HarmonyLib;
+using UnityEngine;
+
+namespace SmartStorageAndFactories
+{
+    internal static class FactoryAutomationPatches
+    {
+        private static bool IsKiln(Smelter smelter)
+        {
+            return smelter != null && smelter.m_fuelItem == null && smelter.m_maxFuel <= 0
+                && smelter.m_conversion != null && smelter.m_conversion.Count > 0
+                && smelter.m_conversion[0].m_to != null
+                && smelter.m_conversion[0].m_to.m_itemData.m_shared.m_name == "$item_coal";
+        }
+
+        private static bool PushItemToChests(ZNetView factoryNView, Vector3 origin, float radius, GameObject itemPrefab, int amount, Player player, out int pushed)
+        {
+            pushed = 0;
+            if (itemPrefab == null || amount <= 0 || !FactoryLinkingManager.IsAutoOutputEnabled(factoryNView))
+                return false;
+
+            ItemDrop dropComp = itemPrefab.GetComponent<ItemDrop>();
+            if (dropComp == null)
+                return false;
+
+            string itemName = dropComp.m_itemData.m_shared.m_name;
+            var chests = FactoryLinkingManager.ResolveOutputContainers(factoryNView, origin, radius, player, itemName);
+
+            int remaining = amount;
+            for (int i = 0; i < chests.Count && remaining > 0; i++)
+            {
+                // Always refresh ZDO BEFORE checking HasRoomFor
+                if (!ContainerAccess.TryGetFreshWriteInventory(chests[i], out Inventory chestInv))
+                    continue;
+
+                if (!ContainerAccess.HasRoomFor(chestInv, itemName))
+                    continue;
+
+                int before = chestInv.CountItems(itemName);
+                chestInv.AddItem(itemPrefab, remaining);
+                int added = chestInv.CountItems(itemName) - before;
+                if (added > 0)
+                {
+                    remaining -= added;
+                    pushed += added;
+                }
+            }
+
+            return pushed > 0;
+        }
+
+        // =====================================================================
+        // 1. SMELTER / BLAST FURNACE / KILN / WINDMILL / SPINNING WHEEL / EITR
+        // =====================================================================
+        [HarmonyPatch(typeof(Smelter), "UpdateSmelter")]
+        private static class SmelterUpdatePatch
+        {
+            private static void Postfix(Smelter __instance)
+            {
+                if (!SmartStoragePlugin.GlobalAutoInputEnabled.Value || __instance == null)
+                    return;
+                if (__instance.m_nview == null || !__instance.m_nview.IsValid() || !__instance.m_nview.IsOwner())
+                    return;
+
+                bool isKiln = IsKiln(__instance);
+                if (isKiln ? !SmartStoragePlugin.KilnAutoEnabled.Value : !SmartStoragePlugin.SmelterAutoEnabled.Value)
+                    return;
+
+                Player player = Player.m_localPlayer;
+                if (player == null)
+                    return;
+
+                bool wantsOre = __instance.GetQueueSize() < __instance.m_maxOre;
+                bool wantsFuel = __instance.m_maxFuel > 0 && __instance.m_fuelItem != null && __instance.GetFuel() < __instance.m_maxFuel;
+                if (!wantsOre && !wantsFuel)
+                    return;
+
+                var inputs = FactoryLinkingManager.ResolveInputContainers(
+                    __instance.m_nview, __instance.transform.position, SmartStoragePlugin.FactoryChestRadius.Value, player);
+                if (inputs.Count == 0)
+                    return;
+
+                if (wantsOre)
+                    RefuelOre(__instance, isKiln, inputs);
+                if (wantsFuel)
+                    RefuelFuel(__instance, inputs);
+            }
+
+            private static void RefuelOre(Smelter smelter, bool isKiln, List<Container> inputs)
+            {
+                string coalName = isKiln ? smelter.m_conversion[0].m_to.m_itemData.m_shared.m_name : null;
+                int cap = isKiln ? SmartStoragePlugin.KilnCoalCap.Value : 0;
+
+                int safety = smelter.m_maxOre;
+                while (smelter.GetQueueSize() < smelter.m_maxOre && safety-- > 0)
+                {
+                    if (isKiln && cap > 0)
+                    {
+                        int coalTotal = 0;
+                        for (int i = 0; i < inputs.Count; i++)
+                            coalTotal += UnlockedInventory.CountItems(inputs[i].GetInventory(), coalName, -1, false);
+                        if (coalTotal >= cap)
+                            break;
+                    }
+
+                    bool pulled = false;
+                    for (int i = 0; i < inputs.Count; i++)
+                    {
+                        // Preview first to avoid claiming unrelated chests
+                        if (!HasAnyCookableOre(smelter, isKiln, inputs[i].GetInventory()))
+                            continue;
+
+                        // Claim & refresh ZDO, THEN re-lookup fresh ItemData!
+                        if (!ContainerAccess.TryGetFreshWriteInventory(inputs[i], out Inventory freshInv))
+                            continue;
+
+                        ItemDrop.ItemData freshItem = FindCookableOre(smelter, isKiln, freshInv);
+                        if (freshItem == null || freshItem.m_dropPrefab == null)
+                            continue;
+
+                        string prefabName = freshItem.m_dropPrefab.name;
+                        bool cheated = freshItem.m_cheated;
+                        if (UnlockedInventory.RemoveItem(freshInv, freshItem, 1) != 1)
+                            continue;
+
+                        smelter.m_nview.InvokeRPC("RPC_AddOre", prefabName, cheated);
+                        pulled = true;
+                        break;
+                    }
+
+                    if (!pulled)
+                        break;
+                }
+            }
+
+            private static void RefuelFuel(Smelter smelter, List<Container> inputs)
+            {
+                string fuelName = smelter.m_fuelItem.m_itemData.m_shared.m_name;
+                int safety = smelter.m_maxFuel;
+                while (smelter.GetFuel() < smelter.m_maxFuel && safety-- > 0)
+                {
+                    bool pulled = false;
+                    for (int i = 0; i < inputs.Count; i++)
+                    {
+                        if (!UnlockedInventory.HaveItem(inputs[i].GetInventory(), fuelName, true))
+                            continue;
+
+                        if (!ContainerAccess.TryGetFreshWriteInventory(inputs[i], out Inventory freshInv))
+                            continue;
+
+                        ItemDrop.ItemData freshFuel = UnlockedInventory.FindItem(freshInv, fuelName, true);
+                        if (freshFuel == null)
+                            continue;
+
+                        if (UnlockedInventory.RemoveItem(freshInv, freshFuel, 1) != 1)
+                            continue;
+
+                        smelter.m_nview.InvokeRPC("RPC_AddFuel");
+                        pulled = true;
+                        break;
+                    }
+                    if (!pulled)
+                        break;
+                }
+            }
+
+            private static bool HasAnyCookableOre(Smelter smelter, bool isKiln, Inventory inv) => FindCookableOre(smelter, isKiln, inv) != null;
+
+            private static ItemDrop.ItemData FindCookableOre(Smelter smelter, bool isKiln, Inventory inv)
+            {
+                if (inv == null || smelter.m_conversion == null)
+                    return null;
+
+                if (isKiln && SmartStoragePlugin.KilnRegularWoodOnly.Value)
+                {
+                    foreach (var conv in smelter.m_conversion)
+                    {
+                        if (conv?.m_from != null && conv.m_from.gameObject.name == "Wood")
+                            return UnlockedInventory.FindItem(inv, conv.m_from.m_itemData.m_shared.m_name, true);
+                    }
+                }
+
+                foreach (var conv in smelter.m_conversion)
+                {
+                    if (conv?.m_from == null) continue;
+                    var found = UnlockedInventory.FindItem(inv, conv.m_from.m_itemData.m_shared.m_name, true);
+                    if (found != null && found.m_dropPrefab != null && smelter.IsItemAllowed(found.m_dropPrefab.name))
+                        return found;
+                }
+                return null;
+            }
+        }
+
+        [HarmonyPatch(typeof(Smelter), "Spawn")]
+        private static class SmelterSpawnPatch
+        {
+            private static bool Prefix(Smelter __instance, string ore, ref int stack)
+            {
+                if (__instance == null || stack <= 0 || __instance.m_nview == null || !__instance.m_nview.IsValid())
+                    return true;
+
+                bool isKiln = IsKiln(__instance);
+                if (isKiln ? !SmartStoragePlugin.KilnAutoEnabled.Value : !SmartStoragePlugin.SmelterAutoEnabled.Value)
+                    return true;
+
+                Player player = Player.m_localPlayer;
+                if (player == null)
+                    return true;
+
+                Smelter.ItemConversion conv = null;
+                foreach (var c in __instance.m_conversion)
+                {
+                    if (c?.m_from != null && c.m_from.gameObject.name == ore)
+                    {
+                        conv = c;
+                        break;
+                    }
+                }
+                if (conv == null || conv.m_to == null)
+                    return true;
+
+                PushItemToChests(__instance.m_nview, __instance.transform.position,
+                    SmartStoragePlugin.FactoryChestRadius.Value, conv.m_to.gameObject, stack, player, out int pushed);
+
+                stack -= pushed;
+                return stack > 0;
+            }
+        }
+
+        // =====================================================================
+        // 2. COOKING STATION & OVEN
+        // =====================================================================
+        [HarmonyPatch(typeof(CookingStation), "UpdateCooking")]
+        private static class CookingUpdatePatch
+        {
+            private static void Postfix(CookingStation __instance)
+            {
+                if (!SmartStoragePlugin.GlobalAutoInputEnabled.Value || !SmartStoragePlugin.CookingStationAutoEnabled.Value || __instance == null)
+                    return;
+                if (__instance.m_nview == null || !__instance.m_nview.IsValid() || !__instance.m_nview.IsOwner())
+                    return;
+
+                Player player = Player.m_localPlayer;
+                if (player == null)
+                    return;
+
+                var inputs = FactoryLinkingManager.ResolveInputContainers(
+                    __instance.m_nview, __instance.transform.position, SmartStoragePlugin.FactoryChestRadius.Value, player);
+                if (inputs.Count == 0)
+                    return;
+
+                if (__instance.m_fuelItem != null && __instance.m_maxFuel > 0 && __instance.GetFuel() < __instance.m_maxFuel)
+                {
+                    string fuelName = __instance.m_fuelItem.m_itemData.m_shared.m_name;
+                    int safety = __instance.m_maxFuel;
+                    while (__instance.GetFuel() < __instance.m_maxFuel && safety-- > 0)
+                    {
+                        bool pulled = false;
+                        for (int i = 0; i < inputs.Count; i++)
+                        {
+                            if (!UnlockedInventory.HaveItem(inputs[i].GetInventory(), fuelName, true))
+                                continue;
+                            if (!ContainerAccess.TryGetFreshWriteInventory(inputs[i], out Inventory freshInv))
+                                continue;
+                            var freshFuel = UnlockedInventory.FindItem(freshInv, fuelName, true);
+                            if (freshFuel == null || UnlockedInventory.RemoveItem(freshInv, freshFuel, 1) != 1)
+                                continue;
+                            __instance.m_nview.InvokeRPC("RPC_AddFuel");
+                            pulled = true;
+                            break;
+                        }
+                        if (!pulled) break;
+                    }
+                }
+
+                // Pull raw food into free slots
+                int slotSafety = __instance.m_slots != null ? __instance.m_slots.Length : 4;
+                while (HasFreeCookingSlot(__instance) && slotSafety-- > 0)
+                {
+                    bool pulled = false;
+                    for (int i = 0; i < inputs.Count; i++)
+                    {
+                        if (FindCookable(__instance, inputs[i].GetInventory()) == null)
+                            continue;
+                        if (!ContainerAccess.TryGetFreshWriteInventory(inputs[i], out Inventory freshInv))
+                            continue;
+                        var freshFood = FindCookable(__instance, freshInv);
+                        if (freshFood == null || freshFood.m_dropPrefab == null)
+                            continue;
+                        string prefabName = freshFood.m_dropPrefab.name;
+                        bool cheated = freshFood.m_cheated;
+                        if (UnlockedInventory.RemoveItem(freshInv, freshFood, 1) != 1)
+                            continue;
+                        __instance.m_nview.InvokeRPC("RPC_AddItem", prefabName, cheated);
+                        pulled = true;
+                        break;
+                    }
+                    if (!pulled) break;
+                }
+            }
+
+            private static bool HasFreeCookingSlot(CookingStation cs)
+            {
+                if (cs.m_slots == null || cs.m_nview == null || !cs.m_nview.IsValid())
+                    return false;
+                ZDO zdo = cs.m_nview.GetZDO();
+                for (int i = 0; i < cs.m_slots.Length; i++)
+                {
+                    if (string.IsNullOrEmpty(zdo.GetString("slot" + i, string.Empty)))
+                        return true;
+                }
+                return false;
+            }
+
+            private static ItemDrop.ItemData FindCookable(CookingStation cs, Inventory inv)
+            {
+                if (inv == null || cs.m_conversion == null)
+                    return null;
+                foreach (var conv in cs.m_conversion)
+                {
+                    if (conv?.m_from == null) continue;
+                    var item = UnlockedInventory.FindItem(inv, conv.m_from.m_itemData.m_shared.m_name, true);
+                    if (item != null && item.m_dropPrefab != null && cs.IsItemAllowed(item.m_dropPrefab.name))
+                        return item;
+                }
+                return null;
+            }
+        }
+
+        [HarmonyPatch(typeof(CookingStation), "SpawnItem")]
+        private static class CookingSpawnPatch
+        {
+            private static bool Prefix(CookingStation __instance, string name)
+            {
+                if (!SmartStoragePlugin.CookingStationAutoEnabled.Value || __instance == null || string.IsNullOrEmpty(name))
+                    return true;
+                if (__instance.m_nview == null || !__instance.m_nview.IsValid() || ZNetScene.instance == null)
+                    return true;
+
+                Player player = Player.m_localPlayer;
+                GameObject prefab = ZNetScene.instance.GetPrefab(name);
+                if (player == null || prefab == null)
+                    return true;
+
+                if (PushItemToChests(__instance.m_nview, __instance.transform.position,
+                    SmartStoragePlugin.FactoryChestRadius.Value, prefab, 1, player, out int pushed) && pushed >= 1)
+                {
+                    return false;
+                }
+                return true;
+            }
+        }
+
+        // =====================================================================
+        // 3. FERMENTER
+        // =====================================================================
+        [HarmonyPatch(typeof(Fermenter), "SlowUpdate")]
+        private static class FermenterUpdatePatch
+        {
+            private static void Postfix(Fermenter __instance)
+            {
+                if (!SmartStoragePlugin.FermenterAutoEnabled.Value || __instance == null)
+                    return;
+                if (__instance.m_nview == null || !__instance.m_nview.IsValid() || !__instance.m_nview.IsOwner())
+                    return;
+
+                Player player = Player.m_localPlayer;
+                if (player == null)
+                    return;
+
+                ZDO zdo = __instance.m_nview.GetZDO();
+                string content = zdo.GetString(ZDOVars.s_content, string.Empty);
+                Fermenter.Status status = __instance.GetStatus();
+
+                if (!string.IsNullOrEmpty(content) && status == Fermenter.Status.Ready && FactoryLinkingManager.IsAutoOutputEnabled(__instance.m_nview))
+                {
+                    foreach (var conv in __instance.m_conversion)
+                    {
+                        if (conv?.m_from != null && conv.m_to != null && conv.m_from.gameObject.name == content)
+                        {
+                            if (PushItemToChests(__instance.m_nview, __instance.transform.position,
+                                SmartStoragePlugin.FactoryChestRadius.Value, conv.m_to.gameObject, conv.m_producedItems, player, out int pushed)
+                                && pushed >= conv.m_producedItems)
+                            {
+                                zdo.Set(ZDOVars.s_content, string.Empty);
+                                zdo.Set("status", (int)Fermenter.Status.Empty);
+                                zdo.Set(ZDOVars.s_startTime, 0L);
+                                content = string.Empty;
+                            }
+                            break;
+                        }
+                    }
+                }
+
+                if (string.IsNullOrEmpty(content) && SmartStoragePlugin.GlobalAutoInputEnabled.Value)
+                {
+                    var inputs = FactoryLinkingManager.ResolveInputContainers(
+                        __instance.m_nview, __instance.transform.position, SmartStoragePlugin.FactoryChestRadius.Value, player);
+                    for (int i = 0; i < inputs.Count; i++)
+                    {
+                        if (FindFermentable(__instance, inputs[i].GetInventory()) == null)
+                            continue;
+                        if (!ContainerAccess.TryGetFreshWriteInventory(inputs[i], out Inventory freshInv))
+                            continue;
+                        var freshItem = FindFermentable(__instance, freshInv);
+                        if (freshItem == null || freshItem.m_dropPrefab == null)
+                            continue;
+                        int hash = freshItem.m_dropPrefab.name.GetStableHashCode();
+                        bool cheated = freshItem.m_cheated;
+                        if (UnlockedInventory.RemoveItem(freshInv, freshItem, 1) != 1)
+                            continue;
+                        __instance.m_nview.InvokeRPC("RPC_AddItem", hash, cheated);
+                        break;
+                    }
+                }
+            }
+
+            private static ItemDrop.ItemData FindFermentable(Fermenter f, Inventory inv)
+            {
+                if (inv == null || f.m_conversion == null)
+                    return null;
+                foreach (var conv in f.m_conversion)
+                {
+                    if (conv?.m_from == null) continue;
+                    var item = UnlockedInventory.FindItem(inv, conv.m_from.m_itemData.m_shared.m_name, true);
+                    if (item != null && f.IsItemAllowed(item))
+                        return item;
+                }
+                return null;
+            }
+        }
+
+        // =====================================================================
+        // 4. BEEHIVE
+        // =====================================================================
+        [HarmonyPatch(typeof(Beehive), "UpdateBees")]
+        private static class BeehiveUpdatePatch
+        {
+            private static void Postfix(Beehive __instance)
+            {
+                if (!SmartStoragePlugin.BeehiveAutoEnabled.Value || __instance == null)
+                    return;
+                if (__instance.m_nview == null || !__instance.m_nview.IsValid() || !__instance.m_nview.IsOwner())
+                    return;
+
+                int level = __instance.GetHoneyLevel();
+                Player player = Player.m_localPlayer;
+                if (level <= 0 || player == null || __instance.m_honeyItem == null)
+                    return;
+
+                if (PushItemToChests(__instance.m_nview, __instance.transform.position,
+                    SmartStoragePlugin.FactoryChestRadius.Value, __instance.m_honeyItem.gameObject, level, player, out int pushed)
+                    && pushed > 0)
+                {
+                    if (pushed >= level)
+                        AccessTools.Method(typeof(Beehive), "ResetLevel")?.Invoke(__instance, null);
+                    else
+                        __instance.m_nview.GetZDO().Set(ZDOVars.s_level, level - pushed);
+                }
+            }
+        }
+
+        // =====================================================================
+        // 5. SAP COLLECTOR (MISTLANDS)
+        // =====================================================================
+        [HarmonyPatch(typeof(SapCollector), "UpdateTick")]
+        private static class SapCollectorUpdatePatch
+        {
+            private static void Postfix(SapCollector __instance)
+            {
+                if (!SmartStoragePlugin.SapCollectorAutoEnabled.Value || __instance == null)
+                    return;
+                if (__instance.m_nview == null || !__instance.m_nview.IsValid() || !__instance.m_nview.IsOwner())
+                    return;
+
+                int level = __instance.GetLevel();
+                Player player = Player.m_localPlayer;
+                if (level <= 0 || player == null || __instance.m_spawnItem == null)
+                    return;
+
+                if (PushItemToChests(__instance.m_nview, __instance.transform.position,
+                    SmartStoragePlugin.FactoryChestRadius.Value, __instance.m_spawnItem.gameObject, level, player, out int pushed)
+                    && pushed > 0)
+                {
+                    if (pushed >= level)
+                        AccessTools.Method(typeof(SapCollector), "ResetLevel")?.Invoke(__instance, null);
+                    else
+                        __instance.m_nview.GetZDO().Set(ZDOVars.s_level, level - pushed);
+                }
+            }
+        }
+
+        // =====================================================================
+        // 6. FIREPLACE / HEARTH / BONFIRE / TORCHES
+        // =====================================================================
+        [HarmonyPatch(typeof(Fireplace), "UpdateFireplace")]
+        private static class FireplaceUpdatePatch
+        {
+            private static void Postfix(Fireplace __instance)
+            {
+                if (!SmartStoragePlugin.GlobalAutoInputEnabled.Value || !SmartStoragePlugin.FireplaceAutoEnabled.Value || __instance == null)
+                    return;
+
+                ZNetView nview = Traverse.Create(__instance).Field("m_nview").GetValue<ZNetView>();
+                if (nview == null || !nview.IsValid() || !nview.IsOwner() || __instance.m_fuelItem == null)
+                    return;
+
+                float curFuel = nview.GetZDO().GetFloat(ZDOVars.s_fuel, 0f);
+                if (curFuel >= __instance.m_maxFuel - 0.99f)
+                    return;
+
+                Player player = Player.m_localPlayer;
+                if (player == null)
+                    return;
+
+                string fuelName = __instance.m_fuelItem.m_itemData.m_shared.m_name;
+                var inputs = FactoryLinkingManager.ResolveInputContainers(
+                    nview, __instance.transform.position, SmartStoragePlugin.FactoryChestRadius.Value, player);
+
+                for (int i = 0; i < inputs.Count; i++)
+                {
+                    if (!UnlockedInventory.HaveItem(inputs[i].GetInventory(), fuelName, true))
+                        continue;
+                    if (!ContainerAccess.TryGetFreshWriteInventory(inputs[i], out Inventory freshInv))
+                        continue;
+                    var freshFuel = UnlockedInventory.FindItem(freshInv, fuelName, true);
+                    if (freshFuel == null || UnlockedInventory.RemoveItem(freshInv, freshFuel, 1) != 1)
+                        continue;
+                    nview.InvokeRPC("RPC_AddFuel");
+                    break;
+                }
+            }
+        }
+
+        // =====================================================================
+        // 7. TAMED ANIMAL FEEDER (RESPECTS LOCKED ITEMS & POST-CLAIM REFRESH)
+        // =====================================================================
+        [HarmonyPatch(typeof(MonsterAI), "UpdateConsumeItem")]
+        private static class AnimalFeederPatch
+        {
+            private static void Postfix(MonsterAI __instance)
+            {
+                if (!SmartStoragePlugin.AnimalFeederEnabled.Value || __instance == null || __instance.m_consumeTarget != null)
+                    return;
+
+                Character ch = __instance.GetComponent<Character>();
+                if (ch == null || !ch.IsTamed())
+                    return;
+
+                Player player = Player.m_localPlayer;
+                if (player == null)
+                    return;
+
+                var chests = ContainerAccess.Find(__instance.transform.position, SmartStoragePlugin.AnimalFeederRadius.Value, player);
+                for (int i = 0; i < chests.Count; i++)
+                {
+                    if (!HasEdibleUnlocked(__instance, chests[i].GetInventory()))
+                        continue;
+
+                    if (!ContainerAccess.TryGetFreshWriteInventory(chests[i], out Inventory freshInv))
+                        continue;
+
+                    ItemDrop.ItemData freshFood = FindEdibleUnlocked(__instance, freshInv);
+                    if (freshFood == null || freshFood.m_dropPrefab == null)
+                        continue;
+
+                    if (UnlockedInventory.RemoveItem(freshInv, freshFood, 1) != 1)
+                        continue;
+
+                    ItemDrop spawned = ItemDrop.DropItem(freshFood, 1, __instance.transform.position + Vector3.up * 0.5f, Quaternion.identity);
+                    if (spawned != null)
+                    {
+                        spawned.OnPlayerDrop();
+                        __instance.m_consumeTarget = spawned;
+                    }
+                    return;
+                }
+            }
+
+            private static bool HasEdibleUnlocked(MonsterAI ai, Inventory inv) => FindEdibleUnlocked(ai, inv) != null;
+
+            private static ItemDrop.ItemData FindEdibleUnlocked(MonsterAI ai, Inventory inv)
+            {
+                if (inv == null) return null;
+                var items = inv.GetAllItems();
+                for (int i = 0; i < items.Count; i++)
+                {
+                    ItemDrop.ItemData item = items[i];
+                    if (item != null && !ItemFlags.IsLocked(item) && item.m_dropPrefab != null && ai.CanConsume(item))
+                        return item;
+                }
+                return null;
+            }
+        }
+    }
+}

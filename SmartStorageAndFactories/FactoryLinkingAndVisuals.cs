@@ -1,0 +1,610 @@
+using System;
+using System.Collections.Generic;
+using HarmonyLib;
+using UnityEngine;
+
+namespace SmartStorageAndFactories
+{
+    internal enum LinkModeKind
+    {
+        None,
+        Input,
+        Output
+    }
+
+    internal static class FactoryLinkingManager
+    {
+        private const string LinkInKey = "SSF_LinkIn";
+        private const string LinkOutKey = "SSF_LinkOut";
+        private const string AutoOutKey = "SSF_AutoOut";
+
+        private static readonly Color InputColor = new Color(0.30f, 0.79f, 0.94f, 0.95f);
+        private static readonly Color OutputColor = new Color(1.00f, 0.72f, 0.05f, 0.95f);
+
+        private static ZNetView _linkingFactory;
+        private static string _linkingFactoryName;
+        private static LinkModeKind _linkMode = LinkModeKind.None;
+
+        private static Material _lineMat;
+        private static readonly List<GameObject> _activeVisuals = new List<GameObject>();
+        private static ZNetView _lastVisualFactory;
+        private static float _lastVisualRefresh;
+
+        public static bool IsLinking => _linkMode != LinkModeKind.None && _linkingFactory != null && _linkingFactory.IsValid();
+
+        public static ZNetView GetFactoryNView(GameObject hoverGo)
+        {
+            if (hoverGo == null)
+                return null;
+
+            Smelter sm = hoverGo.GetComponentInParent<Smelter>();
+            if (sm != null) return sm.m_nview;
+            CookingStation cs = hoverGo.GetComponentInParent<CookingStation>();
+            if (cs != null) return cs.m_nview;
+            Fermenter fm = hoverGo.GetComponentInParent<Fermenter>();
+            if (fm != null) return fm.m_nview;
+            Beehive bh = hoverGo.GetComponentInParent<Beehive>();
+            if (bh != null) return bh.m_nview;
+            SapCollector sc = hoverGo.GetComponentInParent<SapCollector>();
+            if (sc != null) return sc.m_nview;
+            Fireplace fp = hoverGo.GetComponentInParent<Fireplace>();
+            if (fp != null) return Traverse.Create(fp).Field("m_nview").GetValue<ZNetView>();
+            return null;
+        }
+
+        public static ZNetView FindNearestFactory(Vector3 origin, float radius, out string displayName)
+        {
+            displayName = "Factory";
+            int count = ContainerAccess.OverlapNearby(origin, radius);
+            ZNetView best = null;
+            float bestDist = float.MaxValue;
+            for (int i = 0; i < count; i++)
+            {
+                Collider hit = ContainerAccess.Hits[i];
+                if (hit == null) continue;
+                ZNetView nv = GetFactoryNView(hit.gameObject);
+                if (nv == null || !nv.IsValid()) continue;
+                float d = (nv.transform.position - origin).sqrMagnitude;
+                if (d < bestDist)
+                {
+                    bestDist = d;
+                    best = nv;
+                    displayName = GetFactoryDisplayName(hit.gameObject);
+                }
+            }
+            return best;
+        }
+
+        public static void StartLinkMode(ZNetView factoryNView, string factoryName, LinkModeKind mode, Player player)
+        {
+            if (factoryNView == null || !factoryNView.IsValid()) return;
+            _linkingFactory = factoryNView;
+            _linkingFactoryName = factoryName;
+            _linkMode = mode;
+            string kind = mode == LinkModeKind.Input ? "Input" : "Output";
+            player?.Message(MessageHud.MessageType.Center,
+                $"Linking {kind} for {factoryName} — interact with a chest to toggle (interact with factory or [Esc] to finish)");
+            RefreshVisualsNow(_linkingFactory);
+        }
+
+        public static bool IsLinkingThisFactory(ZNetView nview) => IsLinking && nview == _linkingFactory;
+
+        public static string GetFactoryDisplayName(GameObject hoverGo)
+        {
+            if (hoverGo == null) return "Factory";
+            Piece p = hoverGo.GetComponentInParent<Piece>();
+            return p != null ? Localization.instance.Localize(p.m_name) : "Factory";
+        }
+
+        public static bool IsAutoOutputEnabled(ZNetView factoryNView)
+        {
+            if (!SmartStoragePlugin.GlobalAutoOutputEnabled.Value)
+                return false;
+            if (factoryNView == null || !factoryNView.IsValid())
+                return true;
+            return factoryNView.GetZDO().GetInt(AutoOutKey, 1) != 0;
+        }
+
+        public static void ToggleAutoOutput(ZNetView factoryNView, Player player)
+        {
+            if (factoryNView == null || !factoryNView.IsValid())
+                return;
+            if (!ContainerAccess.TryClaimWriteAccess(factoryNView))
+                return;
+
+            bool next = factoryNView.GetZDO().GetInt(AutoOutKey, 1) == 0;
+            factoryNView.GetZDO().Set(AutoOutKey, next ? 1 : 0);
+            player?.Message(MessageHud.MessageType.Center, $"Auto-Output: {(next ? "ON" : "OFF")}");
+        }
+
+        public static List<ZDOID> GetLinkedIds(ZNetView factoryNView, bool input)
+        {
+            var result = new List<ZDOID>();
+            if (factoryNView == null || !factoryNView.IsValid())
+                return result;
+
+            string raw = factoryNView.GetZDO().GetString(input ? LinkInKey : LinkOutKey, string.Empty);
+            if (string.IsNullOrEmpty(raw))
+                return result;
+
+            foreach (string part in raw.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                string[] segs = part.Split(':');
+                if (segs.Length == 2 && long.TryParse(segs[0], out long uid) && uint.TryParse(segs[1], out uint id))
+                    result.Add(new ZDOID(uid, id));
+            }
+            return result;
+        }
+
+        public static bool ToggleChestLink(ZNetView factoryNView, Container chest, bool input, Player player)
+        {
+            if (factoryNView == null || !factoryNView.IsValid() || chest == null || chest.m_nview == null || !chest.m_nview.IsValid())
+                return false;
+            if (!ContainerAccess.TryClaimWriteAccess(factoryNView))
+                return false;
+
+            ZDOID chestId = chest.m_nview.GetZDO().m_uid;
+            var ids = GetLinkedIds(factoryNView, input);
+            bool removed = false;
+            for (int i = ids.Count - 1; i >= 0; i--)
+            {
+                if (ids[i] == chestId)
+                {
+                    ids.RemoveAt(i);
+                    removed = true;
+                }
+            }
+            if (!removed)
+                ids.Add(chestId);
+
+            var serialized = new List<string>(ids.Count);
+            for (int i = 0; i < ids.Count; i++)
+                serialized.Add($"{ids[i].UserID}:{ids[i].ID}");
+
+            factoryNView.GetZDO().Set(input ? LinkInKey : LinkOutKey, string.Join(",", serialized));
+            string kind = input ? "Input" : "Output";
+            player?.Message(MessageHud.MessageType.Center,
+                removed ? $"Unlinked chest from {kind} ({ids.Count} left)" : $"Linked chest to {kind} ({ids.Count} total)");
+            RefreshVisualsNow(factoryNView);
+            return true;
+        }
+
+        public static List<Container> ResolveInputContainers(ZNetView factoryNView, Vector3 origin, float fallbackRadius, Player player)
+        {
+            var linked = ResolveLinkedContainers(factoryNView, true, player);
+            if (linked != null)
+                return linked;
+
+            if (!SmartStoragePlugin.FallbackToNearbyChestsWhenUnlinked.Value)
+                return new List<Container>();
+
+            return ContainerAccess.Find(origin, fallbackRadius, player);
+        }
+
+        public static List<Container> ResolveOutputContainers(ZNetView factoryNView, Vector3 origin, float fallbackRadius, Player player, string itemName)
+        {
+            var linked = ResolveLinkedContainers(factoryNView, false, player);
+            if (linked != null)
+                return OrderOutputPreferSorted(linked, itemName);
+
+            if (!SmartStoragePlugin.FallbackToNearbyChestsWhenUnlinked.Value)
+                return new List<Container>();
+
+            return OrderOutputPreferSorted(ContainerAccess.Find(origin, fallbackRadius, player), itemName);
+        }
+
+        private static List<Container> ResolveLinkedContainers(ZNetView factoryNView, bool input, Player player)
+        {
+            var ids = GetLinkedIds(factoryNView, input);
+            if (ids.Count == 0)
+                return null;
+
+            long pid = player != null ? player.GetPlayerID() : 0L;
+            var list = new List<Container>(ids.Count);
+            if (ZNetScene.instance == null)
+                return list;
+
+            for (int i = 0; i < ids.Count; i++)
+            {
+                GameObject go = ZNetScene.instance.FindInstance(ids[i]);
+                if (go == null) continue;
+                Container c = go.GetComponent<Container>();
+                if (c != null && ContainerAccess.IsUsableBy(c, pid))
+                    list.Add(c);
+            }
+            return list;
+        }
+
+        private static List<Container> OrderOutputPreferSorted(List<Container> candidates, string itemName)
+        {
+            if (candidates == null || candidates.Count <= 1 || string.IsNullOrEmpty(itemName))
+                return candidates;
+
+            var sorted = new List<Container>(candidates.Count);
+            var rest = new List<Container>(candidates.Count);
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                Container c = candidates[i];
+                if (c == null) continue;
+                if (HoldsItem(c.GetInventory(), itemName))
+                    sorted.Add(c);
+                else
+                    rest.Add(c);
+            }
+            sorted.AddRange(rest);
+            return sorted;
+        }
+
+        private static bool HoldsItem(Inventory inv, string itemName)
+        {
+            if (inv == null) return false;
+            var items = inv.GetAllItems();
+            for (int i = 0; i < items.Count; i++)
+            {
+                if (items[i] != null && items[i].m_shared.m_name == itemName)
+                    return true;
+            }
+            return false;
+        }
+
+        public static string BuildHoverSuffix(ZNetView factoryNView)
+        {
+            if (factoryNView == null || !factoryNView.IsValid())
+                return string.Empty;
+
+            int inCount = GetLinkedIds(factoryNView, true).Count;
+            int outCount = GetLinkedIds(factoryNView, false).Count;
+            bool autoOut = IsAutoOutputEnabled(factoryNView);
+            string autoTxt = autoOut ? "<color=#90EE90>ON</color>" : "<color=#FF6B6B>OFF</color>";
+            return $"\n[<color=#4CC9F0>{SmartStoragePlugin.LinkInputKey.Value}</color>] In: {inCount}  "
+                 + $"[<color=#FFB703>{SmartStoragePlugin.LinkOutputKey.Value}</color>] Out: {outCount}  "
+                 + $"[<color=#90EE90>{SmartStoragePlugin.ToggleAutoOutputKey.Value}</color>] Auto-Out: {autoTxt}";
+        }
+
+        public static void Update(Player player)
+        {
+            if (IsLinking && Input.GetKeyDown(KeyCode.Escape))
+            {
+                CancelLinking(player);
+                return;
+            }
+
+            GameObject hover = player.GetHoverObject();
+            ZNetView hoverFactory = GetFactoryNView(hover);
+
+            if (player.TakeInput())
+            {
+                if (Input.GetKeyDown(SmartStoragePlugin.LinkInputKey.Value))
+                    HandleLinkKey(player, hover, hoverFactory, LinkModeKind.Input);
+                else if (Input.GetKeyDown(SmartStoragePlugin.LinkOutputKey.Value))
+                    HandleLinkKey(player, hover, hoverFactory, LinkModeKind.Output);
+                else if (hoverFactory != null && Input.GetKeyDown(SmartStoragePlugin.ToggleAutoOutputKey.Value))
+                    ToggleAutoOutput(hoverFactory, player);
+            }
+
+            ZNetView targetForVisuals = IsLinking ? _linkingFactory : hoverFactory;
+            if (targetForVisuals != _lastVisualFactory || (targetForVisuals != null && Time.time - _lastVisualRefresh > 0.25f))
+                RefreshVisualsNow(targetForVisuals);
+        }
+
+        private static void HandleLinkKey(Player player, GameObject hover, ZNetView hoverFactory, LinkModeKind mode)
+        {
+            if (IsLinking)
+            {
+                Container hoverChest = hover != null ? hover.GetComponentInParent<Container>() : null;
+                if (hoverChest != null)
+                {
+                    ToggleChestLink(_linkingFactory, hoverChest, _linkMode == LinkModeKind.Input, player);
+                    return;
+                }
+
+                if (_linkMode == mode && hoverFactory == _linkingFactory)
+                {
+                    CancelLinking(player);
+                    return;
+                }
+            }
+
+            if (hoverFactory != null && hoverFactory.IsValid())
+            {
+                _linkingFactory = hoverFactory;
+                _linkingFactoryName = GetFactoryDisplayName(hover);
+                _linkMode = mode;
+                string kind = mode == LinkModeKind.Input ? "Input" : "Output";
+                player.Message(MessageHud.MessageType.Center,
+                    $"Linking {kind} for {_linkingFactoryName} — look at a chest & press [E] ([Esc] to finish)");
+                RefreshVisualsNow(_linkingFactory);
+            }
+            else if (IsLinking)
+            {
+                CancelLinking(player);
+            }
+        }
+
+        public static void CancelLinking(Player player = null)
+        {
+            _linkMode = LinkModeKind.None;
+            _linkingFactory = null;
+            _linkingFactoryName = null;
+            CleanupVisuals();
+            player?.Message(MessageHud.MessageType.Center, "Factory linking finished");
+        }
+
+        public static bool TryHandleChestInteractInLinkMode(Container chest, Humanoid user)
+        {
+            if (!IsLinking || chest == null || user != Player.m_localPlayer)
+                return false;
+
+            ToggleChestLink(_linkingFactory, chest, _linkMode == LinkModeKind.Input, Player.m_localPlayer);
+            return true;
+        }
+
+        private static Material GetLineMaterial()
+        {
+            if (_lineMat == null)
+            {
+                Shader sh = Shader.Find("Sprites/Default");
+                _lineMat = new Material(sh != null ? sh : Shader.Find("Standard"));
+            }
+            return _lineMat;
+        }
+
+        private static void RefreshVisualsNow(ZNetView factoryNView)
+        {
+            CleanupVisuals();
+            _lastVisualFactory = factoryNView;
+            _lastVisualRefresh = Time.time;
+
+            if (factoryNView == null || !factoryNView.IsValid() || ZNetScene.instance == null)
+                return;
+
+            Vector3 factoryPos = factoryNView.transform.position + Vector3.up * 1.15f;
+            var inIds = GetLinkedIds(factoryNView, true);
+            var outIds = GetLinkedIds(factoryNView, false);
+
+            SpawnLinkDots(factoryPos, inIds, InputColor, 0f);
+            SpawnLinkDots(factoryPos, outIds, OutputColor, 0.14f);
+        }
+
+        private static void SpawnLinkDots(Vector3 factoryPos, List<ZDOID> ids, Color color, float heightOffset)
+        {
+            for (int i = 0; i < ids.Count; i++)
+            {
+                GameObject chestGo = ZNetScene.instance.FindInstance(ids[i]);
+                if (chestGo == null) continue;
+
+                Vector3 chestPos = chestGo.transform.position + Vector3.up * (0.95f + heightOffset);
+
+                // Glowing dot marker over linked chest (crafting-upgrade-style orb)
+                GameObject dot = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                UnityEngine.Object.Destroy(dot.GetComponent<Collider>());
+                dot.transform.position = chestPos;
+                dot.transform.localScale = Vector3.one * 0.20f;
+                var mr = dot.GetComponent<MeshRenderer>();
+                mr.sharedMaterial = GetLineMaterial();
+                mr.material.color = color;
+                _activeVisuals.Add(dot);
+
+                // Curved connecting line from factory to chest
+                var lineGo = new GameObject("SSF_LinkLine");
+                var lr = lineGo.AddComponent<LineRenderer>();
+                lr.sharedMaterial = GetLineMaterial();
+                lr.startColor = color;
+                lr.endColor = color;
+                lr.startWidth = 0.035f;
+                lr.endWidth = 0.035f;
+                lr.positionCount = 9;
+                for (int p = 0; p < 9; p++)
+                {
+                    float t = p / 8f;
+                    Vector3 pt = Vector3.Lerp(factoryPos, chestPos, t);
+                    pt.y += Mathf.Sin(t * Mathf.PI) * 0.45f;
+                    lr.SetPosition(p, pt);
+                }
+                _activeVisuals.Add(lineGo);
+            }
+        }
+
+        public static void CleanupVisuals()
+        {
+            for (int i = 0; i < _activeVisuals.Count; i++)
+            {
+                if (_activeVisuals[i] != null)
+                    UnityEngine.Object.Destroy(_activeVisuals[i]);
+            }
+            _activeVisuals.Clear();
+            _lastVisualFactory = null;
+        }
+    }
+
+    internal static class FactoryLinkingPatches
+    {
+        [HarmonyPatch(typeof(Container), nameof(Container.Interact))]
+        private static class ContainerInteractPatch
+        {
+            private static bool Prefix(Container __instance, Humanoid character, bool hold, bool alt, ref bool __result)
+            {
+                if (hold || alt)
+                    return true;
+
+                bool shift = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+                bool ctrl = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
+                if (character == Player.m_localPlayer && (shift || ctrl))
+                {
+                    __result = true;
+                    return false;
+                }
+
+                if (FactoryLinkingManager.TryHandleChestInteractInLinkMode(__instance, character))
+                {
+                    __result = true;
+                    return false;
+                }
+                return true;
+            }
+        }
+
+        [HarmonyPatch(typeof(Fermenter), nameof(Fermenter.Interact))]
+        private static class FermenterFinishLinkPatch
+        {
+            private static bool Prefix(Fermenter __instance, Humanoid user, bool hold, ref bool __result)
+            {
+                if (!hold && __instance != null && user == Player.m_localPlayer && FactoryLinkingManager.IsLinkingThisFactory(__instance.m_nview))
+                {
+                    FactoryLinkingManager.CancelLinking(Player.m_localPlayer);
+                    __result = true;
+                    return false;
+                }
+                return true;
+            }
+        }
+
+        [HarmonyPatch(typeof(Beehive), nameof(Beehive.Interact))]
+        private static class BeehiveFinishLinkPatch
+        {
+            private static bool Prefix(Beehive __instance, Humanoid character, bool repeat, ref bool __result)
+            {
+                if (!repeat && __instance != null && character == Player.m_localPlayer && FactoryLinkingManager.IsLinkingThisFactory(__instance.m_nview))
+                {
+                    FactoryLinkingManager.CancelLinking(Player.m_localPlayer);
+                    __result = true;
+                    return false;
+                }
+                return true;
+            }
+        }
+
+        [HarmonyPatch(typeof(SapCollector), nameof(SapCollector.Interact))]
+        private static class SapCollectorFinishLinkPatch
+        {
+            private static bool Prefix(SapCollector __instance, Humanoid character, bool repeat, ref bool __result)
+            {
+                if (!repeat && __instance != null && character == Player.m_localPlayer && FactoryLinkingManager.IsLinkingThisFactory(__instance.m_nview))
+                {
+                    FactoryLinkingManager.CancelLinking(Player.m_localPlayer);
+                    __result = true;
+                    return false;
+                }
+                return true;
+            }
+        }
+
+        [HarmonyPatch(typeof(Fireplace), nameof(Fireplace.Interact))]
+        private static class FireplaceFinishLinkPatch
+        {
+            private static bool Prefix(Fireplace __instance, Humanoid user, bool hold, ref bool __result)
+            {
+                if (!hold && __instance != null && user == Player.m_localPlayer && FactoryLinkingManager.IsLinkingThisFactory(__instance.m_nview))
+                {
+                    FactoryLinkingManager.CancelLinking(Player.m_localPlayer);
+                    __result = true;
+                    return false;
+                }
+                return true;
+            }
+        }
+
+        [HarmonyPatch(typeof(Smelter), "OnAddOre")]
+        private static class SmelterFinishLinkPatch
+        {
+            private static bool Prefix(Smelter __instance, Humanoid user, ref bool __result)
+            {
+                if (__instance != null && user == Player.m_localPlayer && FactoryLinkingManager.IsLinkingThisFactory(__instance.m_nview))
+                {
+                    FactoryLinkingManager.CancelLinking(Player.m_localPlayer);
+                    __result = true;
+                    return false;
+                }
+                return true;
+            }
+        }
+
+        [HarmonyPatch(typeof(CookingStation), "OnAddFoodSwitch")]
+        private static class CookingFinishLinkPatch
+        {
+            private static bool Prefix(CookingStation __instance, Humanoid user, ref bool __result)
+            {
+                if (__instance != null && user == Player.m_localPlayer && FactoryLinkingManager.IsLinkingThisFactory(__instance.m_nview))
+                {
+                    FactoryLinkingManager.CancelLinking(Player.m_localPlayer);
+                    __result = true;
+                    return false;
+                }
+                return true;
+            }
+        }
+
+        [HarmonyPatch(typeof(Smelter), "OnHoverAddOre")]
+        private static class SmelterHoverOrePatch
+        {
+            private static void Postfix(Smelter __instance, ref string __result)
+            {
+                if (__instance != null && !string.IsNullOrEmpty(__result))
+                    __result += FactoryLinkingManager.BuildHoverSuffix(__instance.m_nview);
+            }
+        }
+
+        [HarmonyPatch(typeof(Smelter), "OnHoverAddFuel")]
+        private static class SmelterHoverFuelPatch
+        {
+            private static void Postfix(Smelter __instance, ref string __result)
+            {
+                if (__instance != null && !string.IsNullOrEmpty(__result))
+                    __result += FactoryLinkingManager.BuildHoverSuffix(__instance.m_nview);
+            }
+        }
+
+        [HarmonyPatch(typeof(CookingStation), nameof(CookingStation.GetHoverText))]
+        private static class CookingHoverPatch
+        {
+            private static void Postfix(CookingStation __instance, ref string __result)
+            {
+                if (__instance != null && !string.IsNullOrEmpty(__result))
+                    __result += FactoryLinkingManager.BuildHoverSuffix(__instance.m_nview);
+            }
+        }
+
+        [HarmonyPatch(typeof(Fermenter), nameof(Fermenter.GetHoverText))]
+        private static class FermenterHoverPatch
+        {
+            private static void Postfix(Fermenter __instance, ref string __result)
+            {
+                if (__instance != null && !string.IsNullOrEmpty(__result))
+                    __result += FactoryLinkingManager.BuildHoverSuffix(__instance.m_nview);
+            }
+        }
+
+        [HarmonyPatch(typeof(Beehive), nameof(Beehive.GetHoverText))]
+        private static class BeehiveHoverPatch
+        {
+            private static void Postfix(Beehive __instance, ref string __result)
+            {
+                if (__instance != null && !string.IsNullOrEmpty(__result))
+                    __result += FactoryLinkingManager.BuildHoverSuffix(__instance.m_nview);
+            }
+        }
+
+        [HarmonyPatch(typeof(SapCollector), nameof(SapCollector.GetHoverText))]
+        private static class SapCollectorHoverPatch
+        {
+            private static void Postfix(SapCollector __instance, ref string __result)
+            {
+                if (__instance != null && !string.IsNullOrEmpty(__result))
+                    __result += FactoryLinkingManager.BuildHoverSuffix(__instance.m_nview);
+            }
+        }
+
+        [HarmonyPatch(typeof(Fireplace), nameof(Fireplace.GetHoverText))]
+        private static class FireplaceHoverPatch
+        {
+            private static void Postfix(Fireplace __instance, ref string __result)
+            {
+                if (__instance != null && !string.IsNullOrEmpty(__result))
+                {
+                    ZNetView nview = Traverse.Create(__instance).Field("m_nview").GetValue<ZNetView>();
+                    __result += FactoryLinkingManager.BuildHoverSuffix(nview);
+                }
+            }
+        }
+    }
+}
