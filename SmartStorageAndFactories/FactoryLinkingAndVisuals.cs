@@ -373,6 +373,27 @@ namespace SmartStorageAndFactories
             if (_connectionPrefab != null)
                 return _connectionPrefab;
 
+            if (ZNetScene.instance != null)
+            {
+                GameObject direct = ZNetScene.instance.GetPrefab("vfx_ExtensionConnection");
+                if (direct != null)
+                {
+                    _connectionPrefab = direct;
+                    return _connectionPrefab;
+                }
+
+                foreach (string name in new[] { "piece_workbench_ext1", "piece_workbench_ext2", "piece_workbench_ext3", "piece_forge_ext1", "piece_cauldron_ext1_spice" })
+                {
+                    GameObject pf = ZNetScene.instance.GetPrefab(name);
+                    var ext = pf != null ? pf.GetComponent<StationExtension>() : null;
+                    if (ext != null && ext.m_connectionPrefab != null)
+                    {
+                        _connectionPrefab = ext.m_connectionPrefab;
+                        return _connectionPrefab;
+                    }
+                }
+            }
+
             var allExt = Traverse.Create(typeof(StationExtension)).Field("m_allExtensions").GetValue<List<StationExtension>>();
             if (allExt != null)
             {
@@ -381,20 +402,6 @@ namespace SmartStorageAndFactories
                     if (allExt[i] != null && allExt[i].m_connectionPrefab != null)
                     {
                         _connectionPrefab = allExt[i].m_connectionPrefab;
-                        return _connectionPrefab;
-                    }
-                }
-            }
-
-            if (ZNetScene.instance != null)
-            {
-                foreach (string name in new[] { "piece_choppingblock", "piece_tanningrack", "piece_forge_ext1", "piece_cauldron_ext1_spice" })
-                {
-                    GameObject pf = ZNetScene.instance.GetPrefab(name);
-                    var ext = pf != null ? pf.GetComponent<StationExtension>() : null;
-                    if (ext != null && ext.m_connectionPrefab != null)
-                    {
-                        _connectionPrefab = ext.m_connectionPrefab;
                         return _connectionPrefab;
                     }
                 }
@@ -428,9 +435,6 @@ namespace SmartStorageAndFactories
                     {
                         var main = ps.main;
                         main.startColor = new ParticleSystem.MinMaxGradient(color);
-                        var colOverLife = ps.colorOverLifetime;
-                        if (colOverLife.enabled)
-                            colOverLife.enabled = false;
                     }
                     foreach (var r in conn.GetComponentsInChildren<Renderer>(true))
                     {

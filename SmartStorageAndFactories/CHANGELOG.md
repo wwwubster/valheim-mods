@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.3
+- Fixed `GetConnectionPrefab()` to load `vfx_ExtensionConnection` (and `piece_workbench_ext1`..`3`) directly instead of returning `null` and falling back to solid `LineRenderer` bars. Factory links now use Valheim's exact native dotted sparkle connection effect.
+- Updated `ssf_factory_linking.gif` verified side-by-side against Valheim's Workbench upgrade link.
+
 ## 1.0.2
 - Fixed `StationExtension` factory link particle trails to stream continuously without 0.25s resets or opaque guide-beam overwrites.
 - Moved inventory toolbar to the bottom-left of the player inventory with crisp custom icons (`Stock`, `Restock`, `Lock`, `R-Lock`, `Link`) and tooltips.
