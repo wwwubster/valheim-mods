@@ -10,7 +10,7 @@ namespace SmartStorageAndFactories
     {
         public const string PluginGuid = "com.wwwubster.smartstorageandfactories";
         public const string PluginName = "Smart Storage And Factories";
-        public const string PluginVersion = "1.0.6";
+        public const string PluginVersion = "1.0.7";
 
         // 1. Crafting & Storage Access
         internal static ConfigEntry<bool> CraftFromChestsEnabled;
@@ -31,7 +31,9 @@ namespace SmartStorageAndFactories
         // 3. Factory Automation
         internal static ConfigEntry<bool> GlobalAutoInputEnabled;
         internal static ConfigEntry<bool> GlobalAutoOutputEnabled;
-        internal static ConfigEntry<bool> FallbackToNearbyChestsWhenUnlinked;
+        internal static ConfigEntry<bool> AllowUnlinkedAutoFallback;
+        internal static ConfigEntry<bool> PauseWhenOutputFull;
+        internal static ConfigEntry<bool> RequireOutputChestForCooking;
         internal static ConfigEntry<float> FactoryChestRadius;
         internal static ConfigEntry<bool> SmelterAutoEnabled;
         internal static ConfigEntry<bool> KilnAutoEnabled;
@@ -79,8 +81,12 @@ namespace SmartStorageAndFactories
                 "Master toggle for automatic pulling into factories from linked/nearby chests.");
             GlobalAutoOutputEnabled = Config.Bind("3_Factories", "GlobalAutoOutputEnabled", true,
                 "Master toggle for automatic pushing from factories into linked/nearby chests.");
-            FallbackToNearbyChestsWhenUnlinked = Config.Bind("3_Factories", "FallbackToNearbyChestsWhenUnlinked", true,
-                "When a factory has no linked Input/Output chests, fall back to nearby chests within FactoryChestRadius.");
+            AllowUnlinkedAutoFallback = Config.Bind("3_Factories", "AllowUnlinkedAutoFallback", false,
+                "Disabled by default so unlinked factories and animals NEVER automatically pull or push items from nearby chests. Set true only if you explicitly want automatic nearby-chest fallback without linking.");
+            PauseWhenOutputFull = Config.Bind("3_Factories", "PauseWhenOutputFull", true,
+                "When a factory has linked Output chest(s) and Auto-Output is ON, pause pulling from Input if the Output chest has no room for the product.");
+            RequireOutputChestForCooking = Config.Bind("3_Factories", "RequireOutputChestForCooking", true,
+                "For burning stations (Cooking Stations & Stone Ovens), pause pulling raw food from Input if no Output chest is linked so food cannot burn into Coal.");
             FactoryChestRadius = Config.Bind("3_Factories", "FactoryChestRadius", 12f,
                 "Fallback radius in meters when a factory has no explicit linked chests.");
 

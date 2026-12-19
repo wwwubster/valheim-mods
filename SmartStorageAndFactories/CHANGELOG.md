@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.7
+- **Fixed unlinked auto-cooking / auto-automation**: Renamed `FallbackToNearbyChestsWhenUnlinked` to `AllowUnlinkedAutoFallback` with default **`false`** so upgrading players immediately stop unlinked factories (Cooking Stations, Ovens, Smelters, Kilns, Fermenters, Beehives, Sap Extractors, Campfires/Hearths) and Animal Feeders from pulling or pushing items unless explicitly linked to a chest.
+- **Output-full protection**:
+  - **Cooking Stations & Stone Ovens**: Pause pulling raw food from Input if no Output chest is linked (`RequireOutputChestForCooking = true`) or if the linked Output chest has no room for the cooked item (checks empty slots and partial matching stacks).
+  - **Non-burning processors (Smelters, Kilns, Windmills, Spinning Wheels, Eitr Refineries)**: Continue pulling and dropping on the ground when **no** Output chest is linked, and pause when an Output chest **is** linked, Auto-Output is ON, and it has no room (`PauseWhenOutputFull = true`).
+  - Factory hover text now shows `(No Output — paused)` or `(Output FULL — paused)` when paused.
+- Manual actions (Craft/Build/Repair from chests, Quick Stack, Restock) continue to work normally.
+
 ## 1.0.6
 - Added **per-stack target counts** for Lock and Restock-Lock: quick-sets the current stack amount when locking, and `Alt+Right-Click` / `Ctrl+Alt+Right-Click` (or Right-Click with a brush active) opens Valheim's native slider relabeled **`SET TARGET COUNT`** (`1` to `maxStackSize`).
 - Quick Stack now deposits excess above `N` and keeps `N` in your inventory; Restock tops up to `N` instead of always a full stack.

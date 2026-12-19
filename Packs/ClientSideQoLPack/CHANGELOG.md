@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.43
+- Updated `wwwubster-SmartStorageAndFactories` to `1.0.7` (disabled unlinked factory/animal auto-pull & auto-push by default so nothing ever cooks/smelts/fuels/feeds automatically unless explicitly linked).
+
 ## 1.0.42
 - Replaced `Vapok-ShieldMeBruh` (VR compatibility issues) with built-in VR-safe **Auto-Equip Shield** in `wwwubster-GameplayAndCombatQoL 1.0.35`.
 - Updated `wwwubster-SmartStorageAndFactories` to `1.0.6` (added per-stack target counts via Valheim's native `SET TARGET COUNT` slider + `ssf_custom_lock_count.gif`).

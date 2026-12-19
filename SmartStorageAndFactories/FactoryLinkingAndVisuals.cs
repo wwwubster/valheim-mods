@@ -168,13 +168,89 @@ namespace SmartStorageAndFactories
             return true;
         }
 
+        private static readonly Dictionary<ZDOID, string> _pauseReasons = new Dictionary<ZDOID, string>();
+
+        public static void SetPauseReason(ZNetView factoryNView, string reason)
+        {
+            if (factoryNView == null || !factoryNView.IsValid())
+                return;
+            ZDOID id = factoryNView.GetZDO().m_uid;
+            if (string.IsNullOrEmpty(reason))
+                _pauseReasons.Remove(id);
+            else
+                _pauseReasons[id] = reason;
+        }
+
+        public static bool CanPullForOutput(ZNetView factoryNView, Player player, ItemDrop outputItemPrefab, bool isBurningStation, out string pauseReason)
+        {
+            var outputs = ResolveLinkedContainers(factoryNView, false, player);
+            bool hasLinkedOutput = outputs != null && outputs.Count > 0;
+
+            if (!hasLinkedOutput)
+            {
+                if (isBurningStation && SmartStoragePlugin.RequireOutputChestForCooking.Value)
+                {
+                    pauseReason = "No Output — paused";
+                    SetPauseReason(factoryNView, pauseReason);
+                    return false;
+                }
+                pauseReason = null;
+                SetPauseReason(factoryNView, null);
+                return true;
+            }
+
+            if (!IsAutoOutputEnabled(factoryNView) || !SmartStoragePlugin.PauseWhenOutputFull.Value)
+            {
+                pauseReason = null;
+                SetPauseReason(factoryNView, null);
+                return true;
+            }
+
+            if (HasRoomInAnyContainer(outputs, outputItemPrefab))
+            {
+                pauseReason = null;
+                SetPauseReason(factoryNView, null);
+                return true;
+            }
+
+            pauseReason = "Output FULL — paused";
+            SetPauseReason(factoryNView, pauseReason);
+            return false;
+        }
+
+        private static bool HasRoomInAnyContainer(List<Container> containers, ItemDrop outputItemPrefab)
+        {
+            string itemName = outputItemPrefab?.m_itemData?.m_shared?.m_name;
+            int maxStack = outputItemPrefab?.m_itemData?.m_shared?.m_maxStackSize ?? 1;
+            int quality = outputItemPrefab?.m_itemData?.m_quality ?? 1;
+
+            for (int i = 0; i < containers.Count; i++)
+            {
+                Inventory inv = containers[i]?.GetInventory();
+                if (inv == null) continue;
+                if (inv.FindEmptySlot(false).x >= 0)
+                    return true;
+                if (!string.IsNullOrEmpty(itemName) && maxStack > 1)
+                {
+                    var items = inv.GetAllItems();
+                    for (int j = 0; j < items.Count; j++)
+                    {
+                        var it = items[j];
+                        if (it != null && it.m_shared.m_name == itemName && it.m_quality == quality && it.m_stack < it.m_shared.m_maxStackSize)
+                            return true;
+                    }
+                }
+            }
+            return false;
+        }
+
         public static List<Container> ResolveInputContainers(ZNetView factoryNView, Vector3 origin, float fallbackRadius, Player player)
         {
             var linked = ResolveLinkedContainers(factoryNView, true, player);
             if (linked != null)
                 return linked;
 
-            if (!SmartStoragePlugin.FallbackToNearbyChestsWhenUnlinked.Value)
+            if (!SmartStoragePlugin.AllowUnlinkedAutoFallback.Value)
                 return new List<Container>();
 
             return ContainerAccess.Find(origin, fallbackRadius, player);
@@ -186,7 +262,7 @@ namespace SmartStorageAndFactories
             if (linked != null)
                 return OrderOutputPreferSorted(linked, itemName);
 
-            if (!SmartStoragePlugin.FallbackToNearbyChestsWhenUnlinked.Value)
+            if (!SmartStoragePlugin.AllowUnlinkedAutoFallback.Value)
                 return new List<Container>();
 
             return OrderOutputPreferSorted(ContainerAccess.Find(origin, fallbackRadius, player), itemName);
@@ -255,9 +331,12 @@ namespace SmartStorageAndFactories
             int outCount = GetLinkedIds(factoryNView, false).Count;
             bool autoOut = IsAutoOutputEnabled(factoryNView);
             string autoTxt = autoOut ? "<color=#90EE90>ON</color>" : "<color=#FF6B6B>OFF</color>";
+            string pauseTxt = _pauseReasons.TryGetValue(factoryNView.GetZDO().m_uid, out string reason) && !string.IsNullOrEmpty(reason)
+                ? $"  <color=#FF6B6B>({reason})</color>"
+                : string.Empty;
             return $"\n[<color=#4CC9F0>{SmartStoragePlugin.LinkInputKey.Value}</color>] In: {inCount}  "
                  + $"[<color=#FFB703>{SmartStoragePlugin.LinkOutputKey.Value}</color>] Out: {outCount}  "
-                 + $"[<color=#90EE90>{SmartStoragePlugin.ToggleAutoOutputKey.Value}</color>] Auto-Out: {autoTxt}";
+                 + $"[<color=#90EE90>{SmartStoragePlugin.ToggleAutoOutputKey.Value}</color>] Auto-Out: {autoTxt}{pauseTxt}";
         }
 
         public static void Update(Player player)

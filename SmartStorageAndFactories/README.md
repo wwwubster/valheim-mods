@@ -12,7 +12,7 @@
 - **Automated Factories with Explicit Chest Links**:
   - Link any Smelter, Blast Furnace, Charcoal Kiln, Windmill, Spinning Wheel, Eitr Refinery, Cooking Station, Oven, Fermenter, Beehive, Sap Extractor, or Hearth/Campfire directly to **Input** and **Output** chests.
   - Factories automatically pull raw materials from their linked Input chests and push finished goods into their linked Output chests (with an **Auto-Output ON/OFF** toggle per factory).
-  - Unlinked factories can optionally fall back to nearby chests, and tamed animals can eat unlocked food from nearby chests.
+  - **No unlinked automation by default**: Factories and animals **never** automatically pull or push items from nearby chests unless you explicitly link them (`AllowUnlinkedAutoFallback = false`).
 
 ---
 

@@ -83,12 +83,12 @@ namespace SmartStorageAndFactories
                     return;
 
                 if (wantsOre)
-                    RefuelOre(__instance, isKiln, inputs);
+                    RefuelOre(__instance, isKiln, inputs, player);
                 if (wantsFuel)
                     RefuelFuel(__instance, inputs);
             }
 
-            private static void RefuelOre(Smelter smelter, bool isKiln, List<Container> inputs)
+            private static void RefuelOre(Smelter smelter, bool isKiln, List<Container> inputs, Player player)
             {
                 string coalName = isKiln ? smelter.m_conversion[0].m_to.m_itemData.m_shared.m_name : null;
                 int cap = isKiln ? SmartStoragePlugin.KilnCoalCap.Value : 0;
@@ -109,8 +109,15 @@ namespace SmartStorageAndFactories
                     for (int i = 0; i < inputs.Count; i++)
                     {
                         // Preview first to avoid claiming unrelated chests
-                        if (!HasAnyCookableOre(smelter, isKiln, inputs[i].GetInventory()))
+                        ItemDrop.ItemData previewOre = FindCookableOre(smelter, isKiln, inputs[i].GetInventory());
+                        if (previewOre == null)
                             continue;
+
+                        // Non-burning processors allow dropping on ground if NO Output is linked;
+                        // pause when an Output chest IS linked, Auto-Out is ON, and it has no room.
+                        ItemDrop outPrefab = FindSmelterOutputPrefab(smelter, previewOre);
+                        if (!FactoryLinkingManager.CanPullForOutput(smelter.m_nview, player, outPrefab, false, out _))
+                            return;
 
                         // Claim & refresh ZDO, THEN re-lookup fresh ItemData!
                         if (!ContainerAccess.TryGetFreshWriteInventory(inputs[i], out Inventory freshInv))
@@ -133,6 +140,20 @@ namespace SmartStorageAndFactories
                     if (!pulled)
                         break;
                 }
+            }
+
+            private static ItemDrop FindSmelterOutputPrefab(Smelter smelter, ItemDrop.ItemData inputItem)
+            {
+                if (smelter?.m_conversion == null || inputItem?.m_shared == null)
+                    return null;
+                string name = inputItem.m_shared.m_name;
+                for (int i = 0; i < smelter.m_conversion.Count; i++)
+                {
+                    var conv = smelter.m_conversion[i];
+                    if (conv?.m_from?.m_itemData?.m_shared?.m_name == name)
+                        return conv.m_to;
+                }
+                return null;
             }
 
             private static void RefuelFuel(Smelter smelter, List<Container> inputs)
@@ -282,8 +303,16 @@ namespace SmartStorageAndFactories
                     bool pulled = false;
                     for (int i = 0; i < inputs.Count; i++)
                     {
-                        if (FindCookable(__instance, inputs[i].GetInventory()) == null)
+                        ItemDrop.ItemData previewFood = FindCookable(__instance, inputs[i].GetInventory());
+                        if (previewFood == null)
                             continue;
+
+                        // Burning stations (Cooking Station & Stone Oven): pause pulling raw food
+                        // if no Output chest is linked (RequireOutputChestForCooking) or linked Output is FULL.
+                        ItemDrop outPrefab = FindCookingOutputPrefab(__instance, previewFood);
+                        if (!FactoryLinkingManager.CanPullForOutput(__instance.m_nview, player, outPrefab, true, out _))
+                            return;
+
                         if (!ContainerAccess.TryGetFreshWriteInventory(inputs[i], out Inventory freshInv))
                             continue;
                         var freshFood = FindCookable(__instance, freshInv);
@@ -299,6 +328,20 @@ namespace SmartStorageAndFactories
                     }
                     if (!pulled) break;
                 }
+            }
+
+            private static ItemDrop FindCookingOutputPrefab(CookingStation cs, ItemDrop.ItemData inputItem)
+            {
+                if (cs?.m_conversion == null || inputItem?.m_shared == null)
+                    return null;
+                string name = inputItem.m_shared.m_name;
+                for (int i = 0; i < cs.m_conversion.Count; i++)
+                {
+                    var conv = cs.m_conversion[i];
+                    if (conv?.m_from?.m_itemData?.m_shared?.m_name == name)
+                        return conv.m_to;
+                }
+                return null;
             }
 
             private static bool HasFreeCookingSlot(CookingStation cs)
@@ -542,7 +585,10 @@ namespace SmartStorageAndFactories
         {
             private static void Postfix(MonsterAI __instance)
             {
-                if (!SmartStoragePlugin.AnimalFeederEnabled.Value || __instance == null || __instance.m_consumeTarget != null)
+                if (!SmartStoragePlugin.AnimalFeederEnabled.Value
+                    || !SmartStoragePlugin.AllowUnlinkedAutoFallback.Value
+                    || __instance == null
+                    || __instance.m_consumeTarget != null)
                     return;
 
                 Character ch = __instance.GetComponent<Character>();

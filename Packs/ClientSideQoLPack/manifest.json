@@ -1,6 +1,6 @@
 {
   "name": "wwwubsters_Client_Side_QoL_Pack",
-  "version_number": "1.0.42",
+  "version_number": "1.0.43",
   "website_url": "https://github.com/wwwubster/valheim-mods",
   "description": "wwwubster's Client-Side QoL Pack: curated client-side Valheim QoL modpack combining BaseAndCraftingQoL, GameplayAndCombatQoL, MapAndMarkers, and community favorites.",
   "dependencies": [
@@ -13,7 +13,7 @@
     "Neobotics-QuietPortals-1.0.0",
     "ValheimModding-Jotunn-2.30.3",
     "ValheimModding-YamlDotNet-16.3.1",
-    "wwwubster-SmartStorageAndFactories-1.0.6",
+    "wwwubster-SmartStorageAndFactories-1.0.7",
     "RandyKnapp-EquipmentAndQuickSlots-3.2.2"
   ]
 }
