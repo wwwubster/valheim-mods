@@ -38,8 +38,9 @@ Derived from project history so every feature ships cleanly end-to-end without s
    - Keep `wwwubster` separate from `eric-buckland`.
    - Never commit or package personal identifiers, local usernames, emails, or absolute home paths.
 
-8. **`vhvr-mod` Explicit Approval Gate**
-   - Per the `VHVR_FORK` handoff, do **not** push to `vhvr-mod` `master`, modify GitHub secrets, or upload `VHVR_Fork` to Thunderstore without explicit approval from `wwwubster`.
+8. **`vhvr-mod` Branch & Release Rules**
+   - Always work off **`dev`** in `wwwubster/vhvr-mod`. **Never** work on or push to `master` (it only mirrors upstream).
+   - For `VHVR_Fork` Thunderstore updates, take the already-published GitHub release asset zip (`vX.Y.Z`), inject `packaging/README.md` from `dev` and the generated `CHANGELOG.md` via `scripts/prepare_thunderstore_upload.py`, and publish with `tcli publish --config-path packaging/thunderstore.toml --file <upload.zip>` (using `publish_all_7.find_token()`). Do not rebuild from source when the GitHub release zip already exists.
 
 ## Known Publish & Helper Scripts
 
