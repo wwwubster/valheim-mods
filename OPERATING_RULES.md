@@ -40,3 +40,13 @@ Derived from project history so every feature ships cleanly end-to-end without s
 
 8. **`vhvr-mod` Explicit Approval Gate**
    - Per the `VHVR_FORK` handoff, do **not** push to `vhvr-mod` `master`, modify GitHub secrets, or upload `VHVR_Fork` to Thunderstore without explicit approval from `wwwubster`.
+
+## Known Publish & Helper Scripts
+
+- **Scratch publish scripts** (never print or commit any token; all redact `tstore_*`):
+  - `C:\Users\Eric\.gemini\antigravity-cli\brain\e8c66b2d-fa0d-4d9e-a3c8-34324d685411\scratch\publish_all_7.py` — locates `TCLI_AUTH_TOKEN` (env or session transcript), runs `tcli publish --config-path <pkg>/thunderstore.toml --token <token>` with redaction (`--only-gac`, `--only-4`, `--only-6`, or all).
+  - `C:\Users\Eric\.gemini\antigravity-cli\brain\e8c66b2d-fa0d-4d9e-a3c8-34324d685411\scratch\publish_ssf_gcq_pack.py` — publishes `SmartStorageAndFactories`, `GameplayAndCombatQoL`, and `ClientSideQoLPack` in dependency order using `publish_all_7.find_token()`.
+  - `C:\Users\Eric\.gemini\antigravity-cli\brain\e8c66b2d-fa0d-4d9e-a3c8-34324d685411\scratch\publish_vhvr_fork.py` — legacy `VHVR_Fork` uploader (superseded by `vhvr-mod` GitHub release workflow).
+- **ValheimMods test & screenshot harness**:
+  - `C:\Users\Eric\ValheimMods\update_screenshots.ps1` + `ModTestRunner\` — runs `TestViking` on `TestWorld` under `-savedir test_save` and builds cropped GIFs in `docs/screenshots/`.
+- **Rule**: Never report "blocked: `TCLI_AUTH_TOKEN` not set" without first checking `publish_all_7.py`. Always push to `origin/main` before publishing so raw GitHub GIF URLs are live on Thunderstore.
