@@ -31,9 +31,8 @@ Derived from project history so every feature ships cleanly end-to-end without s
    - Icons must be smooth, anti-aliased, and consistent with the existing mod pack theme.
    - Never reveal undiscovered game content/spoilers in mods or screenshots.
 
-6. **VR Compatibility & Explicit Opt-In Automation**
+6. **VR Compatibility**
    - Client-side mods must work in VR (existing bindings, automatic behavior, or clickable UI buttons) — never depend solely on flatscreen-only inputs like middle-click.
-   - **Never automate anything unless explicitly linked** (no silent unlinked cooking, smelting, fueling, collecting, or feeding from nearby chests).
 
 7. **Git Accounts & Privacy**
    - Keep `wwwubster` separate from `eric-buckland`.
