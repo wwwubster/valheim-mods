@@ -12,9 +12,13 @@ Derived from project history so every feature ships cleanly end-to-end without s
      5. Commit and push to `wwwubster/valheim-mods` (`origin/main`).
      6. Publish to Thunderstore (and bump/publish `wwwubsters_Client_Side_QoL_Pack` whenever a bundled mod bumps or its dependencies change).
 
-2. **Test Safety**
+2. **Test Safety & Mandatory Settings Restore**
    - **Never** run automated tests on a real character (never touch `eric the sheep`). Only `TestViking` on `TestWorld` under `-savedir C:\Users\Eric\ValheimMods\test_save`.
-   - Mute audio, back up/restore `HKCU:\Software\IronGate\Valheim` prefs & `GuiScale`, and remove temporary test plugins in `finally`.
+   - **Every single test run (even quick checks) MUST back up and restore all user settings**:
+     - Export `HKCU:\Software\IronGate\Valheim` before launch and re-import it in PowerShell `finally`.
+     - Save and restore `GuiScale`, resolution (`Screen.width`/`height`), fullscreen mode, and audio volume/mute in `OnApplicationQuit()` and `OnDestroy()`.
+     - Never leave the active player, world, resolution, UI scale, or game settings changed after testing.
+   - Always remove temporary test plugins in `finally`.
 
 3. **In-Game Testing Required**
    - Every new feature or behavior fix must be verified inside real Valheim with explicit pass/fail checks before shipping.
