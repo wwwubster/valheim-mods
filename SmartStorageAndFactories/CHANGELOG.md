@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.4
+- Updated icon to match the borderless flat geometric theme of the other mods (`BaseAndCraftingQoL`, `GameplayAndCombatQoL`, `MapAndMarkers`, `ServerTreeRegrowth`).
+
 ## 1.0.3
 - Fixed `GetConnectionPrefab()` to load `vfx_ExtensionConnection` (and `piece_workbench_ext1`..`3`) directly instead of returning `null` and falling back to solid `LineRenderer` bars. Factory links now use Valheim's exact native dotted sparkle connection effect.
 - Updated `ssf_factory_linking.gif` verified side-by-side against Valheim's Workbench upgrade link.
