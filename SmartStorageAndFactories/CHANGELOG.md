@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.6
+- Added **per-stack target counts** for Lock and Restock-Lock: quick-sets the current stack amount when locking, and `Alt+Right-Click` / `Ctrl+Alt+Right-Click` (or Right-Click with a brush active) opens Valheim's native slider relabeled **`SET TARGET COUNT`** (`1` to `maxStackSize`).
+- Quick Stack now deposits excess above `N` and keeps `N` in your inventory; Restock tops up to `N` instead of always a full stack.
+- Added a crisp slot count badge (`SSF_TargetText`) next to the lock/restock dots.
+- Added `ssf_custom_lock_count.gif` demo.
+
 ## 1.0.5
 - Moved the inventory icon toolbar to the bottom-right corner and enlarged buttons to `46x46` for easier mouse and VR clicking.
 - Shortened the factory link mode prompt to `Link In: [E] Chest` / `Link Out: [E] Chest`.

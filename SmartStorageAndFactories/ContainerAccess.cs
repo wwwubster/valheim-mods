@@ -9,6 +9,7 @@ namespace SmartStorageAndFactories
     internal static class ItemFlags
     {
         private const string LockedKey = "SSF_Locked";
+        private const string TargetCountKey = "SSF_TargetCount";
 
         public static bool IsLocked(ItemDrop.ItemData item)
         {
@@ -22,9 +23,42 @@ namespace SmartStorageAndFactories
                 return;
 
             if (locked)
+            {
                 item.m_customData[LockedKey] = "1";
+            }
             else
+            {
                 item.m_customData.Remove(LockedKey);
+                item.m_customData.Remove(TargetCountKey);
+            }
+        }
+
+        public static int GetTargetCount(ItemDrop.ItemData item)
+        {
+            if (item == null || item.m_customData == null)
+                return 0;
+            if (item.m_customData.TryGetValue(TargetCountKey, out string raw)
+                && int.TryParse(raw, out int count) && count > 0)
+            {
+                return count;
+            }
+            return 0;
+        }
+
+        public static void SetTargetCount(ItemDrop.ItemData item, int count)
+        {
+            if (item == null || item.m_customData == null)
+                return;
+
+            if (count > 0)
+            {
+                item.m_customData[LockedKey] = "1";
+                item.m_customData[TargetCountKey] = count.ToString();
+            }
+            else
+            {
+                item.m_customData.Remove(TargetCountKey);
+            }
         }
 
         public static void ToggleLocked(ItemDrop.ItemData item) => SetLocked(item, !IsLocked(item));
@@ -34,65 +68,126 @@ namespace SmartStorageAndFactories
     {
         private const string CustomDataKey = "SSF_RestockList";
         private const char Separator = '|';
+        private const char CountSeparator = ':';
 
         private static string _cachedRaw;
         private static long _cachedPlayerId;
         private static readonly HashSet<string> CachedSet = new HashSet<string>(StringComparer.Ordinal);
+        private static readonly Dictionary<string, int> CachedTargets = new Dictionary<string, int>(StringComparer.Ordinal);
 
         public static bool Contains(Player player, string itemName)
         {
             return !string.IsNullOrEmpty(itemName) && GetSet(player).Contains(itemName);
         }
 
-        public static void Set(Player player, string itemName, bool enabled)
+        public static int GetTargetCount(Player player, string itemName)
+        {
+            if (player == null || string.IsNullOrEmpty(itemName))
+                return 0;
+            EnsureCache(player);
+            return CachedTargets.TryGetValue(itemName, out int count) ? count : 0;
+        }
+
+        public static void Set(Player player, string itemName, bool enabled, int targetCount = 0)
         {
             if (player == null || string.IsNullOrEmpty(itemName))
                 return;
 
-            var list = new List<string>(GetAll(player));
-            bool exists = list.Contains(itemName);
-            if (enabled && !exists)
-                list.Add(itemName);
-            else if (!enabled && exists)
-                list.Remove(itemName);
+            EnsureCache(player);
+            var map = new Dictionary<string, int>(CachedTargets, StringComparer.Ordinal);
+            bool changed = false;
+
+            if (enabled)
+            {
+                int normalized = Math.Max(0, targetCount);
+                if (!map.TryGetValue(itemName, out int existing) || existing != normalized)
+                {
+                    map[itemName] = normalized;
+                    changed = true;
+                }
+            }
             else
+            {
+                changed = map.Remove(itemName);
+            }
+
+            if (!changed)
                 return;
 
-            player.m_customData[CustomDataKey] = string.Join(Separator.ToString(), list);
-            _cachedRaw = null;
+            Save(player, map);
+        }
+
+        public static void SetTargetCount(Player player, string itemName, int targetCount)
+        {
+            Set(player, itemName, true, targetCount);
         }
 
         public static IReadOnlyList<string> GetAll(Player player)
         {
-            if (player == null || !player.m_customData.TryGetValue(CustomDataKey, out string raw) || string.IsNullOrEmpty(raw))
+            if (player == null)
                 return Array.Empty<string>();
-            return raw.Split(new[] { Separator }, StringSplitOptions.RemoveEmptyEntries);
+            EnsureCache(player);
+            if (CachedSet.Count == 0)
+                return Array.Empty<string>();
+            var list = new List<string>(CachedSet);
+            return list;
         }
 
         public static HashSet<string> GetSet(Player player)
         {
+            EnsureCache(player);
+            return CachedSet;
+        }
+
+        private static void Save(Player player, Dictionary<string, int> map)
+        {
+            var entries = new List<string>(map.Count);
+            foreach (var kv in map)
+            {
+                entries.Add(kv.Value > 0 ? $"{kv.Key}{CountSeparator}{kv.Value}" : kv.Key);
+            }
+            player.m_customData[CustomDataKey] = string.Join(Separator.ToString(), entries);
+            _cachedRaw = null;
+        }
+
+        private static void EnsureCache(Player player)
+        {
             if (player == null)
             {
                 CachedSet.Clear();
+                CachedTargets.Clear();
                 _cachedRaw = null;
                 _cachedPlayerId = 0;
-                return CachedSet;
+                return;
             }
 
             long pid = player.GetPlayerID();
             player.m_customData.TryGetValue(CustomDataKey, out string raw);
             if (pid == _cachedPlayerId && string.Equals(raw, _cachedRaw, StringComparison.Ordinal))
-                return CachedSet;
+                return;
 
             _cachedPlayerId = pid;
             _cachedRaw = raw;
             CachedSet.Clear();
+            CachedTargets.Clear();
             if (!string.IsNullOrEmpty(raw))
             {
-                foreach (string s in raw.Split(new[] { Separator }, StringSplitOptions.RemoveEmptyEntries))
-                    CachedSet.Add(s);
+                foreach (string entry in raw.Split(new[] { Separator }, StringSplitOptions.RemoveEmptyEntries))
+                {
+                    int sepIdx = entry.LastIndexOf(CountSeparator);
+                    string name = entry;
+                    int count = 0;
+                    if (sepIdx > 0 && int.TryParse(entry.Substring(sepIdx + 1), out int parsed) && parsed > 0)
+                    {
+                        name = entry.Substring(0, sepIdx);
+                        count = parsed;
+                    }
+                    if (string.IsNullOrEmpty(name))
+                        continue;
+                    CachedSet.Add(name);
+                    CachedTargets[name] = count;
+                }
             }
-            return CachedSet;
         }
     }
 

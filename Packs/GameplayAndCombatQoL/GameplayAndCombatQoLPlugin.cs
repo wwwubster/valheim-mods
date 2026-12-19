@@ -18,7 +18,7 @@ namespace GameplayAndCombatQoL
     {
         public const string PluginGuid = "com.wwwubster.gameplayandcombatqol";
         public const string PluginName = "Gameplay And Combat QoL";
-        public const string PluginVersion = "1.0.34";
+        public const string PluginVersion = "1.0.35";
 
         // 1. Forsaken Power Selector
         internal static ConfigEntry<bool> ForsakenEnabled;
@@ -74,6 +74,10 @@ namespace GameplayAndCombatQoL
         // 10. Bow Out-of-Stamina Auto-Fire
         internal static ConfigEntry<bool> BowOutOfStaminaFireEnabled;
 
+        // 11. Auto-Equip Shield (VR-safe replacement for ShieldMeBruh)
+        internal static ConfigEntry<bool> AutoEquipShieldEnabled;
+        internal static ConfigEntry<bool> AutoEquipShieldRememberLast;
+
         private Harmony _harmony;
 
         private void Awake()
@@ -122,6 +126,9 @@ namespace GameplayAndCombatQoL
 
             BowOutOfStaminaFireEnabled = Config.Bind("10_BowOutOfStaminaFire", "Enabled", true, "When drawing a bow and running out of stamina, fire the arrow at the current draw amount instead of canceling the shot.");
 
+            AutoEquipShieldEnabled = Config.Bind("11_AutoEquipShield", "Enabled", true, "Automatically equip your last-used (or best available) shield when equipping a one-handed weapon. VR-safe replacement for ShieldMeBruh.");
+            AutoEquipShieldRememberLast = Config.Bind("11_AutoEquipShield", "RememberLastShield", true, "Remember whichever shield you last equipped manually (works in VR without middle-click).");
+
             _harmony = new Harmony(PluginGuid);
             _harmony.PatchAll(typeof(ForsakenInventoryPatches));
             _harmony.PatchAll(typeof(GuardianPowerPatches));
@@ -133,6 +140,7 @@ namespace GameplayAndCombatQoL
             _harmony.PatchAll(typeof(StagedCrossbowReloadPatches));
             _harmony.PatchAll(typeof(RetrievableArrowsPatches));
             _harmony.PatchAll(typeof(BowOutOfStaminaFirePatches));
+            _harmony.PatchAll(typeof(AutoEquipShieldPatches));
 
             Logger.LogInfo($"{PluginName} v{PluginVersion} loaded.");
         }
@@ -1491,6 +1499,105 @@ namespace GameplayAndCombatQoL
                 __instance.StartAttack(null, false);
                 AttackDrawTimeField.SetValue(__instance, 0f);
             }
+        }
+    }
+    #endregion
+
+    #region 11. Auto-Equip Shield
+    internal static class AutoEquipShieldPatches
+    {
+        private const string LastShieldKey = "GCQ_LastShield";
+        private static readonly FieldInfo LeftItemField = AccessTools.Field(typeof(Humanoid), "m_leftItem");
+        private static bool _isAutoEquipping;
+
+        [HarmonyPatch(typeof(Humanoid), nameof(Humanoid.EquipItem))]
+        [HarmonyPostfix]
+        private static void EquipItemPostfix(Humanoid __instance, ItemDrop.ItemData item, bool __result)
+        {
+            if (!_isAutoEquipping && __result && item != null && __instance is Player player && player == Player.m_localPlayer)
+            {
+                if (!GameplayAndCombatQoLPlugin.AutoEquipShieldEnabled.Value)
+                    return;
+
+                var itemType = item.m_shared.m_itemType;
+                if (itemType == ItemDrop.ItemData.ItemType.Shield)
+                {
+                    if (GameplayAndCombatQoLPlugin.AutoEquipShieldRememberLast.Value && player.m_customData != null)
+                        player.m_customData[LastShieldKey] = item.m_shared.m_name;
+                    return;
+                }
+
+                if (itemType != ItemDrop.ItemData.ItemType.OneHandedWeapon)
+                    return;
+
+                if (item.m_shared.m_buildPieces != null || item.m_shared.m_skillType == Skills.SkillType.None)
+                    return;
+
+                if (player.IsDead() || player.IsSwimming() || player.IsTeleporting())
+                    return;
+
+                if (LeftItemField?.GetValue(player) != null)
+                    return;
+
+                ItemDrop.ItemData shield = FindPreferredOrBestShield(player);
+                if (shield == null)
+                    return;
+
+                try
+                {
+                    _isAutoEquipping = true;
+                    player.EquipItem(shield, false);
+                }
+                finally
+                {
+                    _isAutoEquipping = false;
+                }
+            }
+        }
+
+        internal static ItemDrop.ItemData FindPreferredOrBestShield(Player player)
+        {
+            Inventory inv = player.GetInventory();
+            if (inv == null)
+                return null;
+
+            string preferredName = null;
+            if (GameplayAndCombatQoLPlugin.AutoEquipShieldRememberLast.Value
+                && player.m_customData != null
+                && player.m_customData.TryGetValue(LastShieldKey, out string saved)
+                && !string.IsNullOrEmpty(saved))
+            {
+                preferredName = saved;
+            }
+
+            ItemDrop.ItemData preferred = null;
+            ItemDrop.ItemData best = null;
+            float bestBlock = -1f;
+
+            var items = inv.GetAllItems();
+            for (int i = 0; i < items.Count; i++)
+            {
+                ItemDrop.ItemData it = items[i];
+                if (it == null || it.m_shared.m_itemType != ItemDrop.ItemData.ItemType.Shield)
+                    continue;
+                if (it.m_shared.m_useDurability && it.m_durability <= 0f)
+                    continue;
+
+                if (preferredName != null && it.m_shared.m_name == preferredName)
+                {
+                    if (preferred == null || it.m_quality > preferred.m_quality)
+                        preferred = it;
+                }
+
+                float bp = it.GetBlockPower(it.m_quality);
+                if (bp > bestBlock)
+                {
+                    bestBlock = bp;
+                    best = it;
+                }
+            }
+
+            return preferred ?? best;
         }
     }
     #endregion

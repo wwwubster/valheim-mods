@@ -8,7 +8,7 @@
 - **One-Click Inventory Management**:
   - **Quick Stack (`Stock` / `Shift+E`)**: Automatically sorts matching items from your backpack into nearby chests.
   - **Restock (`Restock` / `Ctrl+E`)**: Tops up your marked essentials (food, arrows, wood, potions) from nearby chests.
-  - **Item Locking (`Lock` / `R-Lock` / `Alt+Click` / `Ctrl+Alt+Click`)**: Lock items so they never get quick-stacked or consumed, or Restock-Lock them so they stay in your bag and refill automatically.
+  - **Item Locking (`Lock` / `R-Lock` / `Alt+Click` / `Ctrl+Alt+Click`)**: Lock items so they never get quick-stacked or consumed, or Restock-Lock them so they stay in your bag and refill automatically. Quick-set a target stack count on click, or **`Alt+Right-Click` / `Ctrl+Alt+Right-Click`** to adjust the exact number with Valheim's native slider (`SET TARGET COUNT`).
 - **Automated Factories with Explicit Chest Links**:
   - Link any Smelter, Blast Furnace, Charcoal Kiln, Windmill, Spinning Wheel, Eitr Refinery, Cooking Station, Oven, Fermenter, Beehive, Sap Extractor, or Hearth/Campfire directly to **Input** and **Output** chests.
   - Factories automatically pull raw materials from their linked Input chests and push finished goods into their linked Output chests (with an **Auto-Output ON/OFF** toggle per factory).
@@ -41,6 +41,9 @@ Inspired by **Zellds' SmartCraft-Storage**, **Smart Storage And Factories** is a
 
 ### Quick Stack, Restock, Lock & Restock-Lock
 ![Quick Stack & Restock](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/ssf_quickstack_restock.gif)
+
+### Custom Target Stack Count (`SET TARGET COUNT` Slider)
+![Custom Target Stack Count](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/ssf_custom_lock_count.gif)
 
 ### Direct Factory Input & Output Linking
 ![Factory Linking](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/ssf_factory_linking.gif)

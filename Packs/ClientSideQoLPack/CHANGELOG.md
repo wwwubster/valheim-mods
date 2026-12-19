@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.42
+- Replaced `Vapok-ShieldMeBruh` (VR compatibility issues) with built-in VR-safe **Auto-Equip Shield** in `wwwubster-GameplayAndCombatQoL 1.0.35`.
+- Updated `wwwubster-SmartStorageAndFactories` to `1.0.6` (added per-stack target counts via Valheim's native `SET TARGET COUNT` slider + `ssf_custom_lock_count.gif`).
+
 ## 1.0.33
 - Updated `wwwubster-GameplayAndCombatQoL` to `1.0.32` (added **Keep Loaded Bolt on Holster** so holstering a loaded crossbow no longer drops its loaded bolt).
 

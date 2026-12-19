@@ -2,7 +2,7 @@
 
 > *Part of **[wwwubster's Client-Side QoL Pack](https://thunderstore.io/c/valheim/p/wwwubster/wwwubsters_Client_Side_QoL_Pack/)**.*
 
-100% client-side Valheim gameplay & combat QoL pack combining 10 modules (all toggleable in `BepInEx/config/com.wwwubster.gameplayandcombatqol.cfg`):
+100% client-side Valheim gameplay & combat QoL pack combining 11 modules (all toggleable in `BepInEx/config/com.wwwubster.gameplayandcombatqol.cfg`):
 
 - **Forsaken Power Selector**: Switch unlocked Forsaken Powers from your inventory (no spoilers), activate even when encumbered or out of stamina, and automatically decrease your remaining Forsaken Power cooldown by the skipped overnight duration when sleeping.
 - **Attack Animation Cancel**: Cancel an attack swing mid-animation with Block, Dodge, Jump, or a custom hotkey.
@@ -14,6 +14,7 @@
 - **Staged Crossbow Reload**: Saves crossbow reload progress in ratchet stages (`3` stages by default) so interrupting a reload (dodge, sprint, block, weapon swap) resumes from the last reached stage, and keeps loaded crossbows loaded when holstered (`KeepLoadedBoltOnHolster`).
 - **Retrievable Arrows**: Arrows and bolts have a configurable chance (`50%` default) to drop on the ground when landing, or drop from enemies on death scaled by `RecoveryChance * numArrows` hit.
 - **Bow Out-of-Stamina Auto-Fire**: Running out of stamina while drawing a bow fires the arrow at your current draw amount instead of canceling the shot.
+- **Auto-Equip Shield (VR-Safe)**: Automatically equips your last manually used (or highest block-power) shield whenever you equip a one-handed combat weapon with an empty left hand. Zero Jötunn dependency and no middle-click hooks.
 
 ## Demos
 
@@ -46,3 +47,6 @@
 
 ### Bow Out-of-Stamina Auto-Fire
 ![Bow Out-of-Stamina Auto-Fire](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/bow_out_of_stamina_fire.gif)
+
+### Auto-Equip Shield (VR-Safe)
+![Auto-Equip Shield](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/auto_equip_shield.gif)
