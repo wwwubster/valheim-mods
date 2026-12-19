@@ -21,7 +21,7 @@ Derived from project history so every feature ships cleanly end-to-end without s
 
 4. **GIFs & Visual Verification**
    - Every new QoL feature — and every significant visual/UX change — gets a fresh in-game GIF in `docs/screenshots/`.
-   - Clear Valheim's `New item / New material / New recipe` unlock banners so UI/actions are unobstructed.
+   - **Never include unrelated things in GIF demos**: move to a clean empty spot away from other stations/builds/chests, clear chat and Valheim's `New item / New material / New recipe` unlock banners, and keep unrelated mod overlays/hover texts out of frame.
    - Show the real interaction (no misleading shortcuts or teleports).
    - Inspect frames visually (and run `blind-judge` when framing/clarity is subtle): subject, UI numbers, and buttons must be uncropped and legible.
 

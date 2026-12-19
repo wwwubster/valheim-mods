@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.44
+- Updated `wwwubster-GameplayAndCombatQoL` to `1.0.36` (clean, distraction-free `auto_equip_shield.gif` demo).
+
 ## 1.0.43
 - Updated `wwwubster-SmartStorageAndFactories` to `1.0.7` (disabled unlinked factory/animal auto-pull & auto-push by default so nothing ever cooks/smelts/fuels/feeds automatically unless explicitly linked).
 

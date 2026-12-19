@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.36
+- Replaced `auto_equip_shield.gif` with a clean, distraction-free open-Meadows capture (no unrelated stations, chat text, or foliage).
+
 ## 1.0.35
 - Added **Auto-Equip Shield** (`11_AutoEquipShield.Enabled = true`, `RememberLastShield = true`): VR-safe replacement for `ShieldMeBruh`. Equipping a one-handed combat weapon with an empty left hand auto-equips your last manually used shield (or highest block-power shield if none is saved). Zero Jötunn dependency and no middle-click hooks.
 - Added `auto_equip_shield.gif` demo.
