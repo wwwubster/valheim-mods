@@ -4,7 +4,7 @@ schemaVersion = "0.0.1"
 [package]
 namespace = "wwwubster"
 name = "wwwubsters_Client_Side_QoL_Pack"
-versionNumber = "1.0.44"
+versionNumber = "1.0.45"
 description = "wwwubster's Client-Side QoL Pack: curated client-side Valheim QoL modpack combining BaseAndCraftingQoL, GameplayAndCombatQoL, MapAndMarkers, and community favorites."
 websiteUrl = "https://github.com/wwwubster/valheim-mods"
 containsNsfwContent = false
@@ -19,7 +19,7 @@ Advize-PlantEasily = "2.3.1"
 Neobotics-QuietPortals = "1.0.0"
 ValheimModding-Jotunn = "2.30.3"
 ValheimModding-YamlDotNet = "16.3.1"
-wwwubster-SmartStorageAndFactories = "1.0.7"
+wwwubster-SmartStorageAndFactories = "1.0.8"
 RandyKnapp-EquipmentAndQuickSlots = "3.2.2"
 
 [build]

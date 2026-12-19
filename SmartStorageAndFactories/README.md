@@ -8,7 +8,7 @@
 - **One-Click Inventory Management**:
   - **Quick Stack (`Stock` / `Shift+E`)**: Automatically sorts matching items from your backpack into nearby chests.
   - **Restock (`Restock` / `Ctrl+E`)**: Tops up your marked essentials (food, arrows, wood, potions) from nearby chests.
-  - **Item Locking (`Lock` / `R-Lock` / `Alt+Click` / `Ctrl+Alt+Click`)**: Lock items so they never get quick-stacked or consumed, or Restock-Lock them so they stay in your bag and refill automatically. Quick-set a target stack count on click, or **`Alt+Right-Click` / `Ctrl+Alt+Right-Click`** to adjust the exact number with Valheim's native slider (`SET TARGET COUNT`).
+  - **Item Locking (`Lock` / `R-Lock` / `Target` / `Alt+Click` / `Ctrl+Alt+Click`)**: Lock items so they never get quick-stacked or consumed, or Restock-Lock them so they stay in your bag and refill automatically. Click the **VR-friendly `Target` slider button** (no modifiers or right-click needed!) and click any stackable item to open Valheim's native **`SET TARGET COUNT`** slider — or use `Alt+Right-Click` / `Ctrl+Alt+Right-Click` on flatscreen.
 - **Automated Factories with Explicit Chest Links**:
   - Link any Smelter, Blast Furnace, Charcoal Kiln, Windmill, Spinning Wheel, Eitr Refinery, Cooking Station, Oven, Fermenter, Beehive, Sap Extractor, or Hearth/Campfire directly to **Input** and **Output** chests.
   - Factories automatically pull raw materials from their linked Input chests and push finished goods into their linked Output chests (with an **Auto-Output ON/OFF** toggle per factory).

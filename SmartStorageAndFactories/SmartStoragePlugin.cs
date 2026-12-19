@@ -10,7 +10,7 @@ namespace SmartStorageAndFactories
     {
         public const string PluginGuid = "com.wwwubster.smartstorageandfactories";
         public const string PluginName = "Smart Storage And Factories";
-        public const string PluginVersion = "1.0.7";
+        public const string PluginVersion = "1.0.8";
 
         // 1. Crafting & Storage Access
         internal static ConfigEntry<bool> CraftFromChestsEnabled;
@@ -27,6 +27,7 @@ namespace SmartStorageAndFactories
         internal static ConfigEntry<KeyCode> LinkInputKey;
         internal static ConfigEntry<KeyCode> LinkOutputKey;
         internal static ConfigEntry<KeyCode> ToggleAutoOutputKey;
+        internal static ConfigEntry<bool> ShowToolbarButtonLabels;
 
         // 3. Factory Automation
         internal static ConfigEntry<bool> GlobalAutoInputEnabled;
@@ -76,6 +77,8 @@ namespace SmartStorageAndFactories
                 "Press while looking at a factory to link/unlink Output chests.");
             ToggleAutoOutputKey = Config.Bind("2_Hotkeys", "ToggleAutoOutputKey", KeyCode.U,
                 "Press while looking at a factory to toggle Auto-Output ON/OFF for that factory.");
+            ShowToolbarButtonLabels = Config.Bind("2_Hotkeys", "ShowToolbarButtonLabels", true,
+                "Show short text labels under the inventory toolbar icon buttons (Stock, Restock, Lock, R-Lock, Target, Link).");
 
             GlobalAutoInputEnabled = Config.Bind("3_Factories", "GlobalAutoInputEnabled", true,
                 "Master toggle for automatic pulling into factories from linked/nearby chests.");

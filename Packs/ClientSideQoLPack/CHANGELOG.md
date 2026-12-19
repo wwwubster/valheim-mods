@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.45
+- Updated `wwwubster-SmartStorageAndFactories` to `1.0.8` (added dedicated VR-friendly **`Target`** slider toolbar button so VR players can adjust stack target counts with a single pointer click).
+
 ## 1.0.44
 - Updated `wwwubster-GameplayAndCombatQoL` to `1.0.36` (clean, distraction-free `auto_equip_shield.gif` demo).
 

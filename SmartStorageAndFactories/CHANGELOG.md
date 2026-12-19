@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.8
+- Added a dedicated **VR-friendly `Target` slider button** (dual-slider icon) on the inventory toolbar: click `Target`, then left-click / VR-trigger any stackable item to open Valheim's native **`SET TARGET COUNT`** slider — zero modifier keys or right-click required.
+- Added optional short button labels underneath all 6 toolbar buttons (`Stock`, `Restock`, `Lock`, `R-Lock`, `Target`, `Link`), controlled by `2_Hotkeys.ShowToolbarButtonLabels` (default `true`).
+- Refreshed `ssf_custom_lock_count.gif` showing the new 6-button labeled toolbar with the highlighted `Target` slider button.
+
 ## 1.0.7
 - **Fixed unlinked auto-cooking / auto-automation**: Renamed `FallbackToNearbyChestsWhenUnlinked` to `AllowUnlinkedAutoFallback` with default **`false`** so upgrading players immediately stop unlinked factories (Cooking Stations, Ovens, Smelters, Kilns, Fermenters, Beehives, Sap Extractors, Campfires/Hearths) and Animal Feeders from pulling or pushing items unless explicitly linked to a chest.
 - **Output-full protection**:

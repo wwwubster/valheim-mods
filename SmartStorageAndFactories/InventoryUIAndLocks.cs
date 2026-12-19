@@ -283,9 +283,10 @@ namespace SmartStorageAndFactories
 
     internal static class InventoryUIAndLockPatches
     {
-        private static int _brushMode; // 0 = off, 1 = Lock, 2 = Restock-Lock
+        private static int _brushMode; // 0 = off, 1 = Lock, 2 = Restock-Lock, 3 = Target Slider
         private static Image _lockBtnBg;
         private static Image _restockLockBtnBg;
+        private static Image _targetBtnBg;
         private static GameObject _factoryPopup;
         private static ZNetView _popupFactory;
         private static Sprite _dotSprite;
@@ -305,8 +306,8 @@ namespace SmartStorageAndFactories
             if (_iconSprites != null)
                 return _iconSprites;
 
-            _iconSprites = new Sprite[5];
-            for (int k = 0; k < 5; k++)
+            _iconSprites = new Sprite[6];
+            for (int k = 0; k < 6; k++)
             {
                 var tex = new Texture2D(64, 64, TextureFormat.RGBA32, false);
                 tex.SetPixels(new Color[64 * 64]);
@@ -314,7 +315,8 @@ namespace SmartStorageAndFactories
                           : k == 1 ? new Color(0.45f, 0.88f, 0.55f, 1f)
                           : k == 2 ? new Color(1.00f, 0.72f, 0.15f, 1f)
                           : k == 3 ? new Color(0.30f, 0.80f, 0.95f, 1f)
-                                   : new Color(0.95f, 0.85f, 0.60f, 1f);
+                          : k == 4 ? new Color(0.95f, 0.85f, 0.60f, 1f)
+                                   : new Color(0.82f, 0.58f, 1.00f, 1f);
 
                 void FillRect(int x0, int y0, int x1, int y1, Color c)
                 {
@@ -355,7 +357,7 @@ namespace SmartStorageAndFactories
                     FillRect(37, 34, 42, 48, col);
                     FillRect(22, 44, 42, 50, col);
                 }
-                else
+                else if (k == 4)
                 {
                     FillCircle(18, 22, 9, new Color(0.30f, 0.80f, 0.95f, 1f));
                     FillCircle(46, 42, 9, new Color(1.00f, 0.72f, 0.15f, 1f));
@@ -364,6 +366,14 @@ namespace SmartStorageAndFactories
                         float f = t / 20f;
                         FillCircle(18 + 28 * f, 22 + 20 * f, 3.2f, col);
                     }
+                }
+                else
+                {
+                    // Dual horizontal sliders icon (VR Target Count Slider)
+                    FillRect(10, 20, 54, 26, new Color(0.82f, 0.58f, 1.00f, 0.65f));
+                    FillRect(10, 38, 54, 44, new Color(0.82f, 0.58f, 1.00f, 0.65f));
+                    FillCircle(40, 23, 7.5f, col);
+                    FillCircle(24, 41, 7.5f, new Color(1.00f, 0.82f, 0.25f, 1f));
                 }
 
                 tex.Apply();
@@ -428,6 +438,7 @@ namespace SmartStorageAndFactories
                     return;
 
                 EnsureButtons(__instance);
+                RefreshToolbarLabels();
             }
         }
 
@@ -574,6 +585,21 @@ namespace SmartStorageAndFactories
                 _lockBtnBg.color = _brushMode == 1 ? new Color(1.00f, 0.72f, 0.15f, 1f) : Color.white;
             if (_restockLockBtnBg != null)
                 _restockLockBtnBg.color = _brushMode == 2 ? new Color(0.30f, 0.80f, 0.95f, 1f) : Color.white;
+            if (_targetBtnBg != null)
+                _targetBtnBg.color = _brushMode == 3 ? new Color(0.82f, 0.58f, 1.00f, 1f) : Color.white;
+        }
+
+        private static void RefreshToolbarLabels()
+        {
+            if (_toolbar == null)
+                return;
+            bool show = SmartStoragePlugin.ShowToolbarButtonLabels.Value;
+            foreach (Transform child in _toolbar.transform)
+            {
+                Transform lbl = child.Find("SSF_BtnLabel");
+                if (lbl != null)
+                    lbl.gameObject.SetActive(show);
+            }
         }
 
         private static void EnsureButtons(InventoryGui gui)
@@ -589,7 +615,7 @@ namespace SmartStorageAndFactories
             barRt.anchorMax = new Vector2(1f, 0f);
             barRt.pivot = new Vector2(1f, 1f);
             barRt.anchoredPosition = new Vector2(-8f, -4f);
-            barRt.sizeDelta = new Vector2(256f, 48f);
+            barRt.sizeDelta = new Vector2(308f, 48f);
             barRt.SetAsLastSibling();
 
             TMP_FontAsset font = null;
@@ -602,34 +628,41 @@ namespace SmartStorageAndFactories
             GameObject templateBtn = gui.m_tabCraft != null ? gui.m_tabCraft.gameObject : null;
             Sprite[] icons = GetButtonIcons();
 
-            CreateIconButton(bar.transform, templateBtn, "StockBtn", icons[0], "Quick Stack (Shift+E)", new Vector2(0f, 0f), () =>
+            CreateIconButton(bar.transform, templateBtn, "StockBtn", icons[0], "Stock", "Quick Stack (Shift+E)", new Vector2(0f, 0f), () =>
             {
                 Player p = Player.m_localPlayer;
                 if (p != null) QuickStackService.Execute(p);
             });
 
-            CreateIconButton(bar.transform, templateBtn, "RestockBtn", icons[1], "Restock (Ctrl+E)", new Vector2(52f, 0f), () =>
+            CreateIconButton(bar.transform, templateBtn, "RestockBtn", icons[1], "Restock", "Restock (Ctrl+E)", new Vector2(52f, 0f), () =>
             {
                 Player p = Player.m_localPlayer;
                 if (p != null) RestockService.Execute(p);
             });
 
-            _lockBtnBg = CreateIconButton(bar.transform, templateBtn, "LockBtn", icons[2], "Lock Item Brush (Alt+Click to lock current count, Alt+Right-Click for slider)", new Vector2(104f, 0f), () =>
+            _lockBtnBg = CreateIconButton(bar.transform, templateBtn, "LockBtn", icons[2], "Lock", "Lock Item Brush (Alt+Click to lock current count, Alt+Right-Click for slider)", new Vector2(104f, 0f), () =>
             {
                 _brushMode = _brushMode == 1 ? 0 : 1;
                 UpdateBrushLabels();
             });
 
-            _restockLockBtnBg = CreateIconButton(bar.transform, templateBtn, "RestockLockBtn", icons[3], "Restock-Lock Brush (Ctrl+Alt+Click to quick-set, Ctrl+Alt+Right-Click for slider)", new Vector2(156f, 0f), () =>
+            _restockLockBtnBg = CreateIconButton(bar.transform, templateBtn, "RestockLockBtn", icons[3], "R-Lock", "Restock-Lock Brush (Ctrl+Alt+Click to quick-set, Ctrl+Alt+Right-Click for slider)", new Vector2(156f, 0f), () =>
             {
                 _brushMode = _brushMode == 2 ? 0 : 2;
                 UpdateBrushLabels();
             });
 
-            CreateIconButton(bar.transform, templateBtn, "LinkBtn", icons[4], "Link Factory Chests", new Vector2(208f, 0f), () =>
+            _targetBtnBg = CreateIconButton(bar.transform, templateBtn, "TargetBtn", icons[5], "Target", "Set Target Count Slider (click item to adjust; VR-friendly)", new Vector2(208f, 0f), () =>
+            {
+                _brushMode = _brushMode == 3 ? 0 : 3;
+                UpdateBrushLabels();
+            });
+
+            CreateIconButton(bar.transform, templateBtn, "LinkBtn", icons[4], "Link", "Link Factory Chests", new Vector2(260f, 0f), () =>
             {
                 ToggleFactoryPopup(gui, font);
             });
+            RefreshToolbarLabels();
         }
 
         private static void ToggleFactoryPopup(InventoryGui gui, TMP_FontAsset font)
@@ -689,7 +722,7 @@ namespace SmartStorageAndFactories
             _factoryPopup.SetActive(true);
         }
 
-        private static Image CreateIconButton(Transform parent, GameObject templateBtn, string name, Sprite iconSprite, string tooltip, Vector2 pos, Action onClick)
+        private static Image CreateIconButton(Transform parent, GameObject templateBtn, string name, Sprite iconSprite, string shortLabel, string tooltip, Vector2 pos, Action onClick)
         {
             GameObject go;
             if (templateBtn != null)
@@ -734,6 +767,27 @@ namespace SmartStorageAndFactories
             var iconImg = iconGo.GetComponent<Image>();
             iconImg.sprite = iconSprite;
             iconImg.raycastTarget = false;
+
+            var lblGo = new GameObject("SSF_BtnLabel", typeof(RectTransform), typeof(TextMeshProUGUI));
+            lblGo.transform.SetParent(go.transform, false);
+            var lrt = lblGo.GetComponent<RectTransform>();
+            lrt.anchorMin = new Vector2(0.5f, 0f);
+            lrt.anchorMax = new Vector2(0.5f, 0f);
+            lrt.pivot = new Vector2(0.5f, 1f);
+            lrt.anchoredPosition = new Vector2(0f, -2f);
+            lrt.sizeDelta = new Vector2(54f, 16f);
+            var ltxt = lblGo.GetComponent<TextMeshProUGUI>();
+            if (_cachedFont != null) ltxt.font = _cachedFont;
+            ltxt.text = shortLabel;
+            ltxt.fontSize = 10.5f;
+            ltxt.fontStyle = FontStyles.Bold;
+            ltxt.alignment = TextAlignmentOptions.Top;
+            ltxt.color = new Color(0.96f, 0.90f, 0.72f, 1f);
+            ltxt.textWrappingMode = TextWrappingModes.NoWrap;
+            ltxt.raycastTarget = false;
+            ltxt.outlineWidth = 0.24f;
+            ltxt.outlineColor = new Color32(0, 0, 0, 235);
+            lblGo.SetActive(SmartStoragePlugin.ShowToolbarButtonLabels.Value);
 
             return go.GetComponent<Image>();
         }
@@ -813,6 +867,18 @@ namespace SmartStorageAndFactories
                 ItemDrop.ItemData item = inv.GetItemAt(pos.x, pos.y);
                 if (item == null)
                     return true;
+
+                if (_brushMode == 3)
+                {
+                    if (item.m_shared.m_maxStackSize <= 1)
+                    {
+                        player.Message(MessageHud.MessageType.Center, "Stackable items only");
+                        return false;
+                    }
+                    bool setRestock = RestockList.Contains(player, item.m_shared.m_name);
+                    OpenTargetCountDialog(item, inv, setRestock);
+                    return false;
+                }
 
                 if (_brushMode == 2 || restockMarkHeld)
                 {
