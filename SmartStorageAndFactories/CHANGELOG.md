@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.2
+- Fixed `StationExtension` factory link particle trails to stream continuously without 0.25s resets or opaque guide-beam overwrites.
+- Moved inventory toolbar to the bottom-left of the player inventory with crisp custom icons (`Stock`, `Restock`, `Lock`, `R-Lock`, `Link`) and tooltips.
+- Updated `ssf_craft_from_chests`, `ssf_quickstack_restock`, and `ssf_factory_linking` demo GIFs.
+
 ## 1.0.1
 - Native `StationExtension` dotted particle trails (Cyan Input, Amber-Gold Output).
 - Visible VR inventory toolbar (`Stock`, `Restock`, `Lock`, `R-Lock`, `Link`) + `Repair-All` + `Tameable` animal feeding.

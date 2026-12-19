@@ -283,7 +283,7 @@ namespace SmartStorageAndFactories
             }
 
             ZNetView targetForVisuals = IsLinking ? _linkingFactory : hoverFactory;
-            if (targetForVisuals != _lastVisualFactory || (targetForVisuals != null && Time.time - _lastVisualRefresh > 0.25f))
+            if (targetForVisuals != _lastVisualFactory)
                 RefreshVisualsNow(targetForVisuals);
         }
 
@@ -428,14 +428,23 @@ namespace SmartStorageAndFactories
                     {
                         var main = ps.main;
                         main.startColor = new ParticleSystem.MinMaxGradient(color);
+                        var colOverLife = ps.colorOverLifetime;
+                        if (colOverLife.enabled)
+                            colOverLife.enabled = false;
                     }
                     foreach (var r in conn.GetComponentsInChildren<Renderer>(true))
                     {
-                        if (r.material != null)
+                        if (r is ParticleSystemRenderer || r.material == null)
+                            continue;
+                        if (r.material.HasProperty("_Color"))
                         {
-                            if (r.material.HasProperty("_Color")) r.material.color = color;
-                            if (r.material.HasProperty("_TintColor")) r.material.SetColor("_TintColor", color);
-                            if (r.material.HasProperty("_EmissionColor")) r.material.SetColor("_EmissionColor", color * 1.5f);
+                            Color orig = r.material.color;
+                            r.material.color = new Color(color.r, color.g, color.b, orig.a);
+                        }
+                        if (r.material.HasProperty("_TintColor"))
+                        {
+                            Color orig = r.material.GetColor("_TintColor");
+                            r.material.SetColor("_TintColor", new Color(color.r, color.g, color.b, orig.a));
                         }
                     }
                     _activeVisuals.Add(conn);

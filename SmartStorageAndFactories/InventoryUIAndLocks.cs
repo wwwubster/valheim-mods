@@ -265,12 +265,84 @@ namespace SmartStorageAndFactories
     internal static class InventoryUIAndLockPatches
     {
         private static int _brushMode; // 0 = off, 1 = Lock, 2 = Restock-Lock
-        private static TMP_Text _lockBtnLabel;
-        private static TMP_Text _restockLockBtnLabel;
-        private static TMP_Text _factoryLinkLabel;
+        private static Image _lockBtnBg;
+        private static Image _restockLockBtnBg;
         private static GameObject _factoryPopup;
         private static ZNetView _popupFactory;
         private static Sprite _dotSprite;
+        private static Sprite[] _iconSprites;
+
+        private static Sprite[] GetButtonIcons()
+        {
+            if (_iconSprites != null)
+                return _iconSprites;
+
+            _iconSprites = new Sprite[5];
+            for (int k = 0; k < 5; k++)
+            {
+                var tex = new Texture2D(64, 64, TextureFormat.RGBA32, false);
+                tex.SetPixels(new Color[64 * 64]);
+                Color col = k == 0 ? new Color(0.95f, 0.85f, 0.55f, 1f)
+                          : k == 1 ? new Color(0.45f, 0.88f, 0.55f, 1f)
+                          : k == 2 ? new Color(1.00f, 0.72f, 0.15f, 1f)
+                          : k == 3 ? new Color(0.30f, 0.80f, 0.95f, 1f)
+                                   : new Color(0.95f, 0.85f, 0.60f, 1f);
+
+                void FillRect(int x0, int y0, int x1, int y1, Color c)
+                {
+                    for (int y = Mathf.Max(0, y0); y < Mathf.Min(64, y1); y++)
+                        for (int x = Mathf.Max(0, x0); x < Mathf.Min(64, x1); x++)
+                            tex.SetPixel(x, y, c);
+                }
+
+                void FillCircle(float cx, float cy, float r, Color c)
+                {
+                    for (int y = 0; y < 64; y++)
+                        for (int x = 0; x < 64; x++)
+                            if ((x - cx) * (x - cx) + (y - cy) * (y - cy) <= r * r)
+                                tex.SetPixel(x, y, c);
+                }
+
+                if (k == 0 || k == 1)
+                {
+                    FillRect(14, 12, 50, 20, col);
+                    FillRect(14, 12, 20, 28, col);
+                    FillRect(44, 12, 50, 28, col);
+                    FillRect(29, 26, 35, 50, col);
+                    if (k == 0)
+                    {
+                        for (int i = 0; i < 11; i++)
+                            FillRect(32 - i, 24 + i, 33 + i, 25 + i, col);
+                    }
+                    else
+                    {
+                        for (int i = 0; i < 11; i++)
+                            FillRect(32 - i, 52 - i, 33 + i, 53 - i, col);
+                    }
+                }
+                else if (k == 2 || k == 3)
+                {
+                    FillRect(18, 12, 46, 34, col);
+                    FillRect(22, 34, 27, 48, col);
+                    FillRect(37, 34, 42, 48, col);
+                    FillRect(22, 44, 42, 50, col);
+                }
+                else
+                {
+                    FillCircle(18, 22, 9, new Color(0.30f, 0.80f, 0.95f, 1f));
+                    FillCircle(46, 42, 9, new Color(1.00f, 0.72f, 0.15f, 1f));
+                    for (int t = 0; t <= 20; t++)
+                    {
+                        float f = t / 20f;
+                        FillCircle(18 + 28 * f, 22 + 20 * f, 3.2f, col);
+                    }
+                }
+
+                tex.Apply();
+                _iconSprites[k] = Sprite.Create(tex, new Rect(0, 0, 64, 64), new Vector2(0.5f, 0.5f));
+            }
+            return _iconSprites;
+        }
 
         private static Sprite GetDotSprite()
         {
@@ -345,10 +417,10 @@ namespace SmartStorageAndFactories
 
         private static void UpdateBrushLabels()
         {
-            if (_lockBtnLabel != null)
-                _lockBtnLabel.text = _brushMode == 1 ? "Lock:ON" : "Lock";
-            if (_restockLockBtnLabel != null)
-                _restockLockBtnLabel.text = _brushMode == 2 ? "R-Lock:ON" : "R-Lock";
+            if (_lockBtnBg != null)
+                _lockBtnBg.color = _brushMode == 1 ? new Color(1.00f, 0.72f, 0.15f, 1f) : Color.white;
+            if (_restockLockBtnBg != null)
+                _restockLockBtnBg.color = _brushMode == 2 ? new Color(0.30f, 0.80f, 0.95f, 1f) : Color.white;
         }
 
         private static void EnsureButtons(InventoryGui gui)
@@ -360,11 +432,11 @@ namespace SmartStorageAndFactories
             _toolbar = bar;
             bar.transform.SetParent(gui.m_player, false);
             var barRt = bar.GetComponent<RectTransform>();
-            barRt.anchorMin = new Vector2(0f, 1f);
-            barRt.anchorMax = new Vector2(0f, 1f);
-            barRt.pivot = new Vector2(0f, 0f);
-            barRt.anchoredPosition = new Vector2(8f, 4f);
-            barRt.sizeDelta = new Vector2(360f, 28f);
+            barRt.anchorMin = new Vector2(0f, 0f);
+            barRt.anchorMax = new Vector2(0f, 0f);
+            barRt.pivot = new Vector2(0f, 1f);
+            barRt.anchoredPosition = new Vector2(8f, -4f);
+            barRt.sizeDelta = new Vector2(210f, 34f);
             barRt.SetAsLastSibling();
 
             TMP_FontAsset font = null;
@@ -373,36 +445,36 @@ namespace SmartStorageAndFactories
                 font = templateTxt.font;
 
             GameObject templateBtn = gui.m_tabCraft != null ? gui.m_tabCraft.gameObject : null;
+            Sprite[] icons = GetButtonIcons();
 
-            CreateButton(bar.transform, templateBtn, "StockBtn", "Stock", new Vector2(0f, 0f), 64f, font, () =>
+            CreateIconButton(bar.transform, templateBtn, "StockBtn", icons[0], "Quick Stack (Shift+E)", new Vector2(0f, 0f), () =>
             {
                 Player p = Player.m_localPlayer;
                 if (p != null) QuickStackService.Execute(p);
             });
 
-            CreateButton(bar.transform, templateBtn, "RestockBtn", "Restock", new Vector2(68f, 0f), 72f, font, () =>
+            CreateIconButton(bar.transform, templateBtn, "RestockBtn", icons[1], "Restock (Ctrl+E)", new Vector2(38f, 0f), () =>
             {
                 Player p = Player.m_localPlayer;
                 if (p != null) RestockService.Execute(p);
             });
 
-            _lockBtnLabel = CreateButton(bar.transform, templateBtn, "LockBtn", "Lock", new Vector2(144f, 0f), 66f, font, () =>
+            _lockBtnBg = CreateIconButton(bar.transform, templateBtn, "LockBtn", icons[2], "Lock Item Brush (Alt+Click)", new Vector2(76f, 0f), () =>
             {
                 _brushMode = _brushMode == 1 ? 0 : 1;
                 UpdateBrushLabels();
             });
 
-            _restockLockBtnLabel = CreateButton(bar.transform, templateBtn, "RestockLockBtn", "R-Lock", new Vector2(214f, 0f), 72f, font, () =>
+            _restockLockBtnBg = CreateIconButton(bar.transform, templateBtn, "RestockLockBtn", icons[3], "Restock-Lock Brush (Ctrl+Alt+Click)", new Vector2(114f, 0f), () =>
             {
                 _brushMode = _brushMode == 2 ? 0 : 2;
                 UpdateBrushLabels();
             });
 
-            _factoryLinkLabel = CreateButton(bar.transform, templateBtn, "LinkBtn", "Link", new Vector2(290f, 0f), 60f, font, () =>
+            CreateIconButton(bar.transform, templateBtn, "LinkBtn", icons[4], "Link Factory Chests", new Vector2(152f, 0f), () =>
             {
                 ToggleFactoryPopup(gui, font);
             });
-            Debug.Log("[SSF] EnsureButtons created SSF_Toolbar");
         }
 
         private static void ToggleFactoryPopup(InventoryGui gui, TMP_FontAsset font)
@@ -428,15 +500,15 @@ namespace SmartStorageAndFactories
                 _factoryPopup = new GameObject("SSF_FactoryPopup", typeof(RectTransform), typeof(Image));
                 _factoryPopup.transform.SetParent(gui.m_player, false);
                 var rt = _factoryPopup.GetComponent<RectTransform>();
-                rt.anchorMin = new Vector2(0f, 1f);
-                rt.anchorMax = new Vector2(0f, 1f);
-                rt.pivot = new Vector2(0f, 0f);
-                rt.anchoredPosition = new Vector2(8f, 36f);
-                rt.sizeDelta = new Vector2(350f, 30f);
+                rt.anchorMin = new Vector2(0f, 0f);
+                rt.anchorMax = new Vector2(0f, 0f);
+                rt.pivot = new Vector2(0f, 1f);
+                rt.anchoredPosition = new Vector2(8f, -42f);
+                rt.sizeDelta = new Vector2(280f, 30f);
                 _factoryPopup.GetComponent<Image>().color = new Color(0.10f, 0.09f, 0.08f, 0.94f);
                 GameObject templateBtn = gui.m_tabCraft != null ? gui.m_tabCraft.gameObject : null;
 
-                CreateButton(_factoryPopup.transform, templateBtn, "LinkInBtn", "Link In", new Vector2(4f, -2f), 108f, font, () =>
+                CreateTextButton(_factoryPopup.transform, templateBtn, "LinkInBtn", "Link In", new Vector2(4f, -2f), 86f, font, () =>
                 {
                     if (_popupFactory != null)
                     {
@@ -444,7 +516,7 @@ namespace SmartStorageAndFactories
                         InventoryGui.instance?.Hide();
                     }
                 });
-                CreateButton(_factoryPopup.transform, templateBtn, "LinkOutBtn", "Link Out", new Vector2(118f, -2f), 112f, font, () =>
+                CreateTextButton(_factoryPopup.transform, templateBtn, "LinkOutBtn", "Link Out", new Vector2(96f, -2f), 90f, font, () =>
                 {
                     if (_popupFactory != null)
                     {
@@ -452,7 +524,7 @@ namespace SmartStorageAndFactories
                         InventoryGui.instance?.Hide();
                     }
                 });
-                CreateButton(_factoryPopup.transform, templateBtn, "AutoOutBtn", "Auto-Out", new Vector2(236f, -2f), 110f, font, () =>
+                CreateTextButton(_factoryPopup.transform, templateBtn, "AutoOutBtn", "Auto-Out", new Vector2(192f, -2f), 84f, font, () =>
                 {
                     if (_popupFactory != null)
                         FactoryLinkingManager.ToggleAutoOutput(_popupFactory, Player.m_localPlayer);
@@ -462,7 +534,56 @@ namespace SmartStorageAndFactories
             _factoryPopup.SetActive(true);
         }
 
-        private static TMP_Text CreateButton(Transform parent, GameObject templateBtn, string name, string label, Vector2 pos, float width, TMP_FontAsset font, Action onClick)
+        private static Image CreateIconButton(Transform parent, GameObject templateBtn, string name, Sprite iconSprite, string tooltip, Vector2 pos, Action onClick)
+        {
+            GameObject go;
+            if (templateBtn != null)
+            {
+                go = UnityEngine.Object.Instantiate(templateBtn, parent);
+                go.name = name;
+                go.SetActive(true);
+                var le = go.GetComponent<LayoutElement>();
+                if (le != null) UnityEngine.Object.Destroy(le);
+                var tip = go.GetComponent<UITooltip>();
+                if (tip != null) tip.m_text = tooltip;
+            }
+            else
+            {
+                go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button));
+                go.transform.SetParent(parent, false);
+                go.GetComponent<Image>().color = new Color(0.16f, 0.13f, 0.10f, 0.90f);
+            }
+
+            var rt = go.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0f, 1f);
+            rt.anchorMax = new Vector2(0f, 1f);
+            rt.pivot = new Vector2(0f, 1f);
+            rt.anchoredPosition = pos;
+            rt.sizeDelta = new Vector2(32f, 32f);
+
+            var btn = go.GetComponent<Button>();
+            btn.interactable = true;
+            btn.onClick = new Button.ButtonClickedEvent();
+            btn.onClick.AddListener(() => onClick());
+
+            TMP_Text tmp = go.GetComponentInChildren<TMP_Text>(true);
+            if (tmp != null) tmp.gameObject.SetActive(false);
+
+            var iconGo = new GameObject("Icon", typeof(RectTransform), typeof(Image));
+            iconGo.transform.SetParent(go.transform, false);
+            var irt = iconGo.GetComponent<RectTransform>();
+            irt.anchorMin = Vector2.zero;
+            irt.anchorMax = Vector2.one;
+            irt.offsetMin = new Vector2(4f, 4f);
+            irt.offsetMax = new Vector2(-4f, -4f);
+            var iconImg = iconGo.GetComponent<Image>();
+            iconImg.sprite = iconSprite;
+            iconImg.raycastTarget = false;
+
+            return go.GetComponent<Image>();
+        }
+
+        private static TMP_Text CreateTextButton(Transform parent, GameObject templateBtn, string name, string label, Vector2 pos, float width, TMP_FontAsset font, Action onClick)
         {
             GameObject go;
             if (templateBtn != null)
