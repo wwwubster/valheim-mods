@@ -432,11 +432,11 @@ namespace SmartStorageAndFactories
             _toolbar = bar;
             bar.transform.SetParent(gui.m_player, false);
             var barRt = bar.GetComponent<RectTransform>();
-            barRt.anchorMin = new Vector2(0f, 0f);
-            barRt.anchorMax = new Vector2(0f, 0f);
-            barRt.pivot = new Vector2(0f, 1f);
-            barRt.anchoredPosition = new Vector2(8f, -4f);
-            barRt.sizeDelta = new Vector2(210f, 34f);
+            barRt.anchorMin = new Vector2(1f, 0f);
+            barRt.anchorMax = new Vector2(1f, 0f);
+            barRt.pivot = new Vector2(1f, 1f);
+            barRt.anchoredPosition = new Vector2(-8f, -4f);
+            barRt.sizeDelta = new Vector2(256f, 48f);
             barRt.SetAsLastSibling();
 
             TMP_FontAsset font = null;
@@ -453,25 +453,25 @@ namespace SmartStorageAndFactories
                 if (p != null) QuickStackService.Execute(p);
             });
 
-            CreateIconButton(bar.transform, templateBtn, "RestockBtn", icons[1], "Restock (Ctrl+E)", new Vector2(38f, 0f), () =>
+            CreateIconButton(bar.transform, templateBtn, "RestockBtn", icons[1], "Restock (Ctrl+E)", new Vector2(52f, 0f), () =>
             {
                 Player p = Player.m_localPlayer;
                 if (p != null) RestockService.Execute(p);
             });
 
-            _lockBtnBg = CreateIconButton(bar.transform, templateBtn, "LockBtn", icons[2], "Lock Item Brush (Alt+Click)", new Vector2(76f, 0f), () =>
+            _lockBtnBg = CreateIconButton(bar.transform, templateBtn, "LockBtn", icons[2], "Lock Item Brush (Alt+Click)", new Vector2(104f, 0f), () =>
             {
                 _brushMode = _brushMode == 1 ? 0 : 1;
                 UpdateBrushLabels();
             });
 
-            _restockLockBtnBg = CreateIconButton(bar.transform, templateBtn, "RestockLockBtn", icons[3], "Restock-Lock Brush (Ctrl+Alt+Click)", new Vector2(114f, 0f), () =>
+            _restockLockBtnBg = CreateIconButton(bar.transform, templateBtn, "RestockLockBtn", icons[3], "Restock-Lock Brush (Ctrl+Alt+Click)", new Vector2(156f, 0f), () =>
             {
                 _brushMode = _brushMode == 2 ? 0 : 2;
                 UpdateBrushLabels();
             });
 
-            CreateIconButton(bar.transform, templateBtn, "LinkBtn", icons[4], "Link Factory Chests", new Vector2(152f, 0f), () =>
+            CreateIconButton(bar.transform, templateBtn, "LinkBtn", icons[4], "Link Factory Chests", new Vector2(208f, 0f), () =>
             {
                 ToggleFactoryPopup(gui, font);
             });
@@ -500,11 +500,11 @@ namespace SmartStorageAndFactories
                 _factoryPopup = new GameObject("SSF_FactoryPopup", typeof(RectTransform), typeof(Image));
                 _factoryPopup.transform.SetParent(gui.m_player, false);
                 var rt = _factoryPopup.GetComponent<RectTransform>();
-                rt.anchorMin = new Vector2(0f, 0f);
-                rt.anchorMax = new Vector2(0f, 0f);
-                rt.pivot = new Vector2(0f, 1f);
-                rt.anchoredPosition = new Vector2(8f, -42f);
-                rt.sizeDelta = new Vector2(280f, 30f);
+                rt.anchorMin = new Vector2(1f, 0f);
+                rt.anchorMax = new Vector2(1f, 0f);
+                rt.pivot = new Vector2(1f, 1f);
+                rt.anchoredPosition = new Vector2(-8f, -54f);
+                rt.sizeDelta = new Vector2(280f, 32f);
                 _factoryPopup.GetComponent<Image>().color = new Color(0.10f, 0.09f, 0.08f, 0.94f);
                 GameObject templateBtn = gui.m_tabCraft != null ? gui.m_tabCraft.gameObject : null;
 
@@ -559,7 +559,7 @@ namespace SmartStorageAndFactories
             rt.anchorMax = new Vector2(0f, 1f);
             rt.pivot = new Vector2(0f, 1f);
             rt.anchoredPosition = pos;
-            rt.sizeDelta = new Vector2(32f, 32f);
+            rt.sizeDelta = new Vector2(46f, 46f);
 
             var btn = go.GetComponent<Button>();
             btn.interactable = true;

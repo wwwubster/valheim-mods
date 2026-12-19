@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.5
+- Moved the inventory icon toolbar to the bottom-right corner and enlarged buttons to `46x46` for easier mouse and VR clicking.
+- Shortened the factory link mode prompt to `Link In: [E] Chest` / `Link Out: [E] Chest`.
+- Updated `ssf_craft_from_chests`, `ssf_quickstack_restock`, `ssf_factory_linking`, and `ssf_beehive_sap_animal` GIFs (Beehive now shows the native `vfx_ExtensionConnection` dotted sparkle trail).
+
 ## 1.0.4
 - Updated icon to match the borderless flat geometric theme of the other mods (`BaseAndCraftingQoL`, `GameplayAndCombatQoL`, `MapAndMarkers`, `ServerTreeRegrowth`).
 

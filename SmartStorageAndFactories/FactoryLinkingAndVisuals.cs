@@ -81,9 +81,8 @@ namespace SmartStorageAndFactories
             _linkingFactory = factoryNView;
             _linkingFactoryName = factoryName;
             _linkMode = mode;
-            string kind = mode == LinkModeKind.Input ? "Input" : "Output";
-            player?.Message(MessageHud.MessageType.Center,
-                $"Link {kind}: [E] on chest (factory or [Esc] to finish)");
+            string kind = mode == LinkModeKind.Input ? "In" : "Out";
+            player?.Message(MessageHud.MessageType.Center, $"Link {kind}: [E] Chest");
             RefreshVisualsNow(_linkingFactory);
         }
 
@@ -310,9 +309,8 @@ namespace SmartStorageAndFactories
                 _linkingFactory = hoverFactory;
                 _linkingFactoryName = GetFactoryDisplayName(hover);
                 _linkMode = mode;
-                string kind = mode == LinkModeKind.Input ? "Input" : "Output";
-                player.Message(MessageHud.MessageType.Center,
-                    $"Link {kind}: [E] on chest (factory or [Esc] to finish)");
+                string kind = mode == LinkModeKind.Input ? "In" : "Out";
+                player.Message(MessageHud.MessageType.Center, $"Link {kind}: [E] Chest");
                 RefreshVisualsNow(_linkingFactory);
             }
             else if (IsLinking)
