@@ -293,6 +293,20 @@ namespace SmartStorageAndFactories
             return _dotSprite;
         }
 
+        private static GameObject _toolbar;
+
+        [HarmonyPatch(typeof(InventoryGui), "Update")]
+        private static class InventoryGuiUpdatePatch
+        {
+            private static void Postfix(InventoryGui __instance)
+            {
+                if (_toolbar != null || __instance == null || __instance.m_player == null)
+                    return;
+
+                EnsureButtons(__instance);
+            }
+        }
+
         [HarmonyPatch(typeof(InventoryGui), "Awake")]
         private static class InventoryGuiAwakePatch
         {
@@ -343,6 +357,7 @@ namespace SmartStorageAndFactories
                 return;
 
             var bar = new GameObject("SSF_Toolbar", typeof(RectTransform));
+            _toolbar = bar;
             bar.transform.SetParent(gui.m_player, false);
             var barRt = bar.GetComponent<RectTransform>();
             barRt.anchorMin = new Vector2(0f, 1f);
@@ -350,40 +365,44 @@ namespace SmartStorageAndFactories
             barRt.pivot = new Vector2(0f, 0f);
             barRt.anchoredPosition = new Vector2(8f, 4f);
             barRt.sizeDelta = new Vector2(360f, 28f);
+            barRt.SetAsLastSibling();
 
             TMP_FontAsset font = null;
             TMP_Text templateTxt = gui.m_player.GetComponentInChildren<TMP_Text>(true);
             if (templateTxt != null)
                 font = templateTxt.font;
 
-            CreateButton(bar.transform, "StockBtn", "Stock", new Vector2(0f, 0f), 64f, font, () =>
+            GameObject templateBtn = gui.m_tabCraft != null ? gui.m_tabCraft.gameObject : null;
+
+            CreateButton(bar.transform, templateBtn, "StockBtn", "Stock", new Vector2(0f, 0f), 64f, font, () =>
             {
                 Player p = Player.m_localPlayer;
                 if (p != null) QuickStackService.Execute(p);
             });
 
-            CreateButton(bar.transform, "RestockBtn", "Restock", new Vector2(68f, 0f), 72f, font, () =>
+            CreateButton(bar.transform, templateBtn, "RestockBtn", "Restock", new Vector2(68f, 0f), 72f, font, () =>
             {
                 Player p = Player.m_localPlayer;
                 if (p != null) RestockService.Execute(p);
             });
 
-            _lockBtnLabel = CreateButton(bar.transform, "LockBtn", "Lock", new Vector2(144f, 0f), 66f, font, () =>
+            _lockBtnLabel = CreateButton(bar.transform, templateBtn, "LockBtn", "Lock", new Vector2(144f, 0f), 66f, font, () =>
             {
                 _brushMode = _brushMode == 1 ? 0 : 1;
                 UpdateBrushLabels();
             });
 
-            _restockLockBtnLabel = CreateButton(bar.transform, "RestockLockBtn", "R-Lock", new Vector2(214f, 0f), 72f, font, () =>
+            _restockLockBtnLabel = CreateButton(bar.transform, templateBtn, "RestockLockBtn", "R-Lock", new Vector2(214f, 0f), 72f, font, () =>
             {
                 _brushMode = _brushMode == 2 ? 0 : 2;
                 UpdateBrushLabels();
             });
 
-            _factoryLinkLabel = CreateButton(bar.transform, "LinkBtn", "Link", new Vector2(290f, 0f), 60f, font, () =>
+            _factoryLinkLabel = CreateButton(bar.transform, templateBtn, "LinkBtn", "Link", new Vector2(290f, 0f), 60f, font, () =>
             {
                 ToggleFactoryPopup(gui, font);
             });
+            Debug.Log("[SSF] EnsureButtons created SSF_Toolbar");
         }
 
         private static void ToggleFactoryPopup(InventoryGui gui, TMP_FontAsset font)
@@ -415,8 +434,9 @@ namespace SmartStorageAndFactories
                 rt.anchoredPosition = new Vector2(8f, 36f);
                 rt.sizeDelta = new Vector2(350f, 30f);
                 _factoryPopup.GetComponent<Image>().color = new Color(0.10f, 0.09f, 0.08f, 0.94f);
+                GameObject templateBtn = gui.m_tabCraft != null ? gui.m_tabCraft.gameObject : null;
 
-                CreateButton(_factoryPopup.transform, "LinkInBtn", "Link In", new Vector2(4f, -2f), 108f, font, () =>
+                CreateButton(_factoryPopup.transform, templateBtn, "LinkInBtn", "Link In", new Vector2(4f, -2f), 108f, font, () =>
                 {
                     if (_popupFactory != null)
                     {
@@ -424,7 +444,7 @@ namespace SmartStorageAndFactories
                         InventoryGui.instance?.Hide();
                     }
                 });
-                CreateButton(_factoryPopup.transform, "LinkOutBtn", "Link Out", new Vector2(118f, -2f), 112f, font, () =>
+                CreateButton(_factoryPopup.transform, templateBtn, "LinkOutBtn", "Link Out", new Vector2(118f, -2f), 112f, font, () =>
                 {
                     if (_popupFactory != null)
                     {
@@ -432,7 +452,7 @@ namespace SmartStorageAndFactories
                         InventoryGui.instance?.Hide();
                     }
                 });
-                CreateButton(_factoryPopup.transform, "AutoOutBtn", "Auto-Out", new Vector2(236f, -2f), 110f, font, () =>
+                CreateButton(_factoryPopup.transform, templateBtn, "AutoOutBtn", "Auto-Out", new Vector2(236f, -2f), 110f, font, () =>
                 {
                     if (_popupFactory != null)
                         FactoryLinkingManager.ToggleAutoOutput(_popupFactory, Player.m_localPlayer);
@@ -442,10 +462,26 @@ namespace SmartStorageAndFactories
             _factoryPopup.SetActive(true);
         }
 
-        private static TMP_Text CreateButton(Transform parent, string name, string label, Vector2 pos, float width, TMP_FontAsset font, Action onClick)
+        private static TMP_Text CreateButton(Transform parent, GameObject templateBtn, string name, string label, Vector2 pos, float width, TMP_FontAsset font, Action onClick)
         {
-            var go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button));
-            go.transform.SetParent(parent, false);
+            GameObject go;
+            if (templateBtn != null)
+            {
+                go = UnityEngine.Object.Instantiate(templateBtn, parent);
+                go.name = name;
+                go.SetActive(true);
+                var le = go.GetComponent<LayoutElement>();
+                if (le != null) UnityEngine.Object.Destroy(le);
+                var tip = go.GetComponent<UITooltip>();
+                if (tip != null) UnityEngine.Object.Destroy(tip);
+            }
+            else
+            {
+                go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button));
+                go.transform.SetParent(parent, false);
+                go.GetComponent<Image>().color = new Color(0.16f, 0.13f, 0.10f, 0.90f);
+            }
+
             var rt = go.GetComponent<RectTransform>();
             rt.anchorMin = new Vector2(0f, 1f);
             rt.anchorMax = new Vector2(0f, 1f);
@@ -453,26 +489,23 @@ namespace SmartStorageAndFactories
             rt.anchoredPosition = pos;
             rt.sizeDelta = new Vector2(width, 26f);
 
-            var img = go.GetComponent<Image>();
-            img.color = new Color(0.16f, 0.13f, 0.10f, 0.90f);
-
             var btn = go.GetComponent<Button>();
-            var colors = btn.colors;
-            colors.normalColor = new Color(0.16f, 0.13f, 0.10f, 0.90f);
-            colors.highlightedColor = new Color(0.32f, 0.25f, 0.18f, 0.95f);
-            colors.pressedColor = new Color(0.45f, 0.34f, 0.22f, 1f);
-            btn.colors = colors;
+            btn.interactable = true;
+            btn.onClick = new Button.ButtonClickedEvent();
             btn.onClick.AddListener(() => onClick());
 
-            var txtGo = new GameObject("Text", typeof(RectTransform), typeof(TextMeshProUGUI));
-            txtGo.transform.SetParent(go.transform, false);
-            var txtRt = txtGo.GetComponent<RectTransform>();
-            txtRt.anchorMin = Vector2.zero;
-            txtRt.anchorMax = Vector2.one;
-            txtRt.offsetMin = Vector2.zero;
-            txtRt.offsetMax = Vector2.zero;
-
-            var tmp = txtGo.GetComponent<TextMeshProUGUI>();
+            TMP_Text tmp = go.GetComponentInChildren<TMP_Text>(true);
+            if (tmp == null)
+            {
+                var txtGo = new GameObject("Text", typeof(RectTransform), typeof(TextMeshProUGUI));
+                txtGo.transform.SetParent(go.transform, false);
+                var txtRt = txtGo.GetComponent<RectTransform>();
+                txtRt.anchorMin = Vector2.zero;
+                txtRt.anchorMax = Vector2.one;
+                txtRt.offsetMin = Vector2.zero;
+                txtRt.offsetMax = Vector2.zero;
+                tmp = txtGo.GetComponent<TextMeshProUGUI>();
+            }
             if (font != null) tmp.font = font;
             tmp.text = label;
             tmp.fontSize = 13f;

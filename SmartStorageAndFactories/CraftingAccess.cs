@@ -198,7 +198,7 @@ namespace SmartStorageAndFactories
         [HarmonyPatch(typeof(InventoryGui), "SetupRequirement")]
         private static class SetupRequirementPatch
         {
-            private static void Postfix(Transform elementRoot, Piece.Requirement req, Player player, bool allowed, int quality, int craftMultiplier)
+            private static void Postfix(Transform elementRoot, Piece.Requirement req, Player player, bool craft, int quality, int craftMultiplier)
             {
                 if (!SmartStoragePlugin.CraftFromChestsEnabled.Value || !SmartStoragePlugin.ShowRequirementChestCount.Value)
                     return;
@@ -217,6 +217,35 @@ namespace SmartStorageAndFactories
                 int totalHave = player.GetInventory().CountItems(itemName, -1, true);
                 int required = req.GetAmount(quality) * craftMultiplier;
                 text.text = $"{totalHave}/{required}";
+            }
+        }
+
+        [HarmonyPatch(typeof(InventoryGui), "RepairOneItem")]
+        private static class RepairAllPatch
+        {
+            private static bool Prefix(InventoryGui __instance)
+            {
+                if (!SmartStoragePlugin.RepairAllEnabled.Value || Player.m_localPlayer == null)
+                    return true;
+
+                Player p = Player.m_localPlayer;
+                CraftingStation station = p.GetCurrentCraftingStation();
+                if ((station == null && !p.NoCostCheat()) || (station != null && !station.CheckUsable(p, false)))
+                    return true;
+
+                var worn = new List<ItemDrop.ItemData>();
+                p.GetInventory().GetWornItems(worn);
+                foreach (ItemDrop.ItemData item in worn)
+                {
+                    if (!__instance.CanRepair(item))
+                        continue;
+
+                    p.RaiseSkill(Skills.SkillType.Crafting, 1f - item.m_durability / item.GetMaxDurability());
+                    item.m_durability = item.GetMaxDurability();
+                    if (station != null)
+                        station.m_repairItemDoneEffects.Create(station.transform.position, Quaternion.identity);
+                }
+                return false;
             }
         }
     }

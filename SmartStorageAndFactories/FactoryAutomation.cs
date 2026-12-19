@@ -546,7 +546,7 @@ namespace SmartStorageAndFactories
                     return;
 
                 Character ch = __instance.GetComponent<Character>();
-                if (ch == null || !ch.IsTamed())
+                if (ch == null || (!ch.IsTamed() && ch.GetComponent<Tameable>() == null))
                     return;
 
                 Player player = Player.m_localPlayer;

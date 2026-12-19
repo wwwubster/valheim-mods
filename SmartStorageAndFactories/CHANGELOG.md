@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.1
+- Native `StationExtension` dotted particle trails (Cyan Input, Amber-Gold Output).
+- Visible VR inventory toolbar (`Stock`, `Restock`, `Lock`, `R-Lock`, `Link`) + `Repair-All` + `Tameable` animal feeding.
+- Fixed `SetupRequirement` Harmony parameter name (`craft`) so requirement counts (`have/required`) display properly.
+- New smooth 256x256 icon, full zero-context README overview, and 4 feature demo GIFs.
+
 ## 1.0.0
 - Initial release of Smart Storage And Factories.
 - Atomic crafting/building from chests with fresh ZDO claim-and-re-lookup.

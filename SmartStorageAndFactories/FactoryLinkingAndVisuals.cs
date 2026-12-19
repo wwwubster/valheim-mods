@@ -83,7 +83,7 @@ namespace SmartStorageAndFactories
             _linkMode = mode;
             string kind = mode == LinkModeKind.Input ? "Input" : "Output";
             player?.Message(MessageHud.MessageType.Center,
-                $"Linking {kind} for {factoryName} — interact with a chest to toggle (interact with factory or [Esc] to finish)");
+                $"Link {kind}: [E] on chest (factory or [Esc] to finish)");
             RefreshVisualsNow(_linkingFactory);
         }
 
@@ -312,7 +312,7 @@ namespace SmartStorageAndFactories
                 _linkMode = mode;
                 string kind = mode == LinkModeKind.Input ? "Input" : "Output";
                 player.Message(MessageHud.MessageType.Center,
-                    $"Linking {kind} for {_linkingFactoryName} — look at a chest & press [E] ([Esc] to finish)");
+                    $"Link {kind}: [E] on chest (factory or [Esc] to finish)");
                 RefreshVisualsNow(_linkingFactory);
             }
             else if (IsLinking)
@@ -366,42 +366,95 @@ namespace SmartStorageAndFactories
             SpawnLinkDots(factoryPos, outIds, OutputColor, 0.14f);
         }
 
+        private static GameObject _connectionPrefab;
+
+        private static GameObject GetConnectionPrefab()
+        {
+            if (_connectionPrefab != null)
+                return _connectionPrefab;
+
+            var allExt = Traverse.Create(typeof(StationExtension)).Field("m_allExtensions").GetValue<List<StationExtension>>();
+            if (allExt != null)
+            {
+                for (int i = 0; i < allExt.Count; i++)
+                {
+                    if (allExt[i] != null && allExt[i].m_connectionPrefab != null)
+                    {
+                        _connectionPrefab = allExt[i].m_connectionPrefab;
+                        return _connectionPrefab;
+                    }
+                }
+            }
+
+            if (ZNetScene.instance != null)
+            {
+                foreach (string name in new[] { "piece_choppingblock", "piece_tanningrack", "piece_forge_ext1", "piece_cauldron_ext1_spice" })
+                {
+                    GameObject pf = ZNetScene.instance.GetPrefab(name);
+                    var ext = pf != null ? pf.GetComponent<StationExtension>() : null;
+                    if (ext != null && ext.m_connectionPrefab != null)
+                    {
+                        _connectionPrefab = ext.m_connectionPrefab;
+                        return _connectionPrefab;
+                    }
+                }
+            }
+            return null;
+        }
+
         private static void SpawnLinkDots(Vector3 factoryPos, List<ZDOID> ids, Color color, float heightOffset)
         {
+            GameObject prefab = GetConnectionPrefab();
+            bool isInput = heightOffset == 0f;
+
             for (int i = 0; i < ids.Count; i++)
             {
                 GameObject chestGo = ZNetScene.instance.FindInstance(ids[i]);
                 if (chestGo == null) continue;
 
-                Vector3 chestPos = chestGo.transform.position + Vector3.up * (0.95f + heightOffset);
+                Vector3 chestPos = chestGo.transform.position + Vector3.up * (0.65f + heightOffset);
+                Vector3 fromPos = isInput ? chestPos : factoryPos;
+                Vector3 toPos = isInput ? factoryPos : chestPos;
+                Vector3 delta = toPos - fromPos;
+                float dist = delta.magnitude;
+                if (dist < 0.05f) continue;
 
-                // Glowing dot marker over linked chest (crafting-upgrade-style orb)
-                GameObject dot = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                UnityEngine.Object.Destroy(dot.GetComponent<Collider>());
-                dot.transform.position = chestPos;
-                dot.transform.localScale = Vector3.one * 0.20f;
-                var mr = dot.GetComponent<MeshRenderer>();
-                mr.sharedMaterial = GetLineMaterial();
-                mr.material.color = color;
-                _activeVisuals.Add(dot);
-
-                // Curved connecting line from factory to chest
-                var lineGo = new GameObject("SSF_LinkLine");
-                var lr = lineGo.AddComponent<LineRenderer>();
-                lr.sharedMaterial = GetLineMaterial();
-                lr.startColor = color;
-                lr.endColor = color;
-                lr.startWidth = 0.035f;
-                lr.endWidth = 0.035f;
-                lr.positionCount = 9;
-                for (int p = 0; p < 9; p++)
+                if (prefab != null)
                 {
-                    float t = p / 8f;
-                    Vector3 pt = Vector3.Lerp(factoryPos, chestPos, t);
-                    pt.y += Mathf.Sin(t * Mathf.PI) * 0.45f;
-                    lr.SetPosition(p, pt);
+                    GameObject conn = UnityEngine.Object.Instantiate(prefab, fromPos, Quaternion.LookRotation(delta.normalized));
+                    conn.transform.localScale = new Vector3(1f, 1f, dist);
+
+                    foreach (var ps in conn.GetComponentsInChildren<ParticleSystem>(true))
+                    {
+                        var main = ps.main;
+                        main.startColor = new ParticleSystem.MinMaxGradient(color);
+                    }
+                    foreach (var r in conn.GetComponentsInChildren<Renderer>(true))
+                    {
+                        if (r.material != null)
+                        {
+                            if (r.material.HasProperty("_Color")) r.material.color = color;
+                            if (r.material.HasProperty("_TintColor")) r.material.SetColor("_TintColor", color);
+                            if (r.material.HasProperty("_EmissionColor")) r.material.SetColor("_EmissionColor", color * 1.5f);
+                        }
+                    }
+                    _activeVisuals.Add(conn);
                 }
-                _activeVisuals.Add(lineGo);
+                else
+                {
+                    // Fallback if no StationExtension prefab is loaded yet
+                    var lineGo = new GameObject("SSF_LinkLine");
+                    var lr = lineGo.AddComponent<LineRenderer>();
+                    lr.sharedMaterial = GetLineMaterial();
+                    lr.startColor = color;
+                    lr.endColor = color;
+                    lr.startWidth = 0.03f;
+                    lr.endWidth = 0.03f;
+                    lr.positionCount = 2;
+                    lr.SetPosition(0, fromPos);
+                    lr.SetPosition(1, toPos);
+                    _activeVisuals.Add(lineGo);
+                }
             }
         }
 
