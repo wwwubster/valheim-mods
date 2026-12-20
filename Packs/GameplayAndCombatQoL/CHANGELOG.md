@@ -1,7 +1,9 @@
 # Changelog
 
 ## 1.0.37
-- Improved **Dodge Roll Fall Avoidance**: added **`AirDodgeStartHeight`** (default `0.75m`) so a buffered dodge roll animation can start slightly off the ground as you land instead of waiting for full ground contact.
+- Improved **Dodge Roll Fall Avoidance**:
+  - Added **`AirDodgeStartHeight`** (default `0.75m`) so a buffered dodge roll animation can start slightly off the ground as you land instead of waiting for full ground contact.
+  - Fall damage is now only avoided/reduced if you are **actually in a dodge roll** (`InDodge()` / `IsDodgeInvincible()`) when you hit the ground — landing normally with only a queued/buffered input still deals normal fall damage.
 
 ## 1.0.36
 - Replaced `auto_equip_shield.gif` with a clean, distraction-free open-Meadows capture (no unrelated stations, chat text, or foliage).

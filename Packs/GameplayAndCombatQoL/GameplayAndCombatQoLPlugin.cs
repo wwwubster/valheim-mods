@@ -1097,7 +1097,6 @@ namespace GameplayAndCombatQoL
         private static readonly FieldInfo QueuedDodgeDirField = AccessTools.Field(typeof(Player), "m_queuedDodgeDir");
         private static readonly FieldInfo MaxAirAltitudeField = AccessTools.Field(typeof(Character), "m_maxAirAltitude");
         private static readonly FieldInfo GroundRayMaskField = AccessTools.Field(typeof(Character), "m_groundRayMask");
-        private static float _airDodgeUntilRealtime;
         private static bool _forceGroundedForDodge;
         private static int _groundMask;
 
@@ -1220,7 +1219,6 @@ namespace GameplayAndCombatQoL
                 Vector3 d = dir.sqrMagnitude > 0.01f ? dir.normalized : player.transform.forward;
                 QueuedDodgeDirField.SetValue(player, d);
             }
-            _airDodgeUntilRealtime = Time.realtimeSinceStartup + bufferSeconds;
         }
 
         [HarmonyPatch(typeof(Character), nameof(Character.Damage))]
@@ -1237,8 +1235,7 @@ namespace GameplayAndCombatQoL
             }
 
             Player p = (Player)__instance;
-            float queued = QueuedDodgeTimerField != null ? (float)QueuedDodgeTimerField.GetValue(p) : 0f;
-            if (!p.InDodge() && !p.IsDodgeInvincible() && queued <= 0f && Time.realtimeSinceStartup > _airDodgeUntilRealtime)
+            if (!p.InDodge() && !p.IsDodgeInvincible())
                 return true;
 
             float noDamageHeight = Mathf.Max(4f, GameplayAndCombatQoLPlugin.DodgeFallNoDamageMaxHeight.Value);
