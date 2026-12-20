@@ -62,6 +62,7 @@ namespace GameplayAndCombatQoL
         internal static ConfigEntry<float> AirDodgeStartHeight;
         internal static ConfigEntry<float> DodgeFallNoDamageMaxHeight;
         internal static ConfigEntry<float> DodgeFallHighMultiplier;
+        internal static ConfigEntry<bool> SlopeDodgeStickEnabled;
 
         // 8. Staged Crossbow Reload
         internal static ConfigEntry<bool> StagedCrossbowReloadEnabled;
@@ -118,6 +119,7 @@ namespace GameplayAndCombatQoL
             AirDodgeStartHeight = Config.Bind("7_DodgeRollFallAvoidance", "AirDodgeStartHeight", 0.75f, "Allow starting the dodge roll animation when falling within this many meters above the ground.");
             DodgeFallNoDamageMaxHeight = Config.Bind("7_DodgeRollFallAvoidance", "NoDamageMaxHeight", 14.0f, "Fall height (m) up to which a landing dodge roll eliminates 100% of fall damage.");
             DodgeFallHighMultiplier = Config.Bind("7_DodgeRollFallAvoidance", "HighFallDamageMultiplier", 0.5f, "Damage multiplier cap for falls higher than NoDamageMaxHeight when dodge rolling.");
+            SlopeDodgeStickEnabled = Config.Bind("7_DodgeRollFallAvoidance", "SlopeDodgeStickEnabled", true, "Keep the player hugging the slope when dodge rolling down a hill or stairs instead of floating level.");
 
             StagedCrossbowReloadEnabled = Config.Bind("8_StagedCrossbowReload", "Enabled", true, "Save crossbow reload progress in ratchet stages so interrupting a reload (dodge, sprint, block, swap) resumes from the last reached stage.");
             CrossbowReloadStages = Config.Bind("8_StagedCrossbowReload", "Stages", 3, "Number of reload ratchet stages (2-6).");
@@ -1158,6 +1160,62 @@ namespace GameplayAndCombatQoL
         {
             _forceGroundedForDodge = false;
             return __exception;
+        }
+
+        [HarmonyPatch(typeof(Player), "UpdateDodge")]
+        [HarmonyPostfix]
+        private static void UpdateDodgePostfix(Player __instance)
+        {
+            if (!GameplayAndCombatQoLPlugin.SlopeDodgeStickEnabled.Value ||
+                __instance == null ||
+                __instance != Player.m_localPlayer ||
+                !__instance.InDodge() ||
+                __instance.IsOnGround() ||
+                __instance.IsSwimming() ||
+                __instance.IsDead() ||
+                __instance.IsSleeping() ||
+                __instance.IsAttached())
+            {
+                return;
+            }
+
+            Rigidbody body = __instance.GetComponent<Rigidbody>();
+            if (body == null)
+                return;
+
+            Vector3 vel = body.linearVelocity;
+            if (vel.y > 0.5f)
+                return;
+
+            const float rayOriginLift = 0.45f;
+            const float maxSlopeGap = 1.25f;
+            Vector3 origin = __instance.transform.position + Vector3.up * rayOriginLift;
+            if (!Physics.Raycast(origin, Vector3.down, out RaycastHit hit, maxSlopeGap + rayOriginLift, GetGroundMask(), QueryTriggerInteraction.Ignore))
+                return;
+
+            // Only follow walkable/rollable slopes, never vertical walls or cliff edges.
+            if (hit.normal.y < 0.45f)
+                return;
+
+            float gap = __instance.transform.position.y - hit.point.y;
+            if (gap <= 0.05f || gap > maxSlopeGap)
+                return;
+
+            // Compute desired downward speed both from slope projection and gap closure.
+            Vector3 horizVel = new Vector3(vel.x, 0f, vel.z);
+            float slopeDownY = 0f;
+            if (horizVel.sqrMagnitude > 0.25f && Vector3.Dot(horizVel, hit.normal) > 0f)
+            {
+                slopeDownY = -Vector3.ProjectOnPlane(horizVel, hit.normal).y;
+                if (slopeDownY < 0f) slopeDownY = 0f;
+            }
+
+            float targetDownSpeed = Mathf.Clamp(Mathf.Max(slopeDownY, gap * 10f), 2.5f, 10f);
+            if (vel.y > -targetDownSpeed)
+            {
+                vel.y = -targetDownSpeed;
+                body.linearVelocity = vel;
+            }
         }
 
         [HarmonyPatch(typeof(Character), nameof(Character.IsOnGround))]
