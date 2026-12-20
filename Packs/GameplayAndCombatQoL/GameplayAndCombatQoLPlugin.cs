@@ -2340,8 +2340,6 @@ namespace GameplayAndCombatQoL
                 if (elapsed >= maxAirTime || dist >= state.MaxRopeLength)
                 {
                     state.Failed = true;
-                    if (owner != null && owner == Player.m_localPlayer)
-                        owner.Message(MessageHud.MessageType.TopLeft, "Grapple line went slack!");
                     if (ZNetScene.instance != null)
                         ZNetScene.instance.Destroy(__instance.gameObject);
                     else

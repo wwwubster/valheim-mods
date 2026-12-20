@@ -48,6 +48,9 @@ Derived from project history so every feature ships cleanly end-to-end without s
    - Always work off **`dev`** in `wwwubster/vhvr-mod`. **Never** work on or push to `master` (it only mirrors upstream).
    - For `VHVR_Fork` Thunderstore updates, take the already-published GitHub release asset zip (`vX.Y.Z`), inject `packaging/README.md` from `dev` and the generated `CHANGELOG.md` via `scripts/prepare_thunderstore_upload.py`, and publish with `tcli publish --config-path packaging/thunderstore.toml --file <upload.zip>` (using `publish_all_7.find_token()`). Do not rebuild from source when the GitHub release zip already exists.
 
+9. **No Cheesy Things (Especially Text)**
+   - Keep UI, feedback, and messages grounded, minimal, and faithful to vanilla Valheim. Never add cheesy pop-up notifications, RPG flavor callouts, or exclamation-mark status lines (e.g. `"Grapple line went slack!"`). Let the physics, animation, sound, or native icon speak for itself unless a clear, concise functional readout is genuinely needed.
+
 ## Known Publish & Helper Scripts
 
 - **Scratch publish scripts** (never print or commit any token; all redact `tstore_*`):
