@@ -1075,6 +1075,20 @@ namespace SmartStorageAndFactories
             }
         }
 
+        [HarmonyPatch(typeof(CookingStation), "OnAddFuelSwitch")]
+        private static class CookingFuelLinkPatch
+        {
+            private static bool Prefix(CookingStation __instance, Humanoid user, ref bool __result)
+            {
+                if (__instance != null && FactoryLinkingManager.TryHandleFactoryInteractInLinkMode(__instance.m_nview, __instance.gameObject, user))
+                {
+                    __result = true;
+                    return false;
+                }
+                return true;
+            }
+        }
+
         [HarmonyPatch(typeof(Smelter), "OnHoverAddOre")]
         private static class SmelterHoverOrePatch
         {
