@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.24
+- Fixed **Auto Portal Pins** stale removals and missing remote portals:
+  - Rebuilt `PortalPinManager.SyncActivePortals()` to read **all portals world-wide** from `ZDOMan.instance.GetPortalList()` (overlaying loaded `TeleportWorld`s for instant local edits) and poll every `3s` — portals placed, renamed, or destroyed by other players anywhere on the map now sync automatically.
+  - Auto-portal pins now use **`save: false`** and prune any managed pin whose cluster no longer exists, preventing deleted portals from leaving zombie pins across sessions.
+
 ## 1.0.23
 - Fixed inaccurate player locations during long-distance teleports:
   - Added `ResolveLivePlayerPosition` using `ZDOMan.GetZDO(info.m_characterID).GetPosition()` (strictly respecting `m_publicPosition`) for instant, un-lagged positions in both **`MapQuickJump`** and **`Minimap.UpdatePlayerPins`** (snaps pin when drift `> 50m`).

@@ -22,7 +22,7 @@ namespace MapAndMarkers
     {
         public const string PluginGuid = "com.wwwubster.mapandmarkers";
         public const string PluginName = "Map And Markers QoL";
-        public const string PluginVersion = "1.0.23";
+        public const string PluginVersion = "1.0.24";
 
         // Map Text Toggle
         internal static ConfigEntry<bool> MapVisualsEnabled;
@@ -60,6 +60,7 @@ namespace MapAndMarkers
 
         private Harmony _harmony;
         private float _portalSyncTimer;
+        private float _portalWorldPollTimer;
         private float _shipUpdateTimer;
 
         private void Awake()
@@ -113,14 +114,24 @@ namespace MapAndMarkers
 
         private void Update()
         {
-            if (AutoPortalPinsEnabled.Value && PortalPatches.NeedsSync)
+            if (AutoPortalPinsEnabled.Value)
             {
-                _portalSyncTimer += Time.unscaledDeltaTime;
-                if (_portalSyncTimer >= 0.35f)
+                _portalWorldPollTimer += Time.unscaledDeltaTime;
+                if (_portalWorldPollTimer >= 3.0f)
                 {
-                    _portalSyncTimer = 0f;
-                    PortalPatches.NeedsSync = false;
-                    PortalPinManager.SyncActivePortals();
+                    _portalWorldPollTimer = 0f;
+                    PortalPatches.NeedsSync = true;
+                }
+
+                if (PortalPatches.NeedsSync)
+                {
+                    _portalSyncTimer += Time.unscaledDeltaTime;
+                    if (_portalSyncTimer >= 0.35f)
+                    {
+                        _portalSyncTimer = 0f;
+                        PortalPatches.NeedsSync = false;
+                        PortalPinManager.SyncActivePortals();
+                    }
                 }
             }
 
@@ -447,6 +458,12 @@ namespace MapAndMarkers
 
     internal static class PortalPinManager
     {
+        private struct PortalEntry
+        {
+            public Vector3 Pos;
+            public string Tag;
+        }
+
         private static readonly List<TeleportWorld> ActivePortals = new();
         private static readonly HashSet<Minimap.PinData> ManagedPins = new();
 
@@ -465,7 +482,7 @@ namespace MapAndMarkers
             Vector3 destroyedPos = portal.transform.position;
             ActivePortals.Remove(portal);
             RemovePinsNear(destroyedPos, Mathf.Max(4f, MapAndMarkersPlugin.PortalClusterRadius.Value));
-            SyncActivePortals();
+            PortalPatches.NeedsSync = true;
         }
 
         public static void SyncActivePortals()
@@ -475,63 +492,131 @@ namespace MapAndMarkers
                 return;
 
             ActivePortals.RemoveAll(p => p == null);
-            if (ActivePortals.Count == 0)
-                return;
 
-            float clusterDist = Mathf.Max(1f, MapAndMarkersPlugin.PortalClusterRadius.Value);
-            var visited = new bool[ActivePortals.Count];
-            var clusters = new List<List<TeleportWorld>>();
+            // Gather every portal in the entire world (including unloaded zones & portals placed by other players).
+            var portalMap = new Dictionary<ZDOID, PortalEntry>();
+            var portalsList = new List<PortalEntry>();
 
+            if (ZDOMan.instance != null)
+            {
+                List<ZDO> zdos = ZDOMan.instance.GetPortalList();
+                if (zdos != null)
+                {
+                    for (int i = 0; i < zdos.Count; i++)
+                    {
+                        ZDO zdo = zdos[i];
+                        if (zdo == null || !zdo.IsValid())
+                            continue;
+                        string tag = (zdo.GetString(ZDOVars.s_tag, string.Empty) ?? string.Empty).Trim();
+                        portalMap[zdo.m_uid] = new PortalEntry { Pos = zdo.GetPosition(), Tag = tag };
+                    }
+                }
+            }
+
+            // Overlay loaded TeleportWorld instances so immediate local tag edits reflect before ZDO sync.
             for (int i = 0; i < ActivePortals.Count; i++)
             {
+                TeleportWorld p = ActivePortals[i];
+                if (p == null) continue;
+                string tag = (p.GetText() ?? string.Empty).Trim();
+                ZNetView nv = p.GetComponent<ZNetView>();
+                if (nv != null && nv.IsValid())
+                    portalMap[nv.GetZDO().m_uid] = new PortalEntry { Pos = p.transform.position, Tag = tag };
+                else
+                    portalsList.Add(new PortalEntry { Pos = p.transform.position, Tag = tag });
+            }
+
+            foreach (var entry in portalMap.Values)
+                portalsList.Add(entry);
+
+            // Build clusters across all world portals.
+            float clusterDist = Mathf.Max(1f, MapAndMarkersPlugin.PortalClusterRadius.Value);
+            var visited = new bool[portalsList.Count];
+            var clusters = new List<List<PortalEntry>>();
+
+            for (int i = 0; i < portalsList.Count; i++)
+            {
                 if (visited[i]) continue;
-                var cluster = new List<TeleportWorld> { ActivePortals[i] };
+                var cluster = new List<PortalEntry> { portalsList[i] };
                 visited[i] = true;
 
                 for (int c = 0; c < cluster.Count; c++)
                 {
-                    Vector3 anchor = cluster[c].transform.position;
-                    for (int j = 0; j < ActivePortals.Count; j++)
+                    Vector3 anchor = cluster[c].Pos;
+                    for (int j = 0; j < portalsList.Count; j++)
                     {
-                        if (!visited[j] && Utils.DistanceXZ(anchor, ActivePortals[j].transform.position) <= clusterDist)
+                        if (!visited[j] && Utils.DistanceXZ(anchor, portalsList[j].Pos) <= clusterDist)
                         {
                             visited[j] = true;
-                            cluster.Add(ActivePortals[j]);
+                            cluster.Add(portalsList[j]);
                         }
                     }
                 }
                 clusters.Add(cluster);
             }
 
-            foreach (List<TeleportWorld> cluster in clusters)
+            var pins = MinimapReflection.PinsField.GetValue(minimap) as List<Minimap.PinData>;
+            var keptPins = new HashSet<Minimap.PinData>();
+            bool changed = false;
+
+            foreach (List<PortalEntry> cluster in clusters)
             {
                 Vector3 centroid = Vector3.zero;
-                var tags = new List<string>();
-                foreach (TeleportWorld p in cluster)
+                var tags = new List<string>(cluster.Count);
+                for (int i = 0; i < cluster.Count; i++)
                 {
-                    centroid += p.transform.position;
-                    string tag = (p.GetText() ?? string.Empty).Trim();
+                    centroid += cluster[i].Pos;
+                    string tag = cluster[i].Tag;
                     tags.Add(string.IsNullOrEmpty(tag) ? MapAndMarkersPlugin.UntaggedPortalLabel.Value : tag);
                 }
                 centroid /= cluster.Count;
 
                 string label = BuildClusterLabel(tags);
-                Minimap.PinData existing = FindMatchingClusterPin(minimap, cluster, centroid, clusterDist);
+                Minimap.PinData existing = FindMatchingClusterPin(pins, cluster, centroid, clusterDist);
                 if (existing != null && existing.m_name == label && Utils.DistanceXZ(existing.m_pos, centroid) <= 3f)
                 {
                     ManagedPins.Add(existing);
+                    keptPins.Add(existing);
                     continue;
                 }
 
-                foreach (TeleportWorld p in cluster)
-                    RemovePinsNear(p.transform.position, clusterDist);
+                for (int i = 0; i < cluster.Count; i++)
+                    RemovePinsNear(cluster[i].Pos, clusterDist);
+                RemovePinsNear(centroid, clusterDist);
 
-                Minimap.PinData added = minimap.AddPin(centroid, Minimap.PinType.Icon4, label, true, false);
+                // save: false prevents stale zombie pins from persisting in the map file across sessions.
+                Minimap.PinData added = minimap.AddPin(centroid, Minimap.PinType.Icon4, label, false, false);
                 if (added != null)
+                {
                     ManagedPins.Add(added);
+                    keptPins.Add(added);
+                    changed = true;
+                }
             }
 
-            MinimapReflection.UpdateRequiredField?.SetValue(minimap, true);
+            // Remove any managed pin whose portal/cluster no longer exists anywhere in the world.
+            if (ManagedPins.Count > 0)
+            {
+                var toRemove = new List<Minimap.PinData>();
+                foreach (Minimap.PinData pin in ManagedPins)
+                {
+                    if (!keptPins.Contains(pin))
+                        toRemove.Add(pin);
+                }
+                for (int i = 0; i < toRemove.Count; i++)
+                {
+                    Minimap.PinData dead = toRemove[i];
+                    ManagedPins.Remove(dead);
+                    if (dead != null && pins != null && pins.Contains(dead))
+                    {
+                        minimap.RemovePin(dead);
+                        changed = true;
+                    }
+                }
+            }
+
+            if (changed)
+                MinimapReflection.UpdateRequiredField?.SetValue(minimap, true);
         }
 
         private static string BuildClusterLabel(List<string> tags)
@@ -546,9 +631,9 @@ namespace MapAndMarkers
             return string.Format(MapAndMarkersPlugin.PortalHubLabelFormat.Value, tags.Count);
         }
 
-        private static Minimap.PinData FindMatchingClusterPin(Minimap minimap, List<TeleportWorld> cluster, Vector3 centroid, float clusterDist)
+        private static Minimap.PinData FindMatchingClusterPin(List<Minimap.PinData> pins, List<PortalEntry> cluster, Vector3 centroid, float clusterDist)
         {
-            if (MinimapReflection.PinsField.GetValue(minimap) is not List<Minimap.PinData> pins)
+            if (pins == null)
                 return null;
 
             Minimap.PinData match = null;
@@ -595,14 +680,14 @@ namespace MapAndMarkers
             }
         }
 
-        private static bool IsPinInCluster(Minimap.PinData pin, List<TeleportWorld> cluster, Vector3 centroid, float clusterDist)
+        private static bool IsPinInCluster(Minimap.PinData pin, List<PortalEntry> cluster, Vector3 centroid, float clusterDist)
         {
             if (Utils.DistanceXZ(pin.m_pos, centroid) <= clusterDist)
                 return true;
 
-            foreach (TeleportWorld p in cluster)
+            for (int i = 0; i < cluster.Count; i++)
             {
-                if (Utils.DistanceXZ(pin.m_pos, p.transform.position) <= 4f)
+                if (Utils.DistanceXZ(pin.m_pos, cluster[i].Pos) <= 4f)
                     return true;
             }
             return false;
