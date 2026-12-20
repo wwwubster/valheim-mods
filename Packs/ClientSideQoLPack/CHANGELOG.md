@@ -5,6 +5,7 @@
 - Updated `wwwubster-BaseAndCraftingQoL` to `1.0.27` (native default Valheim KeyHints visuals for `[H] Contents: ON/OFF`).
 - Updated `wwwubster-MapAndMarkers` to `1.0.22` (added compact `Jump: ▾` dropdown on the large map to center instantly on players and recent locations).
 - Updated `wwwubster-GameplayAndCombatQoL` to `1.0.40` (added **Stop, Drop, and Roll** to smother burning with age/damage variability, and **Wind-Blown Capes** driven by ambient wind + player movement with shelter dampening).
+- Added **`shudnal-ConfigurationManager`** (`1.1.28`) for in-game mod config editing (`F1`) — the most-downloaded active (non-deprecated) configuration manager on Thunderstore (`718k+` downloads).
 
 ## 1.0.58
 - Updated `wwwubster-SmartStorageAndFactories` to `1.0.21` (changed default `In` binding from `L` to `I`, added native bottom-right Valheim KeyHints tooltips with big key icons for factories, sped up Quick Stack with single-pass chest indexing, increased default `QuickStackRadius` to `40m`, enforced single Output chest per factory, added ZDO-synced chest-to-animal-type linking, and moved Repair All & Storage Hover Contents to `BaseAndCraftingQoL`).

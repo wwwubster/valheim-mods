@@ -15,6 +15,7 @@ A curated 100% client-side Valheim quality-of-life modpack combining `wwwubster`
 - **QuietPortals** (`Neobotics-QuietPortals`)
 - **SmartCraftStorage** (`Zellds-SmartCraftStorage`)
 - **EquipmentAndQuickSlots** (`RandyKnapp-EquipmentAndQuickSlots`)
+- **ConfigurationManager** (`shudnal-ConfigurationManager`, press `F1` to edit mod configs in-game)
 - **Dependencies**: `BepInExPack_Valheim`, `Jotunn`, `YamlDotNet`
 
 ## Demos
