@@ -380,15 +380,13 @@ namespace SmartStorageAndFactories
                         }
                         else if (k == 2 || k == 3)
                         {
-                            // Clean rounded padlock glyph
-                            float body = SdRoundBox(c - new Vector2(0, -14), new Vector2(30, 24), 8f);
-                            float keyhole = Mathf.Min((c - new Vector2(0, -10)).magnitude - 6f,
-                                SdSegment(c, new Vector2(0, -10), new Vector2(0, -24)) - 3.5f);
-                            d = Mathf.Max(body, -keyhole);
-
-                            float arcDist = Mathf.Abs((c - new Vector2(0, 12)).magnitude - 18f) - 5.5f;
+                            // Clean outlined padlock glyph (unified weight & brightness matching the other 4 icons)
+                            float outerBody = SdRoundBox(c - new Vector2(0, -14), new Vector2(28, 22), 7f);
+                            float bodyRing = Mathf.Abs(outerBody) - 4.8f;
+                            float keyhole = (c - new Vector2(0, -12)).magnitude - 5.5f;
+                            float arcDist = Mathf.Abs((c - new Vector2(0, 12)).magnitude - 17f) - 4.8f;
                             float shackle = c.y >= 6f ? arcDist : 100f;
-                            dDim = shackle;
+                            d = Mathf.Min(bodyRing, Mathf.Min(keyhole, shackle));
                         }
                         else if (k == 4)
                         {
@@ -404,13 +402,15 @@ namespace SmartStorageAndFactories
                         }
                         else
                         {
-                            // Clean dual horizontal sliders (Target Count)
-                            float t1 = SdSegment(c, new Vector2(-38, 18), new Vector2(38, 18)) - 4.5f;
-                            float t2 = SdSegment(c, new Vector2(-38, -18), new Vector2(38, -18)) - 4.5f;
-                            dDim = Mathf.Min(t1, t2);
-                            float k1 = (c - new Vector2(16, 18)).magnitude - 12f;
-                            float k2 = (c - new Vector2(-16, -18)).magnitude - 12f;
-                            d = Mathf.Min(k1, k2);
+                            // Clean bullseye / crosshair glyph matching the "Target" label
+                            float outerRing = Mathf.Abs(c.magnitude - 30f) - 4.8f;
+                            float centerDot = c.magnitude - 8.5f;
+                            float tN = SdSegment(c, new Vector2(0, 18), new Vector2(0, 40)) - 4.2f;
+                            float tS = SdSegment(c, new Vector2(0, -18), new Vector2(0, -40)) - 4.2f;
+                            float tE = SdSegment(c, new Vector2(18, 0), new Vector2(40, 0)) - 4.2f;
+                            float tW = SdSegment(c, new Vector2(-18, 0), new Vector2(-40, 0)) - 4.2f;
+                            dDim = Mathf.Min(Mathf.Min(tN, tS), Mathf.Min(tE, tW));
+                            d = Mathf.Min(outerRing, centerDot);
                         }
 
                         int idx = y * S + x;
@@ -468,7 +468,7 @@ namespace SmartStorageAndFactories
             barRt.anchorMin = new Vector2(1f, 0f);
             barRt.anchorMax = new Vector2(1f, 0f);
             barRt.pivot = new Vector2(1f, 1f);
-            barRt.anchoredPosition = new Vector2(-4f, -6f);
+            barRt.anchoredPosition = new Vector2(-4f, -12f);
             barRt.SetAsLastSibling();
         }
 
@@ -695,15 +695,19 @@ namespace SmartStorageAndFactories
             barRt.anchorMin = new Vector2(1f, 0f);
             barRt.anchorMax = new Vector2(1f, 0f);
             barRt.pivot = new Vector2(1f, 1f);
-            barRt.anchoredPosition = new Vector2(-4f, -6f);
+            barRt.anchoredPosition = new Vector2(-4f, -12f);
             barRt.sizeDelta = new Vector2(276f, SmartStoragePlugin.ShowToolbarButtonLabels.Value ? 70f : 56f);
             barRt.SetAsLastSibling();
             _toolbarOnContainer = false;
 
             TMP_FontAsset font = null;
-            TMP_Text templateTxt = gui.m_player.GetComponentInChildren<TMP_Text>(true);
-            if (templateTxt != null)
-                font = templateTxt.font;
+            if (gui.m_tabCraft != null)
+                font = gui.m_tabCraft.GetComponentInChildren<TMP_Text>(true)?.font;
+            if (font == null)
+            {
+                TMP_Text templateTxt = gui.GetComponentInChildren<TMP_Text>(true);
+                if (templateTxt != null) font = templateTxt.font;
+            }
             if (font != null)
                 _cachedFont = font;
 
@@ -861,7 +865,7 @@ namespace SmartStorageAndFactories
             ltxt.fontSize = 11f;
             ltxt.fontStyle = FontStyles.Bold;
             ltxt.alignment = TextAlignmentOptions.Top;
-            ltxt.color = new Color(0.95f, 0.86f, 0.64f, 1f);
+            ltxt.color = new Color(0.98f, 0.90f, 0.68f, 1f);
             ltxt.textWrappingMode = TextWrappingModes.NoWrap;
             ltxt.raycastTarget = false;
             ltxt.outlineWidth = 0.2f;

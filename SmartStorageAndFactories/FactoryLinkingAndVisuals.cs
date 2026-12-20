@@ -859,8 +859,8 @@ namespace SmartStorageAndFactories
             }
         }
 
-        [HarmonyPatch(typeof(Smelter), "OnAddWood")]
-        private static class SmelterWoodLinkPatch
+        [HarmonyPatch(typeof(Smelter), "OnAddFuel")]
+        private static class SmelterFuelLinkPatch
         {
             private static bool Prefix(Smelter __instance, Humanoid user, ref bool __result)
             {
