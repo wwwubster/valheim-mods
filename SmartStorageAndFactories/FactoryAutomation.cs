@@ -271,6 +271,75 @@ namespace SmartStorageAndFactories
         [HarmonyPatch(typeof(CookingStation), "UpdateCooking")]
         private static class CookingUpdatePatch
         {
+            private static void Prefix(CookingStation __instance)
+            {
+                if (!SmartStoragePlugin.GlobalAutoOutputEnabled.Value ||
+                    !SmartStoragePlugin.CookingStationAutoEnabled.Value ||
+                    __instance == null ||
+                    __instance.m_slots == null ||
+                    __instance.m_nview == null ||
+                    !__instance.m_nview.IsValid() ||
+                    !__instance.m_nview.IsOwner() ||
+                    !FactoryLinkingManager.IsAutoOutputEnabled(__instance.m_nview))
+                {
+                    return;
+                }
+
+                Player player = Player.m_localPlayer;
+                if (player == null || ZNetScene.instance == null)
+                    return;
+
+                // Only auto-harvest cooked items BEFORE UpdateCooking can burn them if an Output chest is linked.
+                var linkedOutputs = FactoryLinkingManager.GetLinkedIds(__instance.m_nview, false);
+                if (linkedOutputs.Count == 0)
+                    return;
+
+                for (int i = 0; i < __instance.m_slots.Length; i++)
+                {
+                    __instance.GetSlot(i, out string slotItem, out float cookedTime, out CookingStation.Status status, out _);
+                    if (string.IsNullOrEmpty(slotItem))
+                        continue;
+
+                    if (status == CookingStation.Status.Done)
+                    {
+                        GameObject donePrefab = ZNetScene.instance.GetPrefab(slotItem);
+                        if (donePrefab != null &&
+                            PushItemToChests(__instance.m_nview, __instance.transform.position,
+                                SmartStoragePlugin.FactoryChestRadius.Value, donePrefab, 1, player, out int pushed) &&
+                            pushed >= 1)
+                        {
+                            __instance.SetSlot(i, string.Empty, 0f, CookingStation.Status.NotDone, false, 0L);
+                        }
+                    }
+                    else if (status == CookingStation.Status.NotDone)
+                    {
+                        var conv = FindConversionByFromName(__instance, slotItem);
+                        if (conv != null && conv.m_to != null && cookedTime >= conv.m_cookTime)
+                        {
+                            if (PushItemToChests(__instance.m_nview, __instance.transform.position,
+                                    SmartStoragePlugin.FactoryChestRadius.Value, conv.m_to.gameObject, 1, player, out int pushed) &&
+                                pushed >= 1)
+                            {
+                                __instance.SetSlot(i, string.Empty, 0f, CookingStation.Status.NotDone, false, 0L);
+                            }
+                        }
+                    }
+                }
+            }
+
+            private static CookingStation.ItemConversion FindConversionByFromName(CookingStation cs, string fromPrefabName)
+            {
+                if (cs?.m_conversion == null || string.IsNullOrEmpty(fromPrefabName))
+                    return null;
+                for (int i = 0; i < cs.m_conversion.Count; i++)
+                {
+                    var conv = cs.m_conversion[i];
+                    if (conv?.m_from != null && conv.m_from.gameObject.name == fromPrefabName)
+                        return conv;
+                }
+                return null;
+            }
+
             private static void Postfix(CookingStation __instance)
             {
                 if (!SmartStoragePlugin.GlobalAutoInputEnabled.Value || !SmartStoragePlugin.CookingStationAutoEnabled.Value || __instance == null)
