@@ -18,6 +18,7 @@ namespace SmartStorageAndFactories
         private const string LinkInKey = "SSF_LinkIn";
         private const string LinkOutKey = "SSF_LinkOut";
         private const string AutoOutKey = "SSF_AutoOut";
+        private const string AnimalTypesKey = "SSF_AnimalTypes";
 
         private static readonly Color InputColor = new Color(0.30f, 0.79f, 0.94f, 0.95f);
         private static readonly Color OutputColor = new Color(1.00f, 0.72f, 0.05f, 0.95f);
@@ -486,6 +487,93 @@ namespace SmartStorageAndFactories
             return false;
         }
 
+        public static string GetAnimalTypeKey(Character ch)
+        {
+            if (ch == null) return string.Empty;
+            string prefab = Utils.GetPrefabName(ch.gameObject);
+            return string.IsNullOrEmpty(prefab) ? string.Empty : prefab.Trim();
+        }
+
+        public static List<string> GetLinkedAnimalTypes(Container chest)
+        {
+            var result = new List<string>();
+            if (chest == null || chest.m_nview == null || !chest.m_nview.IsValid())
+                return result;
+
+            string raw = chest.m_nview.GetZDO().GetString(AnimalTypesKey, string.Empty);
+            if (string.IsNullOrEmpty(raw))
+                return result;
+
+            foreach (string part in raw.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                string trimmed = part.Trim();
+                if (!string.IsNullOrEmpty(trimmed))
+                    result.Add(trimmed);
+            }
+            return result;
+        }
+
+        public static bool ChestLinksAnimalType(Container chest, string animalType)
+        {
+            if (chest == null || string.IsNullOrEmpty(animalType))
+                return false;
+            var list = GetLinkedAnimalTypes(chest);
+            for (int i = 0; i < list.Count; i++)
+            {
+                if (string.Equals(list[i], animalType, StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+            return false;
+        }
+
+        public static bool ToggleAnimalTypeLink(Container chest, Character animal, Player player)
+        {
+            if (chest == null || chest.m_nview == null || !chest.m_nview.IsValid() || animal == null)
+                return false;
+            string animalType = GetAnimalTypeKey(animal);
+            if (string.IsNullOrEmpty(animalType))
+                return false;
+            if (!ContainerAccess.TryClaimWriteAccess(chest.m_nview))
+                return false;
+
+            var list = GetLinkedAnimalTypes(chest);
+            bool removed = false;
+            for (int i = list.Count - 1; i >= 0; i--)
+            {
+                if (string.Equals(list[i], animalType, StringComparison.OrdinalIgnoreCase))
+                {
+                    list.RemoveAt(i);
+                    removed = true;
+                }
+            }
+            if (!removed)
+                list.Add(animalType);
+
+            chest.m_nview.GetZDO().Set(AnimalTypesKey, string.Join(",", list));
+            string display = !string.IsNullOrEmpty(animalType) ? animalType : animal.GetHoverName();
+            player?.Message(MessageHud.MessageType.Center,
+                removed ? $"Unlinked chest from {display}" : $"Linked chest to {display} (all {display}s)");
+            return true;
+        }
+
+        public static bool TryHandleAnimalInteractInLinkMode(Character animal, Humanoid user)
+        {
+            if (!IsLinking || animal == null || user != Player.m_localPlayer)
+                return false;
+
+            Player player = Player.m_localPlayer;
+            if (_quickSequenceMode && _linkMode == LinkModeKind.Output && _pendingInputChest != null)
+            {
+                if (ToggleAnimalTypeLink(_pendingInputChest, animal, player))
+                {
+                    string display = GetAnimalTypeKey(animal);
+                    FinishQuickSequence(player, $"Linked Chest -> {display}");
+                }
+                return true;
+            }
+            return false;
+        }
+
         public static string GetLinkHintActionLabel()
         {
             if (_quickSequenceMode)
@@ -493,7 +581,7 @@ namespace SmartStorageAndFactories
                 if (_linkMode == LinkModeKind.Input)
                     return "Pick Input";
                 if (_pendingInputChest != null)
-                    return "Pick Output Factory";
+                    return "Pick Factory / Animal";
                 if (_pendingInputFactory != null)
                     return "Pick Output Chest";
                 return "Pick Output";
@@ -543,6 +631,12 @@ namespace SmartStorageAndFactories
                     HandleLinkKey(player, hover, hoverFactory, LinkModeKind.Output);
                 else if (hoverFactory != null && Input.GetKeyDown(SmartStoragePlugin.ToggleAutoOutputKey.Value))
                     ToggleAutoOutput(hoverFactory, player);
+                else if (IsLinking && _quickSequenceMode && _linkMode == LinkModeKind.Output && _pendingInputChest != null && hover != null && ZInput.GetButtonDown("Use"))
+                {
+                    Character hoverChar = hover.GetComponentInParent<Character>();
+                    if (hoverChar != null && hoverChar != player && (hoverChar.IsTamed() || hoverChar.GetComponent<Tameable>() != null))
+                        TryHandleAnimalInteractInLinkMode(hoverChar, player);
+                }
             }
 
             ZNetView targetForVisuals = IsLinking ? _linkingFactory : hoverFactory;
@@ -612,7 +706,7 @@ namespace SmartStorageAndFactories
                     _pendingInputFactory = null;
                     _pendingInputName = "Chest";
                     _linkMode = LinkModeKind.Output;
-                    player?.Message(MessageHud.MessageType.Center, "From Chest -> [E] Output factory");
+                    player?.Message(MessageHud.MessageType.Center, "From Chest -> [E] Factory or Animal");
                     return true;
                 }
 
@@ -1051,6 +1145,106 @@ namespace SmartStorageAndFactories
                     ZNetView nview = Traverse.Create(__instance).Field("m_nview").GetValue<ZNetView>();
                     __result += FactoryLinkingManager.BuildHoverSuffix(nview);
                 }
+            }
+        }
+
+        [HarmonyPatch(typeof(Tameable), nameof(Tameable.Interact))]
+        private static class TameableLinkInteractPatch
+        {
+            private static bool Prefix(Tameable __instance, Humanoid user, bool alt, ref bool __result)
+            {
+                if (alt || __instance == null)
+                    return true;
+                Character ch = __instance.GetComponent<Character>();
+                if (FactoryLinkingManager.TryHandleAnimalInteractInLinkMode(ch, user))
+                {
+                    __result = true;
+                    return false;
+                }
+                return true;
+            }
+        }
+
+        private const string SummaryZdoKey = "SSF_Summary";
+        private const int MaxHoverPreviewItems = 4;
+
+        private static string BuildInventorySummary(Inventory inv)
+        {
+            if (inv == null)
+                return string.Empty;
+            var items = inv.GetAllItems();
+            if (items == null || items.Count == 0)
+                return string.Empty;
+
+            var totals = new Dictionary<string, int>(StringComparer.Ordinal);
+            for (int i = 0; i < items.Count; i++)
+            {
+                ItemDrop.ItemData item = items[i];
+                if (item == null || item.m_shared == null || item.m_stack <= 0)
+                    continue;
+                string rawName = item.m_shared.m_name;
+                string display = Localization.instance != null ? Localization.instance.Localize(rawName) : rawName;
+                if (totals.TryGetValue(display, out int prev))
+                    totals[display] = prev + item.m_stack;
+                else
+                    totals[display] = item.m_stack;
+            }
+
+            if (totals.Count == 0)
+                return string.Empty;
+
+            var sorted = new List<KeyValuePair<string, int>>(totals);
+            sorted.Sort((a, b) =>
+            {
+                int cmp = b.Value.CompareTo(a.Value);
+                return cmp != 0 ? cmp : string.Compare(a.Key, b.Key, StringComparison.OrdinalIgnoreCase);
+            });
+
+            int take = Math.Min(MaxHoverPreviewItems, sorted.Count);
+            var parts = new List<string>(take);
+            for (int i = 0; i < take; i++)
+                parts.Add($"{sorted[i].Key} {sorted[i].Value}");
+
+            string line = string.Join(" \u2022 ", parts);
+            int more = sorted.Count - take;
+            if (more > 0)
+                line += $" (+{more})";
+            return line;
+        }
+
+        [HarmonyPatch(typeof(Container), "Save")]
+        private static class ContainerSaveSummaryPatch
+        {
+            private static void Postfix(Container __instance)
+            {
+                if (__instance == null || __instance.m_nview == null || !__instance.m_nview.IsValid() || !__instance.m_nview.IsOwner())
+                    return;
+                string summary = BuildInventorySummary(__instance.GetInventory());
+                __instance.m_nview.GetZDO().Set(SummaryZdoKey, summary);
+            }
+        }
+
+        [HarmonyPatch(typeof(Container), nameof(Container.GetHoverText))]
+        private static class ContainerHoverPatch
+        {
+            private static void Postfix(Container __instance, ref string __result)
+            {
+                if (__instance == null)
+                    return;
+
+                if (SmartStoragePlugin.ShowContainerHoverContents.Value)
+                {
+                    string summary = BuildInventorySummary(__instance.GetInventory());
+                    if (string.IsNullOrEmpty(summary) && __instance.m_nview != null && __instance.m_nview.IsValid())
+                        summary = __instance.m_nview.GetZDO().GetString(SummaryZdoKey, string.Empty);
+
+                    if (!string.IsNullOrEmpty(summary))
+                        __result += $"\n<color=#E0E0E0>{summary}</color>";
+                }
+
+                var types = FactoryLinkingManager.GetLinkedAnimalTypes(__instance);
+                if (types.Count > 0)
+                    __result += $"\n<color=#4CC9F0>Feed: {string.Join(", ", types)}</color>";
             }
         }
     }

@@ -586,7 +586,6 @@ namespace SmartStorageAndFactories
             private static void Postfix(MonsterAI __instance)
             {
                 if (!SmartStoragePlugin.AnimalFeederEnabled.Value
-                    || !SmartStoragePlugin.AllowUnlinkedAutoFallback.Value
                     || __instance == null
                     || __instance.m_consumeTarget != null)
                     return;
@@ -599,9 +598,16 @@ namespace SmartStorageAndFactories
                 if (player == null)
                     return;
 
+                string animalType = FactoryLinkingManager.GetAnimalTypeKey(ch);
+                bool allowFallback = SmartStoragePlugin.AllowUnlinkedAutoFallback.Value;
+
                 var chests = ContainerAccess.Find(__instance.transform.position, SmartStoragePlugin.AnimalFeederRadius.Value, player);
                 for (int i = 0; i < chests.Count; i++)
                 {
+                    bool explicitlyLinked = FactoryLinkingManager.ChestLinksAnimalType(chests[i], animalType);
+                    if (!explicitlyLinked && !allowFallback)
+                        continue;
+
                     if (!HasEdibleUnlocked(__instance, chests[i].GetInventory()))
                         continue;
 

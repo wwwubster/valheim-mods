@@ -17,6 +17,7 @@ namespace SmartStorageAndFactories
         internal static ConfigEntry<float> CraftingChestRadius;
         internal static ConfigEntry<float> QuickStackRadius;
         internal static ConfigEntry<bool> ShowRequirementChestCount;
+        internal static ConfigEntry<bool> ShowContainerHoverContents;
 
         // 2. Hotkeys & Inventory UI
         internal static ConfigEntry<KeyboardShortcut> QuickStackShortcut;
@@ -59,6 +60,8 @@ namespace SmartStorageAndFactories
                 "Radius in meters for Quick Stack and Restock.");
             ShowRequirementChestCount = Config.Bind("1_CraftingAndStorage", "ShowRequirementChestCount", true,
                 "Show combined player + chest item count in crafting/build requirement text.");
+            ShowContainerHoverContents = Config.Bind("1_CraftingAndStorage", "ShowContainerHoverContents", true,
+                "Show a compact preview of the top 4 items inside chests, boat holds, and carts on hover (ZDO-cached for multiplayer).");
 
             QuickStackShortcut = Config.Bind("2_Hotkeys", "QuickStackShortcut", new KeyboardShortcut(KeyCode.E, KeyCode.LeftShift),
                 "Shortcut to quick-stack inventory items into nearby chests (default: Shift+E).");
