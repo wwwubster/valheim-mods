@@ -8,6 +8,7 @@ namespace SmartStorageAndFactories
     internal enum LinkModeKind
     {
         None,
+        SelectFactory,
         Input,
         Output
     }
@@ -31,7 +32,7 @@ namespace SmartStorageAndFactories
         private static ZNetView _lastVisualFactory;
         private static float _lastVisualRefresh;
 
-        public static bool IsLinking => _linkMode != LinkModeKind.None && _linkingFactory != null && _linkingFactory.IsValid();
+        public static bool IsLinking => _linkMode != LinkModeKind.None && (_linkMode == LinkModeKind.SelectFactory || (_linkingFactory != null && _linkingFactory.IsValid()));
 
         public static ZNetView GetFactoryNView(GameObject hoverGo)
         {
@@ -129,6 +130,16 @@ namespace SmartStorageAndFactories
             RefreshVisualsNow(_linkingFactory);
         }
 
+        public static void StartQuickLinkSequence(Player player)
+        {
+            _linkingFactory = null;
+            _linkingFactoryName = null;
+            _linkMode = LinkModeKind.SelectFactory;
+            _quickSequenceMode = true;
+            CleanupVisuals();
+            player?.Message(MessageHud.MessageType.Center, "Link: [E] Factory");
+        }
+
         public static void StartQuickLinkSequence(ZNetView factoryNView, string factoryName, Player player)
         {
             if (factoryNView == null || !factoryNView.IsValid()) return;
@@ -138,6 +149,39 @@ namespace SmartStorageAndFactories
             _quickSequenceMode = true;
             player?.Message(MessageHud.MessageType.Center, $"Link {factoryName} Input: [E] Chest");
             RefreshVisualsNow(_linkingFactory);
+        }
+
+        public static bool TryHandleFactoryInteractInLinkMode(ZNetView factoryNView, GameObject factoryGo, Humanoid user)
+        {
+            if (!IsLinking || factoryNView == null || !factoryNView.IsValid() || user != Player.m_localPlayer)
+                return false;
+
+            Player player = Player.m_localPlayer;
+            if (_linkMode == LinkModeKind.SelectFactory)
+            {
+                _linkingFactory = factoryNView;
+                _linkingFactoryName = GetFactoryDisplayName(factoryGo);
+                _linkMode = LinkModeKind.Input;
+                player?.Message(MessageHud.MessageType.Center, $"Link {_linkingFactoryName} Input: [E] Chest");
+                RefreshVisualsNow(_linkingFactory);
+                return true;
+            }
+
+            if (factoryNView == _linkingFactory)
+            {
+                if (_quickSequenceMode && _linkMode == LinkModeKind.Input)
+                {
+                    _linkMode = LinkModeKind.Output;
+                    player?.Message(MessageHud.MessageType.Center, $"Link {_linkingFactoryName} Output: [E] Chest");
+                    RefreshVisualsNow(_linkingFactory);
+                }
+                else
+                {
+                    CancelLinking(player);
+                }
+                return true;
+            }
+            return false;
         }
 
         public static LinkModeKind CurrentLinkMode => _linkMode;
@@ -469,6 +513,12 @@ namespace SmartStorageAndFactories
             if (!IsLinking || chest == null || user != Player.m_localPlayer)
                 return false;
 
+            if (_linkMode == LinkModeKind.SelectFactory)
+            {
+                Player.m_localPlayer?.Message(MessageHud.MessageType.Center, "Select a factory first ([E] Factory)");
+                return true;
+            }
+
             Player player = Player.m_localPlayer;
             bool wasInput = _linkMode == LinkModeKind.Input;
             ToggleChestLink(_linkingFactory, chest, wasInput, player);
@@ -744,9 +794,8 @@ namespace SmartStorageAndFactories
         {
             private static bool Prefix(Fermenter __instance, Humanoid user, bool hold, ref bool __result)
             {
-                if (!hold && __instance != null && user == Player.m_localPlayer && FactoryLinkingManager.IsLinkingThisFactory(__instance.m_nview))
+                if (!hold && __instance != null && FactoryLinkingManager.TryHandleFactoryInteractInLinkMode(__instance.m_nview, __instance.gameObject, user))
                 {
-                    FactoryLinkingManager.CancelLinking(Player.m_localPlayer);
                     __result = true;
                     return false;
                 }
@@ -759,9 +808,8 @@ namespace SmartStorageAndFactories
         {
             private static bool Prefix(Beehive __instance, Humanoid character, bool repeat, ref bool __result)
             {
-                if (!repeat && __instance != null && character == Player.m_localPlayer && FactoryLinkingManager.IsLinkingThisFactory(__instance.m_nview))
+                if (!repeat && __instance != null && FactoryLinkingManager.TryHandleFactoryInteractInLinkMode(__instance.m_nview, __instance.gameObject, character))
                 {
-                    FactoryLinkingManager.CancelLinking(Player.m_localPlayer);
                     __result = true;
                     return false;
                 }
@@ -774,9 +822,8 @@ namespace SmartStorageAndFactories
         {
             private static bool Prefix(SapCollector __instance, Humanoid character, bool repeat, ref bool __result)
             {
-                if (!repeat && __instance != null && character == Player.m_localPlayer && FactoryLinkingManager.IsLinkingThisFactory(__instance.m_nview))
+                if (!repeat && __instance != null && FactoryLinkingManager.TryHandleFactoryInteractInLinkMode(__instance.m_nview, __instance.gameObject, character))
                 {
-                    FactoryLinkingManager.CancelLinking(Player.m_localPlayer);
                     __result = true;
                     return false;
                 }
@@ -789,9 +836,8 @@ namespace SmartStorageAndFactories
         {
             private static bool Prefix(Fireplace __instance, Humanoid user, bool hold, ref bool __result)
             {
-                if (!hold && __instance != null && user == Player.m_localPlayer && FactoryLinkingManager.IsLinkingThisFactory(__instance.m_nview))
+                if (!hold && __instance != null && FactoryLinkingManager.TryHandleFactoryInteractInLinkMode(__instance.m_nview, __instance.gameObject, user))
                 {
-                    FactoryLinkingManager.CancelLinking(Player.m_localPlayer);
                     __result = true;
                     return false;
                 }
@@ -804,9 +850,22 @@ namespace SmartStorageAndFactories
         {
             private static bool Prefix(Smelter __instance, Humanoid user, ref bool __result)
             {
-                if (__instance != null && user == Player.m_localPlayer && FactoryLinkingManager.IsLinkingThisFactory(__instance.m_nview))
+                if (__instance != null && FactoryLinkingManager.TryHandleFactoryInteractInLinkMode(__instance.m_nview, __instance.gameObject, user))
                 {
-                    FactoryLinkingManager.CancelLinking(Player.m_localPlayer);
+                    __result = true;
+                    return false;
+                }
+                return true;
+            }
+        }
+
+        [HarmonyPatch(typeof(Smelter), "OnAddWood")]
+        private static class SmelterWoodLinkPatch
+        {
+            private static bool Prefix(Smelter __instance, Humanoid user, ref bool __result)
+            {
+                if (__instance != null && FactoryLinkingManager.TryHandleFactoryInteractInLinkMode(__instance.m_nview, __instance.gameObject, user))
+                {
                     __result = true;
                     return false;
                 }
@@ -819,9 +878,8 @@ namespace SmartStorageAndFactories
         {
             private static bool Prefix(CookingStation __instance, Humanoid user, ref bool __result)
             {
-                if (__instance != null && user == Player.m_localPlayer && FactoryLinkingManager.IsLinkingThisFactory(__instance.m_nview))
+                if (__instance != null && FactoryLinkingManager.TryHandleFactoryInteractInLinkMode(__instance.m_nview, __instance.gameObject, user))
                 {
-                    FactoryLinkingManager.CancelLinking(Player.m_localPlayer);
                     __result = true;
                     return false;
                 }

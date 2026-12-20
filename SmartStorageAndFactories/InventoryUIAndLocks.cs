@@ -734,18 +734,12 @@ namespace SmartStorageAndFactories
                 UpdateBrushLabels();
             });
 
-            CreateIconButton(bar.transform, templateBtn, "LinkBtn", icons[4], "Link", "Link Factory (click Input chest, then Output chest)", new Vector2(218f, -6f), () =>
+            CreateIconButton(bar.transform, templateBtn, "LinkBtn", icons[4], "Link", "Link Factory (click Factory, Input chest, Output chest)", new Vector2(218f, -6f), () =>
             {
                 Player p = Player.m_localPlayer;
                 if (p == null) return;
-                ZNetView nearest = FactoryLinkingManager.FindNearestFactory(p.transform.position, 6f, out string fName);
-                if (nearest == null)
-                {
-                    p.Message(MessageHud.MessageType.Center, "Stand near a factory (within 6m) to link");
-                    return;
-                }
                 InventoryGui.instance?.Hide();
-                FactoryLinkingManager.StartQuickLinkSequence(nearest, fName, p);
+                FactoryLinkingManager.StartQuickLinkSequence(p);
             });
             RefreshToolbarLabels();
         }
