@@ -284,98 +284,151 @@ namespace SmartStorageAndFactories
                 return;
 
             Inventory playerInv = player.GetInventory();
+            var playerItems = playerInv.GetAllItems();
             var itemNames = new HashSet<string>(RestockList.GetAll(player), StringComparer.Ordinal);
-            // Unify legacy/normal-locked items in player inventory so every locked item restocks identically
-            foreach (ItemDrop.ItemData it in playerInv.GetAllItems())
+            var playerTotals = new Dictionary<string, int>(StringComparer.Ordinal);
+            var playerTargets = new Dictionary<string, int>(StringComparer.Ordinal);
+            var playerMaxStacks = new Dictionary<string, int>(StringComparer.Ordinal);
+
+            // Single pass over player inventory: unify locked items, sum totals, cache targets & max stack sizes.
+            for (int i = 0; i < playerItems.Count; i++)
             {
-                if (it != null && ItemFlags.IsLocked(it) && !string.IsNullOrEmpty(it.m_shared?.m_name))
-                    itemNames.Add(it.m_shared.m_name);
+                ItemDrop.ItemData it = playerItems[i];
+                if (it == null || it.m_shared == null || string.IsNullOrEmpty(it.m_shared.m_name))
+                    continue;
+                string name = it.m_shared.m_name;
+                playerTotals[name] = playerTotals.TryGetValue(name, out int prev) ? prev + it.m_stack : it.m_stack;
+                if (!playerMaxStacks.ContainsKey(name) && it.m_shared.m_maxStackSize > 0)
+                    playerMaxStacks[name] = it.m_shared.m_maxStackSize;
+
+                if (ItemFlags.IsLocked(it))
+                {
+                    itemNames.Add(name);
+                    if (!playerTargets.ContainsKey(name))
+                    {
+                        int t = ItemFlags.GetTargetCount(it);
+                        if (t > 0)
+                            playerTargets[name] = t;
+                    }
+                }
             }
+
             if (itemNames.Count == 0)
             {
                 player.Message(MessageHud.MessageType.Center, "No locked items to restock");
                 return;
             }
 
-            var containers = new List<Container>(ContainerAccess.Find(player.transform.position, SmartStoragePlugin.QuickStackRadius.Value, player));
+            var containers = ContainerAccess.Find(player.transform.position, SmartStoragePlugin.QuickStackRadius.Value, player);
+            if (containers.Count == 0)
+            {
+                player.Message(MessageHud.MessageType.Center, "Nothing to restock");
+                return;
+            }
+
+            // Single pass over nearby chests: index all unlocked stacks for wanted itemNames (distance order).
+            var stacksByItem = new Dictionary<string, List<(Inventory inv, ItemDrop.ItemData stack)>>(StringComparer.Ordinal);
+            for (int ci = 0; ci < containers.Count; ci++)
+            {
+                Container c = containers[ci];
+                if (c == null) continue;
+                Inventory previewInv = c.GetInventory();
+                if (previewInv == null) continue;
+
+                var previewItems = previewInv.GetAllItems();
+                bool hasAnyWanted = false;
+                for (int ii = 0; ii < previewItems.Count; ii++)
+                {
+                    ItemDrop.ItemData x = previewItems[ii];
+                    if (x != null && !ItemFlags.IsLocked(x) && x.m_stack > 0 && itemNames.Contains(x.m_shared.m_name))
+                    {
+                        hasAnyWanted = true;
+                        break;
+                    }
+                }
+                if (!hasAnyWanted)
+                    continue;
+
+                if (!ContainerAccess.TryGetFreshWriteInventory(c, out Inventory freshInv))
+                    continue;
+
+                var freshItems = freshInv.GetAllItems();
+                for (int ii = 0; ii < freshItems.Count; ii++)
+                {
+                    ItemDrop.ItemData x = freshItems[ii];
+                    if (x == null || ItemFlags.IsLocked(x) || x.m_stack <= 0)
+                        continue;
+                    string name = x.m_shared.m_name;
+                    if (!itemNames.Contains(name))
+                        continue;
+                    if (!playerMaxStacks.ContainsKey(name) && x.m_shared.m_maxStackSize > 0)
+                        playerMaxStacks[name] = x.m_shared.m_maxStackSize;
+
+                    if (!stacksByItem.TryGetValue(name, out var list))
+                    {
+                        list = new List<(Inventory, ItemDrop.ItemData)>();
+                        stacksByItem[name] = list;
+                    }
+                    list.Add((freshInv, x));
+                }
+            }
+
             int restocked = 0;
+            QuickStackService.QuickStackBatcher.Begin();
+            try
+            {
+                foreach (string itemName in itemNames)
+                {
+                    if (!stacksByItem.TryGetValue(itemName, out var sources))
+                        continue;
+                    if (!playerMaxStacks.TryGetValue(itemName, out int maxStack) || maxStack <= 0)
+                        continue;
 
-            foreach (string itemName in itemNames)
-                restocked += RestockOne(player, playerInv, itemName, containers);
+                    int desired = RestockList.GetTargetCount(player, itemName);
+                    if (desired <= 0 && playerTargets.TryGetValue(itemName, out int pt))
+                        desired = pt;
+                    if (desired <= 0)
+                        desired = maxStack;
 
-            ChestCountCache.Invalidate();
+                    int owned = playerTotals.TryGetValue(itemName, out int cur) ? cur : 0;
+                    int needed = desired - owned;
+                    if (needed <= 0)
+                        continue;
+
+                    for (int si = 0; si < sources.Count && needed > 0; si++)
+                    {
+                        var (chestInv, stackInChest) = sources[si];
+                        while (needed > 0 && stackInChest.m_stack > 0)
+                        {
+                            Vector2i target = FindTargetSlot(playerInv, stackInChest, out int slotCapacity);
+                            if (target.x < 0 || slotCapacity <= 0)
+                                break;
+
+                            int take = Math.Min(needed, Math.Min(stackInChest.m_stack, slotCapacity));
+                            int beforeChest = stackInChest.m_stack;
+                            if (!playerInv.MoveItemToThis(chestInv, stackInChest, take, target.x, target.y)
+                                || stackInChest.m_stack >= beforeChest)
+                            {
+                                break;
+                            }
+
+                            int actual = beforeChest - stackInChest.m_stack;
+                            needed -= actual;
+                            restocked += actual;
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                QuickStackService.QuickStackBatcher.EndAndFlush();
+            }
+
+            if (restocked > 0)
+                ChestCountCache.Invalidate();
+
             player.Message(MessageHud.MessageType.Center,
                 restocked > 0 ? $"Restocked {restocked} item(s)" : "Nothing to restock");
-        }
-
-        private static int RestockOne(Player player, Inventory playerInv, string itemName, List<Container> containers)
-        {
-            int maxStack = FindMaxStackSize(playerInv, itemName, containers);
-            if (maxStack <= 0)
-                return 0;
-
-            int desired = RestockList.GetTargetCount(player, itemName);
-            if (desired <= 0)
-            {
-                foreach (ItemDrop.ItemData it in playerInv.GetAllItems())
-                {
-                    if (it != null && ItemFlags.IsLocked(it) && it.m_shared?.m_name == itemName)
-                    {
-                        int t = ItemFlags.GetTargetCount(it);
-                        if (t > 0) { desired = t; break; }
-                    }
-                }
-            }
-            if (desired <= 0)
-                desired = maxStack;
-
-            int owned = CountPlayerOwned(playerInv, itemName);
-            int needed = desired - owned;
-            if (needed <= 0)
-                return 0;
-
-            int moved = 0;
-            foreach (Container c in containers)
-            {
-                if (needed <= 0)
-                    break;
-
-                if (!HasUnlockedNamed(c.GetInventory(), itemName))
-                    continue;
-
-                if (!ContainerAccess.TryGetFreshWriteInventory(c, out Inventory chestInv))
-                    continue;
-
-                var stacks = chestInv.GetAllItems().FindAll(i =>
-                    i != null && !ItemFlags.IsLocked(i) && i.m_shared.m_name == itemName && i.m_stack > 0);
-
-                foreach (ItemDrop.ItemData stackInChest in stacks)
-                {
-                    if (needed <= 0)
-                        break;
-
-                    while (needed > 0 && stackInChest.m_stack > 0)
-                    {
-                        Vector2i target = FindTargetSlot(playerInv, stackInChest, out int slotCapacity);
-                        if (target.x < 0 || slotCapacity <= 0)
-                            return moved;
-
-                        int take = Math.Min(needed, Math.Min(stackInChest.m_stack, slotCapacity));
-                        int beforeChest = stackInChest.m_stack;
-                        if (!playerInv.MoveItemToThis(chestInv, stackInChest, take, target.x, target.y)
-                            || stackInChest.m_stack >= beforeChest)
-                        {
-                            break;
-                        }
-
-                        int actual = beforeChest - stackInChest.m_stack;
-                        needed -= actual;
-                        moved += actual;
-                    }
-                }
-            }
-
-            return moved;
         }
 
         private static Vector2i FindTargetSlot(Inventory playerInv, ItemDrop.ItemData source, out int capacity)
