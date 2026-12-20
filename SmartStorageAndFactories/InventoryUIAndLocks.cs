@@ -1077,12 +1077,17 @@ namespace SmartStorageAndFactories
                                 targetCount = RestockList.GetTargetCount(player, item.m_shared.m_name);
                         }
 
-                        UpdateDot(el.gameObject.transform, "SSF_LockDot", locked, new Vector2(6f, -6f), new Color(1f, 0.72f, 0.05f, 0.95f));
-                        UpdateDot(el.gameObject.transform, "SSF_RestockDot", restock, new Vector2(18f, -6f), new Color(0.30f, 0.80f, 0.95f, 0.95f));
+                        UpdateDot(
+                            el.gameObject.transform,
+                            "SSF_LockDot",
+                            locked || restock,
+                            new Vector2(6f, -6f),
+                            restock ? new Color(0.30f, 0.80f, 0.95f, 0.95f) : new Color(1f, 0.72f, 0.05f, 0.95f));
+                        UpdateDot(el.gameObject.transform, "SSF_RestockDot", false, Vector2.zero, Color.clear);
                         UpdateTargetText(
                             el.gameObject.transform,
                             targetCount,
-                            new Vector2(restock ? 26f : 15f, -0.5f),
+                            new Vector2(15f, -0.5f),
                             restock ? new Color(0.35f, 0.88f, 1.0f, 1f) : new Color(1f, 0.82f, 0.25f, 1f));
                     }
                 }

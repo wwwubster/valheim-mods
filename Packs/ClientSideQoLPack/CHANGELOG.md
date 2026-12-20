@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.48
+- Updated `wwwubster-SmartStorageAndFactories` to `1.0.11` (single slot dot: gold = Lock, cyan = Restock-Lock).
+
 ## 1.0.47
 - Updated `wwwubster-SmartStorageAndFactories` to `1.0.10` (native Valheim-themed toolbar with smooth warm-gold anti-aliased icons + smarter facing-factory targeting that avoids grabbing nearby torches/campfires).
 

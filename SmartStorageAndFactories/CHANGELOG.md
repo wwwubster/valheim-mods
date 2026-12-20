@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.11
+- Replaced the two separate slot dots (gold + cyan) with **one single dot** in the top-left corner: **gold** for Lock, **cyan** for Restock-Lock, with the target count badge always aligned cleanly right next to it.
+
 ## 1.0.10
 - **Native Valheim-themed toolbar**: Added a dark wood/bronze-bordered backing panel (`SSF_Toolbar`) so labels sit cleanly inside the bar instead of floating over the world, and replaced the flat neon/pixel icons with smooth SDF anti-aliased warm-gold glyphs (`Stock`, `Restock`, `Lock`, `Target`, `Link`).
 - **Smarter `Link` targeting**: Prefers the factory you're actively hovering/facing, avoids accidentally picking a nearby torch/campfire over a crafting/smelting/cooking station, and names the target factory right in the prompt (`Link Smelter Input: [E] Chest`).
