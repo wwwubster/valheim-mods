@@ -30,9 +30,13 @@ namespace SmartStorageAndFactories
                     continue;
 
                 int maxToMove = int.MaxValue;
-                if (ItemFlags.IsLocked(item))
+                bool isLocked = ItemFlags.IsLocked(item);
+                int target = isLocked ? ItemFlags.GetTargetCount(item) : 0;
+                if (target <= 0)
+                    target = RestockList.GetTargetCount(player, item.m_shared.m_name);
+
+                if (isLocked || RestockList.Contains(player, item.m_shared.m_name))
                 {
-                    int target = ItemFlags.GetTargetCount(item);
                     if (target <= 0)
                         continue;
 
@@ -620,6 +624,49 @@ namespace SmartStorageAndFactories
             return true;
         }
 
+        private static void ApplyTargetDialogOk(InventoryGui gui)
+        {
+            ItemDrop.ItemData item = _targetDialogItem;
+            Inventory inv = _targetDialogInv;
+            ClearTargetDialogState();
+
+            if (gui != null && gui.m_splitDialog != null && item != null)
+            {
+                int maxStack = Math.Max(1, item.m_shared.m_maxStackSize);
+                float rawVal = gui.m_splitDialog.m_splitSlider != null
+                    ? gui.m_splitDialog.m_splitSlider.value
+                    : gui.m_splitDialog.SliderValue;
+                int target = Mathf.Clamp(Mathf.RoundToInt(rawVal), 1, maxStack);
+
+                ItemFlags.SetLocked(item, true);
+                ItemFlags.SetTargetCount(item, target);
+
+                Player player = Player.m_localPlayer;
+                if (player != null)
+                {
+                    RestockList.Set(player, item.m_shared.m_name, true, target);
+                }
+
+                inv?.Changed();
+                ChestCountCache.Invalidate();
+                player?.Message(MessageHud.MessageType.Center, $"Target count set to {target}");
+            }
+
+            gui?.HideSplitDialog();
+        }
+
+        [HarmonyPatch(typeof(SplitDialog), "SplitOk")]
+        private static class SplitDialogOkButtonPatch
+        {
+            private static bool Prefix()
+            {
+                if (!_targetDialogActive)
+                    return true;
+                ApplyTargetDialogOk(InventoryGui.instance);
+                return false;
+            }
+        }
+
         [HarmonyPatch(typeof(InventoryGui), "OnSplitOk")]
         private static class SplitOkTargetPatch
         {
@@ -627,32 +674,7 @@ namespace SmartStorageAndFactories
             {
                 if (!_targetDialogActive)
                     return true;
-
-                ItemDrop.ItemData item = _targetDialogItem;
-                Inventory inv = _targetDialogInv;
-                bool setRestock = _targetDialogSetRestock;
-                ClearTargetDialogState();
-
-                if (__instance != null && __instance.m_splitDialog != null && item != null)
-                {
-                    int maxStack = Math.Max(1, item.m_shared.m_maxStackSize);
-                    int target = Mathf.Clamp(Mathf.RoundToInt(__instance.m_splitDialog.SliderValue), 1, maxStack);
-
-                    ItemFlags.SetLocked(item, true);
-                    ItemFlags.SetTargetCount(item, target);
-
-                    Player player = Player.m_localPlayer;
-                    if (player != null && (setRestock || RestockList.Contains(player, item.m_shared.m_name)))
-                    {
-                        RestockList.Set(player, item.m_shared.m_name, true, target);
-                    }
-
-                    inv?.Changed();
-                    ChestCountCache.Invalidate();
-                    player?.Message(MessageHud.MessageType.Center, $"Target count set to {target}");
-                }
-
-                __instance?.HideSplitDialog();
+                ApplyTargetDialogOk(__instance);
                 return false;
             }
         }

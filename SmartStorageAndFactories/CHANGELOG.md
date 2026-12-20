@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.18
+- **Fixed target count not saving / not applying on Quick Stack & Restock**:
+  - Patched `SplitDialog.SplitOk` directly (in addition to `InventoryGui.OnSplitOk`) and read `m_splitSlider.value` directly so clicking the OK button always saves the exact chosen target `N` to both `ItemFlags` and `RestockList`.
+  - Updated `QuickStackService` to fall back to `RestockList.GetTargetCount(player, itemName)` when a stack doesn't carry `SSF_TargetCount` directly (e.g. after pickup/merge/split).
+
 ## 1.0.17
 - Removed the outer box and bronze border around the 5-button toolbar so the Valheim-framed icon buttons sit cleanly without an extra border container.
 

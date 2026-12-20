@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.55
+- Updated `wwwubster-SmartStorageAndFactories` to `1.0.18` (fixed `SplitDialog.SplitOk` target count saving & `QuickStackService` target fallback).
+
 ## 1.0.54
 - Updated `wwwubster-SmartStorageAndFactories` to `1.0.17` (removed outer box/border around the toolbar icons).
 
