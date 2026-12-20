@@ -131,14 +131,22 @@ namespace SmartStorageAndFactories
             }
 
             int movedTotal = 0;
-            for (int i = 0; i < movable.Count; i++)
+            QuickStackBatcher.Begin();
+            try
             {
-                var (item, maxToMove) = movable[i];
-                var key = new ItemKey(item.m_shared.m_name, item.m_quality);
-                if (!matchingByKey.TryGetValue(key, out var matchingContainers))
-                    continue;
+                for (int i = 0; i < movable.Count; i++)
+                {
+                    var (item, maxToMove) = movable[i];
+                    var key = new ItemKey(item.m_shared.m_name, item.m_quality);
+                    if (!matchingByKey.TryGetValue(key, out var matchingContainers))
+                        continue;
 
-                movedTotal += MoveItem(playerInv, item, key, matchingContainers, freshInvs, partialByChestAndKey, maxToMove);
+                    movedTotal += MoveItem(playerInv, item, key, matchingContainers, freshInvs, partialByChestAndKey, maxToMove);
+                }
+            }
+            finally
+            {
+                QuickStackBatcher.EndAndFlush();
             }
 
             if (movedTotal > 0)
@@ -146,6 +154,40 @@ namespace SmartStorageAndFactories
 
             player.Message(MessageHud.MessageType.Center,
                 movedTotal > 0 ? $"Quick-stacked {movedTotal} item(s)" : "Nothing to quick-stack");
+        }
+
+        internal static class QuickStackBatcher
+        {
+            private static bool _batching;
+            private static readonly HashSet<Inventory> Dirty = new HashSet<Inventory>();
+
+            public static void Begin()
+            {
+                Dirty.Clear();
+                _batching = true;
+            }
+
+            public static void EndAndFlush()
+            {
+                _batching = false;
+                if (Dirty.Count == 0)
+                    return;
+
+                var toFlush = new List<Inventory>(Dirty);
+                Dirty.Clear();
+                for (int i = 0; i < toFlush.Count; i++)
+                    toFlush[i]?.Changed();
+            }
+
+            [HarmonyPatch(typeof(Inventory), "Changed")]
+            [HarmonyPrefix]
+            private static bool ChangedPrefix(Inventory __instance)
+            {
+                if (!_batching || __instance == null)
+                    return true;
+                Dirty.Add(__instance);
+                return false;
+            }
         }
 
         private readonly struct ItemKey : IEquatable<ItemKey>

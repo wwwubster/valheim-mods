@@ -376,6 +376,13 @@ namespace SmartStorageAndFactories
             if (nview == null || !nview.IsValid())
                 return false;
 
+            // Fast path: if we already own this chest, skip redundant reflection CheckForChanges + double IsUsableBy.
+            if (nview.IsOwner())
+            {
+                inventory = container.GetInventory();
+                return inventory != null;
+            }
+
             if (CheckForChangesMethod != null)
             {
                 try
@@ -391,14 +398,10 @@ namespace SmartStorageAndFactories
             if (!IsUsableBy(container, player.GetPlayerID()))
                 return false;
 
+            nview.ClaimOwnership();
             if (!nview.IsOwner())
-            {
-                nview.ClaimOwnership();
-                if (!nview.IsOwner())
-                    return false;
-            }
+                return false;
 
-            ChestCountCache.Invalidate();
             inventory = container.GetInventory();
             return inventory != null;
         }
