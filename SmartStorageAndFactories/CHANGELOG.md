@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.10
+- **Native Valheim-themed toolbar**: Added a dark wood/bronze-bordered backing panel (`SSF_Toolbar`) so labels sit cleanly inside the bar instead of floating over the world, and replaced the flat neon/pixel icons with smooth SDF anti-aliased warm-gold glyphs (`Stock`, `Restock`, `Lock`, `Target`, `Link`).
+- **Smarter `Link` targeting**: Prefers the factory you're actively hovering/facing, avoids accidentally picking a nearby torch/campfire over a crafting/smelting/cooking station, and names the target factory right in the prompt (`Link Smelter Input: [E] Chest`).
+- Refreshed `ssf_custom_lock_count.gif` showing the new native Valheim toolbar.
+
 ## 1.0.9
 - Merged **`Lock`** and **`R-Lock`** into a **single unified `Lock` button** (5-button toolbar: `Stock`, `Restock`, `Lock`, `Target`, `Link`). Clicking an item with `Lock` active (or `Alt+Click`) cycles: **Lock → Restock-Lock → Unlocked**.
 - Simplified **`Link` button** to a direct 2-step flow (no popup!): click **`Link`** → click **Input** chest → click **Output** chest → back to normal mode!

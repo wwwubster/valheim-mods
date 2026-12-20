@@ -305,78 +305,125 @@ namespace SmartStorageAndFactories
             if (_iconSprites != null)
                 return _iconSprites;
 
+            // Render at 128x128 with SDF anti-aliasing for smooth, native Valheim-style warm gold icons
+            const int S = 128;
+            Color gold = new Color(0.95f, 0.80f, 0.44f, 1f);
+            Color goldDim = new Color(0.76f, 0.61f, 0.32f, 0.85f);
+
+            float SmoothStep(float edge0, float edge1, float x)
+            {
+                float t = Mathf.Clamp01((x - edge0) / (edge1 - edge0));
+                return t * t * (3f - 2f * t);
+            }
+
+            float SdRoundBox(Vector2 p, Vector2 b, float r)
+            {
+                Vector2 q = new Vector2(Mathf.Abs(p.x) - b.x + r, Mathf.Abs(p.y) - b.y + r);
+                return new Vector2(Mathf.Max(q.x, 0f), Mathf.Max(q.y, 0f)).magnitude + Mathf.Min(Mathf.Max(q.x, q.y), 0f) - r;
+            }
+
+            float SdSegment(Vector2 p, Vector2 a, Vector2 b)
+            {
+                Vector2 pa = p - a, ba = b - a;
+                float h = Mathf.Clamp01(Vector2.Dot(pa, ba) / Vector2.Dot(ba, ba));
+                return (pa - ba * h).magnitude;
+            }
+
+            void Blend(Color[] buf, int idx, Color src, float alpha)
+            {
+                if (alpha <= 0.001f) return;
+                float a = Mathf.Clamp01(alpha * src.a);
+                Color dst = buf[idx];
+                float outA = a + dst.a * (1f - a);
+                if (outA <= 0.001f) return;
+                buf[idx] = new Color(
+                    (src.r * a + dst.r * dst.a * (1f - a)) / outA,
+                    (src.g * a + dst.g * dst.a * (1f - a)) / outA,
+                    (src.b * a + dst.b * dst.a * (1f - a)) / outA,
+                    outA);
+            }
+
             _iconSprites = new Sprite[6];
             for (int k = 0; k < 6; k++)
             {
-                var tex = new Texture2D(64, 64, TextureFormat.RGBA32, false);
-                tex.SetPixels(new Color[64 * 64]);
-                Color col = k == 0 ? new Color(0.95f, 0.85f, 0.55f, 1f)
-                          : k == 1 ? new Color(0.45f, 0.88f, 0.55f, 1f)
-                          : k == 2 ? new Color(1.00f, 0.72f, 0.15f, 1f)
-                          : k == 3 ? new Color(0.30f, 0.80f, 0.95f, 1f)
-                          : k == 4 ? new Color(0.95f, 0.85f, 0.60f, 1f)
-                                   : new Color(0.82f, 0.58f, 1.00f, 1f);
-
-                void FillRect(int x0, int y0, int x1, int y1, Color c)
+                var buf = new Color[S * S];
+                for (int y = 0; y < S; y++)
                 {
-                    for (int y = Mathf.Max(0, y0); y < Mathf.Min(64, y1); y++)
-                        for (int x = Mathf.Max(0, x0); x < Mathf.Min(64, x1); x++)
-                            tex.SetPixel(x, y, c);
-                }
-
-                void FillCircle(float cx, float cy, float r, Color c)
-                {
-                    for (int y = 0; y < 64; y++)
-                        for (int x = 0; x < 64; x++)
-                            if ((x - cx) * (x - cx) + (y - cy) * (y - cy) <= r * r)
-                                tex.SetPixel(x, y, c);
-                }
-
-                if (k == 0 || k == 1)
-                {
-                    FillRect(14, 12, 50, 20, col);
-                    FillRect(14, 12, 20, 28, col);
-                    FillRect(44, 12, 50, 28, col);
-                    FillRect(29, 26, 35, 50, col);
-                    if (k == 0)
+                    for (int x = 0; x < S; x++)
                     {
-                        for (int i = 0; i < 11; i++)
-                            FillRect(32 - i, 24 + i, 33 + i, 25 + i, col);
+                        Vector2 p = new Vector2(x + 0.5f, y + 0.5f);
+                        Vector2 c = p - new Vector2(64f, 64f);
+                        float d = 100f;
+                        float dDim = 100f;
+
+                        if (k == 0 || k == 1)
+                        {
+                            // Clean rounded tray/chest base + smooth arrow (0 = down/Stock, 1 = up/Restock)
+                            float trayL = SdSegment(c, new Vector2(-38, -14), new Vector2(-38, -34)) - 5f;
+                            float trayR = SdSegment(c, new Vector2(38, -14), new Vector2(38, -34)) - 5f;
+                            float trayB = SdSegment(c, new Vector2(-38, -34), new Vector2(38, -34)) - 5f;
+                            dDim = Mathf.Min(trayL, Mathf.Min(trayR, trayB));
+
+                            float shaft = SdSegment(c, new Vector2(0, -10), new Vector2(0, 38)) - 6f;
+                            float headL, headR;
+                            if (k == 0)
+                            {
+                                headL = SdSegment(c, new Vector2(0, -14), new Vector2(-22, 8)) - 6f;
+                                headR = SdSegment(c, new Vector2(0, -14), new Vector2(22, 8)) - 6f;
+                            }
+                            else
+                            {
+                                headL = SdSegment(c, new Vector2(0, 42), new Vector2(-22, 20)) - 6f;
+                                headR = SdSegment(c, new Vector2(0, 42), new Vector2(22, 20)) - 6f;
+                            }
+                            d = Mathf.Min(shaft, Mathf.Min(headL, headR));
+                        }
+                        else if (k == 2 || k == 3)
+                        {
+                            // Clean rounded padlock glyph
+                            float body = SdRoundBox(c - new Vector2(0, -14), new Vector2(30, 24), 8f);
+                            float keyhole = Mathf.Min((c - new Vector2(0, -10)).magnitude - 6f,
+                                SdSegment(c, new Vector2(0, -10), new Vector2(0, -24)) - 3.5f);
+                            d = Mathf.Max(body, -keyhole);
+
+                            float arcDist = Mathf.Abs((c - new Vector2(0, 12)).magnitude - 18f) - 5.5f;
+                            float shackle = c.y >= 6f ? arcDist : 100f;
+                            dDim = shackle;
+                        }
+                        else if (k == 4)
+                        {
+                            // Clean interlocking chain link glyph
+                            float link1 = Mathf.Abs(SdRoundBox(new Vector2(
+                                (c.x + 14) * 0.707f - (c.y - 12) * 0.707f,
+                                (c.x + 14) * 0.707f + (c.y - 12) * 0.707f), new Vector2(22, 13), 12f)) - 4.8f;
+                            float link2 = Mathf.Abs(SdRoundBox(new Vector2(
+                                (c.x - 14) * 0.707f - (c.y + 12) * 0.707f,
+                                (c.x - 14) * 0.707f + (c.y + 12) * 0.707f), new Vector2(22, 13), 12f)) - 4.8f;
+                            d = link1;
+                            dDim = link2;
+                        }
+                        else
+                        {
+                            // Clean dual horizontal sliders (Target Count)
+                            float t1 = SdSegment(c, new Vector2(-38, 18), new Vector2(38, 18)) - 4.5f;
+                            float t2 = SdSegment(c, new Vector2(-38, -18), new Vector2(38, -18)) - 4.5f;
+                            dDim = Mathf.Min(t1, t2);
+                            float k1 = (c - new Vector2(16, 18)).magnitude - 12f;
+                            float k2 = (c - new Vector2(-16, -18)).magnitude - 12f;
+                            d = Mathf.Min(k1, k2);
+                        }
+
+                        int idx = y * S + x;
+                        Blend(buf, idx, goldDim, 1f - SmoothStep(-1.0f, 1.4f, dDim));
+                        Blend(buf, idx, gold, 1f - SmoothStep(-1.0f, 1.4f, d));
                     }
-                    else
-                    {
-                        for (int i = 0; i < 11; i++)
-                            FillRect(32 - i, 52 - i, 33 + i, 53 - i, col);
-                    }
-                }
-                else if (k == 2 || k == 3)
-                {
-                    FillRect(18, 12, 46, 34, col);
-                    FillRect(22, 34, 27, 48, col);
-                    FillRect(37, 34, 42, 48, col);
-                    FillRect(22, 44, 42, 50, col);
-                }
-                else if (k == 4)
-                {
-                    FillCircle(18, 22, 9, new Color(0.30f, 0.80f, 0.95f, 1f));
-                    FillCircle(46, 42, 9, new Color(1.00f, 0.72f, 0.15f, 1f));
-                    for (int t = 0; t <= 20; t++)
-                    {
-                        float f = t / 20f;
-                        FillCircle(18 + 28 * f, 22 + 20 * f, 3.2f, col);
-                    }
-                }
-                else
-                {
-                    // Dual horizontal sliders icon (VR Target Count Slider)
-                    FillRect(10, 20, 54, 26, new Color(0.82f, 0.58f, 1.00f, 0.65f));
-                    FillRect(10, 38, 54, 44, new Color(0.82f, 0.58f, 1.00f, 0.65f));
-                    FillCircle(40, 23, 7.5f, col);
-                    FillCircle(24, 41, 7.5f, new Color(1.00f, 0.82f, 0.25f, 1f));
                 }
 
-                tex.Apply();
-                _iconSprites[k] = Sprite.Create(tex, new Rect(0, 0, 64, 64), new Vector2(0.5f, 0.5f));
+                var tex = new Texture2D(S, S, TextureFormat.RGBA32, true);
+                tex.SetPixels(buf);
+                tex.filterMode = FilterMode.Bilinear;
+                tex.Apply(true);
+                _iconSprites[k] = Sprite.Create(tex, new Rect(0, 0, S, S), new Vector2(0.5f, 0.5f));
             }
             return _iconSprites;
         }
@@ -581,9 +628,9 @@ namespace SmartStorageAndFactories
         private static void UpdateBrushLabels()
         {
             if (_lockBtnBg != null)
-                _lockBtnBg.color = _brushMode == 1 ? new Color(1.00f, 0.72f, 0.15f, 1f) : Color.white;
+                _lockBtnBg.color = _brushMode == 1 ? new Color(1.00f, 0.78f, 0.30f, 1f) : Color.white;
             if (_targetBtnBg != null)
-                _targetBtnBg.color = _brushMode == 3 ? new Color(0.82f, 0.58f, 1.00f, 1f) : Color.white;
+                _targetBtnBg.color = _brushMode == 3 ? new Color(1.00f, 0.78f, 0.30f, 1f) : Color.white;
         }
 
         private static void RefreshToolbarLabels()
@@ -597,6 +644,9 @@ namespace SmartStorageAndFactories
                 if (lbl != null)
                     lbl.gameObject.SetActive(show);
             }
+            var barRt = _toolbar.GetComponent<RectTransform>();
+            if (barRt != null)
+                barRt.sizeDelta = new Vector2(276f, show ? 70f : 56f);
         }
 
         private static void EnsureButtons(InventoryGui gui)
@@ -604,15 +654,22 @@ namespace SmartStorageAndFactories
             if (gui.m_player.Find("SSF_Toolbar") != null)
                 return;
 
-            var bar = new GameObject("SSF_Toolbar", typeof(RectTransform));
+            var bar = new GameObject("SSF_Toolbar", typeof(RectTransform), typeof(Image), typeof(Outline));
             _toolbar = bar;
             bar.transform.SetParent(gui.m_player, false);
+            var barBg = bar.GetComponent<Image>();
+            barBg.color = new Color(0.09f, 0.07f, 0.05f, 0.90f);
+            barBg.raycastTarget = false;
+            var barOutline = bar.GetComponent<Outline>();
+            barOutline.effectColor = new Color(0.48f, 0.36f, 0.20f, 0.80f);
+            barOutline.effectDistance = new Vector2(1.5f, -1.5f);
+
             var barRt = bar.GetComponent<RectTransform>();
             barRt.anchorMin = new Vector2(1f, 0f);
             barRt.anchorMax = new Vector2(1f, 0f);
             barRt.pivot = new Vector2(1f, 1f);
-            barRt.anchoredPosition = new Vector2(-8f, -4f);
-            barRt.sizeDelta = new Vector2(256f, 48f);
+            barRt.anchoredPosition = new Vector2(-4f, -4f);
+            barRt.sizeDelta = new Vector2(276f, SmartStoragePlugin.ShowToolbarButtonLabels.Value ? 70f : 56f);
             barRt.SetAsLastSibling();
 
             TMP_FontAsset font = null;
@@ -625,31 +682,31 @@ namespace SmartStorageAndFactories
             GameObject templateBtn = gui.m_tabCraft != null ? gui.m_tabCraft.gameObject : null;
             Sprite[] icons = GetButtonIcons();
 
-            CreateIconButton(bar.transform, templateBtn, "StockBtn", icons[0], "Stock", "Quick Stack (Shift+E)", new Vector2(0f, 0f), () =>
+            CreateIconButton(bar.transform, templateBtn, "StockBtn", icons[0], "Stock", "Quick Stack (Shift+E)", new Vector2(10f, -6f), () =>
             {
                 Player p = Player.m_localPlayer;
                 if (p != null) QuickStackService.Execute(p);
             });
 
-            CreateIconButton(bar.transform, templateBtn, "RestockBtn", icons[1], "Restock", "Restock (Ctrl+E)", new Vector2(52f, 0f), () =>
+            CreateIconButton(bar.transform, templateBtn, "RestockBtn", icons[1], "Restock", "Restock (Ctrl+E)", new Vector2(62f, -6f), () =>
             {
                 Player p = Player.m_localPlayer;
                 if (p != null) RestockService.Execute(p);
             });
 
-            _lockBtnBg = CreateIconButton(bar.transform, templateBtn, "LockBtn", icons[2], "Lock", "Lock / Restock-Lock Brush (click cycles: Lock -> Restock-Lock -> Unlock; Alt+Click)", new Vector2(104f, 0f), () =>
+            _lockBtnBg = CreateIconButton(bar.transform, templateBtn, "LockBtn", icons[2], "Lock", "Lock / Restock-Lock Brush (click cycles: Lock -> Restock-Lock -> Unlock; Alt+Click)", new Vector2(114f, -6f), () =>
             {
                 _brushMode = _brushMode == 1 ? 0 : 1;
                 UpdateBrushLabels();
             });
 
-            _targetBtnBg = CreateIconButton(bar.transform, templateBtn, "TargetBtn", icons[5], "Target", "Set Target Count Slider (click item to adjust; VR-friendly)", new Vector2(156f, 0f), () =>
+            _targetBtnBg = CreateIconButton(bar.transform, templateBtn, "TargetBtn", icons[5], "Target", "Set Target Count Slider (click item to adjust; VR-friendly)", new Vector2(166f, -6f), () =>
             {
                 _brushMode = _brushMode == 3 ? 0 : 3;
                 UpdateBrushLabels();
             });
 
-            CreateIconButton(bar.transform, templateBtn, "LinkBtn", icons[4], "Link", "Link Factory (click Input chest, then Output chest)", new Vector2(208f, 0f), () =>
+            CreateIconButton(bar.transform, templateBtn, "LinkBtn", icons[4], "Link", "Link Factory (click Input chest, then Output chest)", new Vector2(218f, -6f), () =>
             {
                 Player p = Player.m_localPlayer;
                 if (p == null) return;
@@ -774,19 +831,19 @@ namespace SmartStorageAndFactories
             lrt.anchorMin = new Vector2(0.5f, 0f);
             lrt.anchorMax = new Vector2(0.5f, 0f);
             lrt.pivot = new Vector2(0.5f, 1f);
-            lrt.anchoredPosition = new Vector2(0f, -2f);
+            lrt.anchoredPosition = new Vector2(0f, -1f);
             lrt.sizeDelta = new Vector2(54f, 16f);
             var ltxt = lblGo.GetComponent<TextMeshProUGUI>();
             if (_cachedFont != null) ltxt.font = _cachedFont;
             ltxt.text = shortLabel;
-            ltxt.fontSize = 10.5f;
+            ltxt.fontSize = 11f;
             ltxt.fontStyle = FontStyles.Bold;
             ltxt.alignment = TextAlignmentOptions.Top;
-            ltxt.color = new Color(0.96f, 0.90f, 0.72f, 1f);
+            ltxt.color = new Color(0.95f, 0.86f, 0.64f, 1f);
             ltxt.textWrappingMode = TextWrappingModes.NoWrap;
             ltxt.raycastTarget = false;
-            ltxt.outlineWidth = 0.24f;
-            ltxt.outlineColor = new Color32(0, 0, 0, 235);
+            ltxt.outlineWidth = 0.2f;
+            ltxt.outlineColor = new Color32(0, 0, 0, 230);
             lblGo.SetActive(SmartStoragePlugin.ShowToolbarButtonLabels.Value);
 
             return go.GetComponent<Image>();

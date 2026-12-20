@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.47
+- Updated `wwwubster-SmartStorageAndFactories` to `1.0.10` (native Valheim-themed toolbar with smooth warm-gold anti-aliased icons + smarter facing-factory targeting that avoids grabbing nearby torches/campfires).
+
 ## 1.0.46
 - Updated `wwwubster-SmartStorageAndFactories` to `1.0.9` (merged `Lock`/`R-Lock` into one cycling `Lock` button; simplified `Link` button to click Input → click Output → done; verified multi-factory shared chest linking).
 

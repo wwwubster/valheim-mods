@@ -56,9 +56,26 @@ namespace SmartStorageAndFactories
         public static ZNetView FindNearestFactory(Vector3 origin, float radius, out string displayName)
         {
             displayName = "Factory";
+            // Prefer a factory the player is actively looking at before falling back to proximity
+            Player p = Player.m_localPlayer;
+            if (p != null)
+            {
+                GameObject hover = p.GetHoverObject();
+                ZNetView hnv = GetFactoryNView(hover);
+                if (hnv != null && hnv.IsValid() && Vector3.Distance(hnv.transform.position, origin) <= radius)
+                {
+                    displayName = GetFactoryDisplayName(hover);
+                    return hnv;
+                }
+            }
+
             int count = ContainerAccess.OverlapNearby(origin, radius);
             ZNetView best = null;
             float bestDist = float.MaxValue;
+            ZNetView bestFireplace = null;
+            float bestFpDist = float.MaxValue;
+            string fpName = "Fireplace";
+
             for (int i = 0; i < count; i++)
             {
                 Collider hit = ContainerAccess.Hits[i];
@@ -66,6 +83,22 @@ namespace SmartStorageAndFactories
                 ZNetView nv = GetFactoryNView(hit.gameObject);
                 if (nv == null || !nv.IsValid()) continue;
                 float d = (nv.transform.position - origin).sqrMagnitude;
+                bool isFireplaceOnly = hit.GetComponentInParent<Fireplace>() != null
+                    && hit.GetComponentInParent<CookingStation>() == null
+                    && hit.GetComponentInParent<Smelter>() == null
+                    && hit.GetComponentInParent<Fermenter>() == null;
+
+                if (isFireplaceOnly)
+                {
+                    if (d < bestFpDist)
+                    {
+                        bestFpDist = d;
+                        bestFireplace = nv;
+                        fpName = GetFactoryDisplayName(hit.gameObject);
+                    }
+                    continue;
+                }
+
                 if (d < bestDist)
                 {
                     bestDist = d;
@@ -73,7 +106,15 @@ namespace SmartStorageAndFactories
                     displayName = GetFactoryDisplayName(hit.gameObject);
                 }
             }
-            return best;
+
+            if (best != null)
+                return best;
+            if (bestFireplace != null)
+            {
+                displayName = fpName;
+                return bestFireplace;
+            }
+            return null;
         }
 
         public static void StartLinkMode(ZNetView factoryNView, string factoryName, LinkModeKind mode, Player player)
@@ -95,7 +136,7 @@ namespace SmartStorageAndFactories
             _linkingFactoryName = factoryName;
             _linkMode = LinkModeKind.Input;
             _quickSequenceMode = true;
-            player?.Message(MessageHud.MessageType.Center, "Link Input: [E] Chest");
+            player?.Message(MessageHud.MessageType.Center, $"Link {factoryName} Input: [E] Chest");
             RefreshVisualsNow(_linkingFactory);
         }
 
@@ -437,17 +478,18 @@ namespace SmartStorageAndFactories
                 if (wasInput)
                 {
                     _linkMode = LinkModeKind.Output;
-                    player?.Message(MessageHud.MessageType.Center, "Link Output: [E] Chest");
+                    player?.Message(MessageHud.MessageType.Center, $"Link {_linkingFactoryName} Output: [E] Chest");
                     RefreshVisualsNow(_linkingFactory);
                 }
                 else
                 {
                     ZNetView doneFactory = _linkingFactory;
+                    string doneName = _linkingFactoryName;
                     _quickSequenceMode = false;
                     _linkMode = LinkModeKind.None;
                     _linkingFactory = null;
                     _linkingFactoryName = null;
-                    player?.Message(MessageHud.MessageType.Center, "Linked!");
+                    player?.Message(MessageHud.MessageType.Center, $"{doneName} linked!");
                     RefreshVisualsNow(doneFactory);
                 }
             }
