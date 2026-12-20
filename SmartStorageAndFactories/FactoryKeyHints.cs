@@ -48,13 +48,23 @@ namespace SmartStorageAndFactories
             if (hints != null)
             {
                 var allFonts = Resources.FindObjectsOfTypeAll<TMP_FontAsset>();
+                TMP_FontAsset fallbackAveria = null;
                 for (int i = 0; i < allFonts.Length; i++)
                 {
-                    if (allFonts[i] != null && allFonts[i].name.IndexOf("AveriaSerifLibre", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                    if (allFonts[i] == null) continue;
+                    string n = allFonts[i].name;
+                    if (n.IndexOf("AveriaSerifLibre-Bold", System.StringComparison.OrdinalIgnoreCase) >= 0)
                     {
                         _cachedFont = allFonts[i];
                         return _cachedFont;
                     }
+                    if (fallbackAveria == null && n.IndexOf("AveriaSerifLibre", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                        fallbackAveria = allFonts[i];
+                }
+                if (fallbackAveria != null)
+                {
+                    _cachedFont = fallbackAveria;
+                    return _cachedFont;
                 }
                 TextMeshProUGUI[] candidates =
                 {
@@ -87,7 +97,7 @@ namespace SmartStorageAndFactories
             rowGo.transform.SetParent(parent, false);
 
             var scrim = rowGo.GetComponent<Image>();
-            scrim.color = new Color(0.05f, 0.05f, 0.06f, 0.62f);
+            scrim.color = new Color(0.04f, 0.04f, 0.05f, 0.82f);
             scrim.raycastTarget = false;
 
             var hlg = rowGo.GetComponent<HorizontalLayoutGroup>();
@@ -110,13 +120,13 @@ namespace SmartStorageAndFactories
             if (font != null) labelTmp.font = font;
             labelTmp.fontSize = 18f;
             labelTmp.fontStyle = FontStyles.Bold;
-            labelTmp.color = new Color(0.96f, 0.94f, 0.88f, 1f);
+            labelTmp.color = new Color(0.96f, 0.94f, 0.89f, 1f);
             labelTmp.alignment = TextAlignmentOptions.MidlineRight;
             labelTmp.textWrappingMode = TextWrappingModes.NoWrap;
             labelTmp.overflowMode = TextOverflowModes.Overflow;
             labelTmp.richText = true;
-            labelTmp.outlineWidth = 0.2f;
-            labelTmp.outlineColor = new Color32(0, 0, 0, 245);
+            labelTmp.outlineWidth = 0.24f;
+            labelTmp.outlineColor = new Color32(0, 0, 0, 255);
 
             var labelLayout = labelGo.GetComponent<LayoutElement>();
             labelLayout.preferredHeight = 34f;
@@ -300,10 +310,10 @@ namespace SmartStorageAndFactories
             else
             {
                 bool autoOut = FactoryLinkingManager.IsAutoOutputEnabled(hoverFactory);
-                string autoTxt = autoOut ? "<color=#FFD466>ON</color>" : "<color=#FF7B7B>OFF</color>";
-                SetRow(0, true, FormatKey(SmartStoragePlugin.LinkInputKey.Value), "Link In", new Color(0.30f, 0.79f, 0.94f));
-                SetRow(1, true, FormatKey(SmartStoragePlugin.LinkOutputKey.Value), "Link Out", new Color(1.00f, 0.72f, 0.01f));
-                SetRow(2, true, FormatKey(SmartStoragePlugin.ToggleAutoOutputKey.Value), $"Auto-Out: {autoTxt}", new Color(0.56f, 0.93f, 0.56f));
+                string autoTxt = autoOut ? "<color=#FFE066>ON</color>" : "<color=#FF7B7B>OFF</color>";
+                SetRow(0, true, FormatKey(SmartStoragePlugin.LinkInputKey.Value), "Link In", new Color(0.42f, 0.82f, 0.95f));
+                SetRow(1, true, FormatKey(SmartStoragePlugin.LinkOutputKey.Value), "Link Out", new Color(1.00f, 0.80f, 0.25f));
+                SetRow(2, true, FormatKey(SmartStoragePlugin.ToggleAutoOutputKey.Value), $"Auto-Out: {autoTxt}", new Color(0.68f, 0.95f, 0.68f));
             }
 
             hints.DisableAllExcept(_panel);

@@ -96,15 +96,26 @@ namespace BaseAndCraftingQoL
 
             int maxItems = Mathf.Clamp(BaseAndCraftingQoLPlugin.MaxContainerHoverItems.Value, 1, 10);
             int take = Math.Min(maxItems, sorted.Count);
-            var parts = new List<string>(take);
-            for (int i = 0; i < take; i++)
-                parts.Add($"{sorted[i].Key.Replace(' ', '\u00A0')}\u00A0{sorted[i].Value}");
+            var lines = new List<string>();
+            for (int i = 0; i < take; i += 2)
+            {
+                string first = $"{sorted[i].Key.Replace(' ', '\u00A0')}\u00A0{sorted[i].Value}";
+                if (i + 1 < take)
+                {
+                    string second = $"{sorted[i + 1].Key.Replace(' ', '\u00A0')}\u00A0{sorted[i + 1].Value}";
+                    lines.Add($"{first} \u2022 {second}");
+                }
+                else
+                {
+                    lines.Add(first);
+                }
+            }
 
-            string line = string.Join(" \u2022 ", parts);
+            string result = string.Join("\n", lines);
             int more = sorted.Count - take;
             if (more > 0)
-                line += $" (+{more})";
-            return line;
+                result += $" (+{more})";
+            return result;
         }
 
         [HarmonyPatch(typeof(Container), "Save")]
@@ -170,13 +181,23 @@ namespace BaseAndCraftingQoL
             if (hints != null)
             {
                 var allFonts = Resources.FindObjectsOfTypeAll<TMP_FontAsset>();
+                TMP_FontAsset fallbackAveria = null;
                 for (int i = 0; i < allFonts.Length; i++)
                 {
-                    if (allFonts[i] != null && allFonts[i].name.IndexOf("AveriaSerifLibre", StringComparison.OrdinalIgnoreCase) >= 0)
+                    if (allFonts[i] == null) continue;
+                    string n = allFonts[i].name;
+                    if (n.IndexOf("AveriaSerifLibre-Bold", StringComparison.OrdinalIgnoreCase) >= 0)
                     {
                         _cachedFont = allFonts[i];
                         return _cachedFont;
                     }
+                    if (fallbackAveria == null && n.IndexOf("AveriaSerifLibre", StringComparison.OrdinalIgnoreCase) >= 0)
+                        fallbackAveria = allFonts[i];
+                }
+                if (fallbackAveria != null)
+                {
+                    _cachedFont = fallbackAveria;
+                    return _cachedFont;
                 }
                 var any = hints.GetComponentInChildren<TextMeshProUGUI>(true);
                 if (any != null && any.font != null)
@@ -212,7 +233,7 @@ namespace BaseAndCraftingQoL
             rt.anchoredPosition = new Vector2(-28f, 24f);
 
             var scrim = _panel.GetComponent<Image>();
-            scrim.color = new Color(0.05f, 0.05f, 0.06f, 0.62f);
+            scrim.color = new Color(0.04f, 0.04f, 0.05f, 0.82f);
             scrim.raycastTarget = false;
 
             var hlg = _panel.GetComponent<HorizontalLayoutGroup>();
@@ -234,13 +255,13 @@ namespace BaseAndCraftingQoL
             if (font != null) _labelText.font = font;
             _labelText.fontSize = 18f;
             _labelText.fontStyle = FontStyles.Bold;
-            _labelText.color = new Color(0.96f, 0.94f, 0.88f, 1f);
+            _labelText.color = new Color(0.96f, 0.94f, 0.89f, 1f);
             _labelText.alignment = TextAlignmentOptions.MidlineRight;
             _labelText.textWrappingMode = TextWrappingModes.NoWrap;
             _labelText.overflowMode = TextOverflowModes.Overflow;
             _labelText.richText = true;
-            _labelText.outlineWidth = 0.2f;
-            _labelText.outlineColor = new Color32(0, 0, 0, 245);
+            _labelText.outlineWidth = 0.24f;
+            _labelText.outlineColor = new Color32(0, 0, 0, 255);
             labelGo.GetComponent<LayoutElement>().preferredHeight = 34f;
 
             var keyGo = new GameObject("KeyCap", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
@@ -365,7 +386,7 @@ namespace BaseAndCraftingQoL
             }
             if (_labelText != null)
             {
-                string state = on ? "<color=#FFD466>ON</color>" : "<color=#FF7B7B>OFF</color>";
+                string state = on ? "<color=#FFE066>ON</color>" : "<color=#FF7B7B>OFF</color>";
                 _labelText.text = $"Contents: {state}";
             }
 
