@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.50
+- Updated `wwwubster-SmartStorageAndFactories` to `1.0.13` (default Lock no longer sets a specific count; `Target` slider sets `N` only when requested and starts at current stack size).
+
 ## 1.0.49
 - Updated `wwwubster-SmartStorageAndFactories` to `1.0.12` (factory link visuals now hide immediately unless hovered/actively linking, matching Valheim's crafting upgrade links).
 
