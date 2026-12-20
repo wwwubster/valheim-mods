@@ -10,7 +10,7 @@
 - **Status DoT Survival**: Clamps Poison, Burning, and Smoke DoT ticks at 1 HP so they never kill you (Freezing death remains enabled by default; configurable).
 - **Skill Recovery & Peak**: Tracks each skill's greatest ever level, boosts XP (`3x`) until recovered, and displays your peak in the Skills menu.
 - **Floating Items**: Makes every dropped item float on water instead of sinking.
-- **Dodge Roll Fall Avoidance**: Dodge rolling on landing eliminates fall damage up to `14m` and reduces damage for higher falls, with a `1.0s` mid-air dodge input buffer.
+- **Dodge Roll Fall Avoidance**: Dodge rolling on landing eliminates fall damage up to `14m` and reduces damage for higher falls, with a `1.0s` mid-air dodge input buffer and early roll start (`0.75m` above ground by default).
 - **Staged Crossbow Reload**: Saves crossbow reload progress in ratchet stages (`3` stages by default) so interrupting a reload (dodge, sprint, block, weapon swap) resumes from the last reached stage, and keeps loaded crossbows loaded when holstered (`KeepLoadedBoltOnHolster`).
 - **Retrievable Arrows**: Arrows and bolts have a configurable chance (`50%` default) to drop on the ground when landing, or drop from enemies on death scaled by `RecoveryChance * numArrows` hit.
 - **Bow Out-of-Stamina Auto-Fire**: Running out of stamina while drawing a bow fires the arrow at your current draw amount instead of canceling the shot.

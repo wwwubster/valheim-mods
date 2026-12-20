@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.37
+- Improved **Dodge Roll Fall Avoidance**: added **`AirDodgeStartHeight`** (default `0.75m`) so a buffered dodge roll animation can start slightly off the ground as you land instead of waiting for full ground contact.
+
 ## 1.0.36
 - Replaced `auto_equip_shield.gif` with a clean, distraction-free open-Meadows capture (no unrelated stations, chat text, or foliage).
 

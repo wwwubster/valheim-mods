@@ -18,7 +18,7 @@ namespace GameplayAndCombatQoL
     {
         public const string PluginGuid = "com.wwwubster.gameplayandcombatqol";
         public const string PluginName = "Gameplay And Combat QoL";
-        public const string PluginVersion = "1.0.36";
+        public const string PluginVersion = "1.0.37";
 
         // 1. Forsaken Power Selector
         internal static ConfigEntry<bool> ForsakenEnabled;
@@ -59,6 +59,7 @@ namespace GameplayAndCombatQoL
         // 7. Dodge Roll Fall Avoidance
         internal static ConfigEntry<bool> DodgeRollFallAvoidanceEnabled;
         internal static ConfigEntry<float> AirDodgeBufferSeconds;
+        internal static ConfigEntry<float> AirDodgeStartHeight;
         internal static ConfigEntry<float> DodgeFallNoDamageMaxHeight;
         internal static ConfigEntry<float> DodgeFallHighMultiplier;
 
@@ -114,6 +115,7 @@ namespace GameplayAndCombatQoL
 
             DodgeRollFallAvoidanceEnabled = Config.Bind("7_DodgeRollFallAvoidance", "Enabled", true, "Avoid or reduce fall damage by dodge rolling on landing, with a wider air-dodge input buffer.");
             AirDodgeBufferSeconds = Config.Bind("7_DodgeRollFallAvoidance", "AirDodgeBufferSeconds", 1.0f, "How long (seconds) an in-air dodge input stays buffered to roll on landing.");
+            AirDodgeStartHeight = Config.Bind("7_DodgeRollFallAvoidance", "AirDodgeStartHeight", 0.75f, "Allow starting the dodge roll animation when falling within this many meters above the ground.");
             DodgeFallNoDamageMaxHeight = Config.Bind("7_DodgeRollFallAvoidance", "NoDamageMaxHeight", 14.0f, "Fall height (m) up to which a landing dodge roll eliminates 100% of fall damage.");
             DodgeFallHighMultiplier = Config.Bind("7_DodgeRollFallAvoidance", "HighFallDamageMultiplier", 0.5f, "Damage multiplier cap for falls higher than NoDamageMaxHeight when dodge rolling.");
 
@@ -1094,7 +1096,78 @@ namespace GameplayAndCombatQoL
         private static readonly FieldInfo QueuedDodgeTimerField = AccessTools.Field(typeof(Player), "m_queuedDodgeTimer");
         private static readonly FieldInfo QueuedDodgeDirField = AccessTools.Field(typeof(Player), "m_queuedDodgeDir");
         private static readonly FieldInfo MaxAirAltitudeField = AccessTools.Field(typeof(Character), "m_maxAirAltitude");
+        private static readonly FieldInfo GroundRayMaskField = AccessTools.Field(typeof(Character), "m_groundRayMask");
         private static float _airDodgeUntilRealtime;
+        private static bool _forceGroundedForDodge;
+        private static int _groundMask;
+
+        private static int GetGroundMask()
+        {
+            if (_groundMask == 0)
+            {
+                if (GroundRayMaskField != null)
+                    _groundMask = (int)GroundRayMaskField.GetValue(null);
+                if (_groundMask == 0)
+                    _groundMask = LayerMask.GetMask("Default", "static_solid", "Default_small", "piece", "terrain", "vehicle");
+            }
+            return _groundMask;
+        }
+
+        private static bool ShouldAllowEarlyAirDodge(Player player)
+        {
+            if (!GameplayAndCombatQoLPlugin.DodgeRollFallAvoidanceEnabled.Value ||
+                player == null ||
+                player != Player.m_localPlayer ||
+                player.IsOnGround() ||
+                player.InDodge() ||
+                player.IsSwimming() ||
+                player.IsDead() ||
+                player.IsSleeping() ||
+                player.IsAttached() ||
+                player.IsEncumbered())
+            {
+                return false;
+            }
+
+            float maxHeight = Mathf.Clamp(GameplayAndCombatQoLPlugin.AirDodgeStartHeight.Value, 0f, 3.0f);
+            if (maxHeight <= 0.01f)
+                return false;
+
+            float queued = QueuedDodgeTimerField != null ? (float)QueuedDodgeTimerField.GetValue(player) : 0f;
+            if (queued <= 0f)
+                return false;
+
+            // Only start the roll early when descending or near the apex (not at takeoff).
+            if (player.GetVelocity().y > 1.0f)
+                return false;
+
+            const float rayOriginLift = 0.25f;
+            Vector3 origin = player.transform.position + Vector3.up * rayOriginLift;
+            return Physics.Raycast(origin, Vector3.down, maxHeight + rayOriginLift, GetGroundMask(), QueryTriggerInteraction.Ignore);
+        }
+
+        [HarmonyPatch(typeof(Player), "UpdateDodge")]
+        [HarmonyPrefix]
+        private static void UpdateDodgePrefix(Player __instance)
+        {
+            _forceGroundedForDodge = ShouldAllowEarlyAirDodge(__instance);
+        }
+
+        [HarmonyPatch(typeof(Player), "UpdateDodge")]
+        [HarmonyFinalizer]
+        private static Exception UpdateDodgeFinalizer(Exception __exception)
+        {
+            _forceGroundedForDodge = false;
+            return __exception;
+        }
+
+        [HarmonyPatch(typeof(Character), nameof(Character.IsOnGround))]
+        [HarmonyPostfix]
+        private static void IsOnGroundPostfix(Character __instance, ref bool __result)
+        {
+            if (_forceGroundedForDodge && !__result && __instance == Player.m_localPlayer)
+                __result = true;
+        }
 
         [HarmonyPatch(typeof(Player), "SetControls")]
         [HarmonyPostfix]
