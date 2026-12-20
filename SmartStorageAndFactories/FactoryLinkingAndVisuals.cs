@@ -39,6 +39,15 @@ namespace SmartStorageAndFactories
 
         public static bool IsLinking => _linkMode != LinkModeKind.None && (_quickSequenceMode || _linkMode == LinkModeKind.SelectFactory || (_linkingFactory != null && _linkingFactory.IsValid()));
 
+        private static readonly System.Reflection.FieldInfo WispSpawnerNViewField = AccessTools.Field(typeof(WispSpawner), "m_nview");
+
+        public static ZNetView GetWispSpawnerNView(WispSpawner ws)
+        {
+            return ws != null && WispSpawnerNViewField != null
+                ? WispSpawnerNViewField.GetValue(ws) as ZNetView
+                : null;
+        }
+
         public static ZNetView GetFactoryNView(GameObject hoverGo)
         {
             if (hoverGo == null)
@@ -54,6 +63,8 @@ namespace SmartStorageAndFactories
             if (bh != null) return bh.m_nview;
             SapCollector sc = hoverGo.GetComponentInParent<SapCollector>();
             if (sc != null) return sc.m_nview;
+            WispSpawner ws = hoverGo.GetComponentInParent<WispSpawner>();
+            if (ws != null) return GetWispSpawnerNView(ws);
             Fireplace fp = hoverGo.GetComponentInParent<Fireplace>();
             if (fp != null) return Traverse.Create(fp).Field("m_nview").GetValue<ZNetView>();
             return null;
@@ -772,11 +783,21 @@ namespace SmartStorageAndFactories
                     HandleLinkKey(player, hover, hoverFactory, LinkModeKind.Output);
                 else if (hoverFactory != null && Input.GetKeyDown(SmartStoragePlugin.ToggleAutoOutputKey.Value))
                     ToggleAutoOutput(hoverFactory, player);
-                else if (IsLinking && _quickSequenceMode && _linkMode == LinkModeKind.Output && _pendingInputChest != null && hover != null && ZInput.GetButtonDown("Use"))
+                else if (IsLinking && hover != null && ZInput.GetButtonDown("Use"))
                 {
-                    Character hoverChar = hover.GetComponentInParent<Character>();
-                    if (hoverChar != null && hoverChar != player && (hoverChar.IsTamed() || hoverChar.GetComponent<Tameable>() != null))
-                        TryHandleAnimalInteractInLinkMode(hoverChar, player);
+                    WispSpawner hoverWisp = hover.GetComponentInParent<WispSpawner>();
+                    if (hoverWisp != null)
+                    {
+                        ZNetView wsNv = GetWispSpawnerNView(hoverWisp);
+                        if (wsNv != null)
+                            TryHandleFactoryInteractInLinkMode(wsNv, hoverWisp.gameObject, player);
+                    }
+                    else if (_quickSequenceMode && _linkMode == LinkModeKind.Output && _pendingInputChest != null)
+                    {
+                        Character hoverChar = hover.GetComponentInParent<Character>();
+                        if (hoverChar != null && hoverChar != player && (hoverChar.IsTamed() || hoverChar.GetComponent<Tameable>() != null))
+                            TryHandleAnimalInteractInLinkMode(hoverChar, player);
+                    }
                 }
             }
 
@@ -952,6 +973,10 @@ namespace SmartStorageAndFactories
             SapCollector sc = go.GetComponent<SapCollector>();
             if (sc != null && !input && sc.m_spawnPoint != null)
                 return sc.m_spawnPoint.position;
+
+            WispSpawner ws = go.GetComponent<WispSpawner>();
+            if (ws != null && !input && ws.m_spawnPoint != null)
+                return ws.m_spawnPoint.position;
 
             Fireplace fp = go.GetComponent<Fireplace>();
             if (fp != null && input)
@@ -1296,6 +1321,16 @@ namespace SmartStorageAndFactories
             {
                 if (__instance != null && !string.IsNullOrEmpty(__result))
                     __result += FactoryLinkingManager.BuildHoverSuffix(__instance.m_nview);
+            }
+        }
+
+        [HarmonyPatch(typeof(WispSpawner), nameof(WispSpawner.GetHoverText))]
+        private static class WispSpawnerHoverPatch
+        {
+            private static void Postfix(WispSpawner __instance, ref string __result)
+            {
+                if (__instance != null && !string.IsNullOrEmpty(__result))
+                    __result += FactoryLinkingManager.BuildHoverSuffix(FactoryLinkingManager.GetWispSpawnerNView(__instance));
             }
         }
 

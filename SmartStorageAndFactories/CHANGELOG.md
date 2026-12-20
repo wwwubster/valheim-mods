@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.23
+- **Added Wisp Fountain (`WispSpawner`) linking & auto-collection** (`3_Factories.WispSpawnerAutoEnabled = true`): hover a Wisp Fountain to see the same unified link hover & bottom-right `KeyHints`, press `O` / `Link` to link an Output chest, and spawned `Wisp`s around the fountain are automatically collected into the linked chest (never runs unlinked unless `AllowUnlinkedAutoFallback = true`).
+
 ## 1.0.22
 - **Native default Valheim `KeyHints` visual style**: bottom-right factory tooltips now use Valheim's exact built-in keycap sprite, colors, font, and material (no custom rectangle borders or scrims).
 - **Changed Link cancel key from `ESC` to `RMB` (Right-Click)** so `ESC` opens the pause menu cleanly; clicking `Link` / `Unlink` again also cancels.

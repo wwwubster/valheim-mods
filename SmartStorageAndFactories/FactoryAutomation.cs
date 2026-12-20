@@ -639,6 +639,96 @@ namespace SmartStorageAndFactories
         }
 
         // =====================================================================
+        // 5b. WISP FOUNTAIN (MISTLANDS)
+        // =====================================================================
+        [HarmonyPatch(typeof(WispSpawner), "UpdateDemister")]
+        private static class WispSpawnerUpdatePatch
+        {
+            private static readonly System.Collections.Generic.Dictionary<int, float> LastScanTime = new();
+            private static readonly Collider[] WispHits = new Collider[64];
+
+            private static void Postfix(WispSpawner __instance)
+            {
+                if (!SmartStoragePlugin.WispSpawnerAutoEnabled.Value || !SmartStoragePlugin.GlobalAutoOutputEnabled.Value || __instance == null)
+                    return;
+
+                ZNetView nview = FactoryLinkingManager.GetWispSpawnerNView(__instance);
+                if (nview == null || !nview.IsValid() || !nview.IsOwner())
+                    return;
+
+                int id = __instance.GetInstanceID();
+                float now = Time.time;
+                if (LastScanTime.TryGetValue(id, out float prev) && now - prev < 1.0f)
+                    return;
+                LastScanTime[id] = now;
+
+                if (!FactoryLinkingManager.IsAutoOutputEnabled(nview))
+                    return;
+
+                bool hasLinkedOutput = FactoryLinkingManager.GetLinkedIds(nview, input: false).Count > 0;
+                if (!hasLinkedOutput && !SmartStoragePlugin.AllowUnlinkedAutoFallback.Value)
+                    return;
+
+                Player player = Player.m_localPlayer;
+                if (player == null)
+                    return;
+
+                Vector3 origin = __instance.m_spawnPoint != null ? __instance.m_spawnPoint.position : __instance.transform.position;
+                float searchRadius = Mathf.Max(8f, __instance.m_maxSpawnedArea);
+                int count = Physics.OverlapSphereNonAlloc(origin, searchRadius, WispHits, ~0, QueryTriggerInteraction.Collide);
+
+                for (int i = 0; i < count; i++)
+                {
+                    Collider col = WispHits[i];
+                    if (col == null)
+                        continue;
+
+                    Pickable pickable = col.GetComponentInParent<Pickable>();
+                    if (pickable != null && pickable.m_itemPrefab != null && pickable.m_nview != null && pickable.m_nview.IsValid() && !pickable.GetPicked())
+                    {
+                        string itemName = pickable.m_itemPrefab.name;
+                        if (!string.Equals(itemName, "Wisp", StringComparison.OrdinalIgnoreCase))
+                            continue;
+
+                        int amount = Mathf.Max(1, pickable.m_amount);
+                        if (PushItemToChests(nview, origin, SmartStoragePlugin.FactoryChestRadius.Value,
+                            pickable.m_itemPrefab, amount, player, out int pushed) && pushed > 0)
+                        {
+                            pickable.m_nview.ClaimOwnership();
+                            if (ZNetScene.instance != null)
+                                ZNetScene.instance.Destroy(pickable.gameObject);
+                        }
+                        continue;
+                    }
+
+                    ItemDrop drop = col.GetComponentInParent<ItemDrop>();
+                    if (drop != null && drop.m_itemData != null && drop.m_nview != null && drop.m_nview.IsValid())
+                    {
+                        GameObject prefab = drop.m_itemData.m_dropPrefab ?? (ZNetScene.instance != null ? ZNetScene.instance.GetPrefab("Wisp") : null);
+                        if (prefab == null || !string.Equals(prefab.name, "Wisp", StringComparison.OrdinalIgnoreCase))
+                            continue;
+
+                        int stack = Mathf.Max(1, drop.m_itemData.m_stack);
+                        if (PushItemToChests(nview, origin, SmartStoragePlugin.FactoryChestRadius.Value,
+                            prefab, stack, player, out int pushed) && pushed > 0)
+                        {
+                            drop.m_nview.ClaimOwnership();
+                            if (pushed >= stack)
+                            {
+                                if (ZNetScene.instance != null)
+                                    ZNetScene.instance.Destroy(drop.gameObject);
+                            }
+                            else
+                            {
+                                drop.SetStack(stack - pushed);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // =====================================================================
         // 6. FIREPLACE / HEARTH / BONFIRE / TORCHES
         // =====================================================================
         [HarmonyPatch(typeof(Fireplace), "UpdateFireplace")]

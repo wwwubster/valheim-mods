@@ -10,7 +10,7 @@ namespace SmartStorageAndFactories
     {
         public const string PluginGuid = "com.wwwubster.smartstorageandfactories";
         public const string PluginName = "Smart Storage And Factories";
-        public const string PluginVersion = "1.0.22";
+        public const string PluginVersion = "1.0.23";
 
         // 1. Crafting & Storage Access
         internal static ConfigEntry<bool> CraftFromChestsEnabled;
@@ -43,6 +43,7 @@ namespace SmartStorageAndFactories
         internal static ConfigEntry<bool> FermenterAutoEnabled;
         internal static ConfigEntry<bool> BeehiveAutoEnabled;
         internal static ConfigEntry<bool> SapCollectorAutoEnabled;
+        internal static ConfigEntry<bool> WispSpawnerAutoEnabled;
         internal static ConfigEntry<bool> FireplaceAutoEnabled;
         internal static ConfigEntry<bool> AnimalFeederEnabled;
         internal static ConfigEntry<float> AnimalFeederRadius;
@@ -106,6 +107,8 @@ namespace SmartStorageAndFactories
                 "Auto-collect Honey from Beehives into Output chests.");
             SapCollectorAutoEnabled = Config.Bind("3_Factories", "SapCollectorAutoEnabled", true,
                 "Auto-collect Sap from Sap Extractors into Output chests.");
+            WispSpawnerAutoEnabled = Config.Bind("3_Factories", "WispSpawnerAutoEnabled", true,
+                "Auto-collect spawned Wisps from linked Wisp Fountains into Output chests.");
             FireplaceAutoEnabled = Config.Bind("3_Factories", "FireplaceAutoEnabled", true,
                 "Auto-refuel Campfires, Hearths, Bonfires, and Torches from linked/nearby chests.");
             AnimalFeederEnabled = Config.Bind("3_Factories", "AnimalFeederEnabled", true,
