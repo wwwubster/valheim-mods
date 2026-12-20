@@ -15,17 +15,22 @@ namespace SmartStorageAndFactories
                 return;
 
             Inventory playerInv = player.GetInventory();
-            var containers = new List<Container>(ContainerAccess.Find(player.transform.position, SmartStoragePlugin.QuickStackRadius.Value, player));
+            var containers = ContainerAccess.Find(player.transform.position, SmartStoragePlugin.QuickStackRadius.Value, player);
             if (containers.Count == 0)
             {
                 player.Message(MessageHud.MessageType.Center, "No chests nearby");
                 return;
             }
 
-            int movedTotal = 0;
+            // Collect movable player items once and build a lookup of wanted (itemName, quality) pairs.
             var snapshot = new List<ItemDrop.ItemData>(playerInv.GetAllItems());
-            foreach (ItemDrop.ItemData item in snapshot)
+            var wantedKeys = new HashSet<ItemKey>();
+            var movable = new List<(ItemDrop.ItemData item, int maxToMove)>(snapshot.Count);
+            var restockSet = RestockList.GetSet(player);
+
+            for (int i = 0; i < snapshot.Count; i++)
             {
+                ItemDrop.ItemData item = snapshot[i];
                 if (item == null || item.m_equipped || item.m_stack <= 0)
                     continue;
 
@@ -35,7 +40,7 @@ namespace SmartStorageAndFactories
                 if (target <= 0)
                     target = RestockList.GetTargetCount(player, item.m_shared.m_name);
 
-                if (isLocked || RestockList.Contains(player, item.m_shared.m_name))
+                if (isLocked || restockSet.Contains(item.m_shared.m_name))
                 {
                     if (target <= 0)
                         continue;
@@ -45,43 +50,150 @@ namespace SmartStorageAndFactories
                         continue;
                 }
 
-                movedTotal += MoveItem(playerInv, item, containers, maxToMove);
+                movable.Add((item, maxToMove));
+                wantedKeys.Add(new ItemKey(item.m_shared.m_name, item.m_quality));
             }
 
-            ChestCountCache.Invalidate();
+            if (movable.Count == 0)
+            {
+                player.Message(MessageHud.MessageType.Center, "Nothing to quick-stack");
+                return;
+            }
+
+            // Single pass over nearby chests: build (itemName, quality) -> matching chests (distance order)
+            // and call TryGetFreshWriteInventory at most once per chest that actually holds a wanted item.
+            var matchingByKey = new Dictionary<ItemKey, List<Container>>();
+            var freshInvs = new Dictionary<Container, Inventory>();
+            var partialByChestAndKey = new Dictionary<(Container, ItemKey), List<ItemDrop.ItemData>>();
+
+            for (int ci = 0; ci < containers.Count; ci++)
+            {
+                Container c = containers[ci];
+                if (c == null)
+                    continue;
+
+                Inventory previewInv = c.GetInventory();
+                if (previewInv == null)
+                    continue;
+
+                var previewItems = previewInv.GetAllItems();
+                bool hasAnyWanted = false;
+                for (int ii = 0; ii < previewItems.Count; ii++)
+                {
+                    ItemDrop.ItemData x = previewItems[ii];
+                    if (x != null && wantedKeys.Contains(new ItemKey(x.m_shared.m_name, x.m_quality)))
+                    {
+                        hasAnyWanted = true;
+                        break;
+                    }
+                }
+                if (!hasAnyWanted)
+                    continue;
+
+                if (!ContainerAccess.TryGetFreshWriteInventory(c, out Inventory freshInv))
+                    continue;
+
+                freshInvs[c] = freshInv;
+                var freshItems = freshInv.GetAllItems();
+                var seenKeysInChest = new HashSet<ItemKey>();
+
+                for (int ii = 0; ii < freshItems.Count; ii++)
+                {
+                    ItemDrop.ItemData x = freshItems[ii];
+                    if (x == null)
+                        continue;
+
+                    var key = new ItemKey(x.m_shared.m_name, x.m_quality);
+                    if (!wantedKeys.Contains(key))
+                        continue;
+
+                    if (seenKeysInChest.Add(key))
+                    {
+                        if (!matchingByKey.TryGetValue(key, out var list))
+                        {
+                            list = new List<Container>();
+                            matchingByKey[key] = list;
+                        }
+                        list.Add(c);
+                    }
+
+                    if (x.m_stack < x.m_shared.m_maxStackSize)
+                    {
+                        var pk = (c, key);
+                        if (!partialByChestAndKey.TryGetValue(pk, out var partials))
+                        {
+                            partials = new List<ItemDrop.ItemData>();
+                            partialByChestAndKey[pk] = partials;
+                        }
+                        partials.Add(x);
+                    }
+                }
+            }
+
+            int movedTotal = 0;
+            for (int i = 0; i < movable.Count; i++)
+            {
+                var (item, maxToMove) = movable[i];
+                var key = new ItemKey(item.m_shared.m_name, item.m_quality);
+                if (!matchingByKey.TryGetValue(key, out var matchingContainers))
+                    continue;
+
+                movedTotal += MoveItem(playerInv, item, key, matchingContainers, freshInvs, partialByChestAndKey, maxToMove);
+            }
+
+            if (movedTotal > 0)
+                ChestCountCache.Invalidate();
+
             player.Message(MessageHud.MessageType.Center,
                 movedTotal > 0 ? $"Quick-stacked {movedTotal} item(s)" : "Nothing to quick-stack");
         }
 
-        private static int MoveItem(Inventory playerInv, ItemDrop.ItemData item, List<Container> containers, int maxToMove = int.MaxValue)
+        private readonly struct ItemKey : IEquatable<ItemKey>
+        {
+            public readonly string Name;
+            public readonly int Quality;
+
+            public ItemKey(string name, int quality)
+            {
+                Name = name;
+                Quality = quality;
+            }
+
+            public bool Equals(ItemKey other) => Quality == other.Quality && string.Equals(Name, other.Name, StringComparison.Ordinal);
+            public override bool Equals(object obj) => obj is ItemKey other && Equals(other);
+            public override int GetHashCode() => ((Name != null ? Name.GetHashCode() : 0) * 397) ^ Quality;
+        }
+
+        private static int MoveItem(
+            Inventory playerInv,
+            ItemDrop.ItemData item,
+            ItemKey key,
+            List<Container> matchingContainers,
+            Dictionary<Container, Inventory> freshInvs,
+            Dictionary<(Container, ItemKey), List<ItemDrop.ItemData>> partialByChestAndKey,
+            int maxToMove)
         {
             int startStack = item.m_stack;
             int remaining = maxToMove;
-            var matchingContainers = new List<Container>();
 
             // Pass 1: Top up existing partial stacks across all matching chests first
-            foreach (Container c in containers)
+            for (int ci = 0; ci < matchingContainers.Count; ci++)
             {
                 if (item.m_stack <= 0 || remaining <= 0)
                     break;
 
-                Inventory previewInv = c.GetInventory();
-                if (!HasMatchingItem(previewInv, item))
+                Container c = matchingContainers[ci];
+                if (!partialByChestAndKey.TryGetValue((c, key), out var partials))
+                    continue;
+                if (!freshInvs.TryGetValue(c, out Inventory chestInv))
                     continue;
 
-                matchingContainers.Add(c);
-
-                if (!ContainerAccess.TryGetFreshWriteInventory(c, out Inventory chestInv))
-                    continue;
-
-                var matches = chestInv.GetAllItems().FindAll(i =>
-                    i != null && i.m_shared.m_name == item.m_shared.m_name && i.m_quality == item.m_quality);
-
-                foreach (ItemDrop.ItemData stack in matches)
+                for (int pi = 0; pi < partials.Count; pi++)
                 {
                     if (item.m_stack <= 0 || remaining <= 0)
                         break;
 
+                    ItemDrop.ItemData stack = partials[pi];
                     int free = stack.m_shared.m_maxStackSize - stack.m_stack;
                     if (free <= 0)
                         continue;
@@ -95,12 +207,13 @@ namespace SmartStorageAndFactories
             }
 
             // Pass 2: Spill remainder into empty slots of chests that already hold this item
-            foreach (Container c in matchingContainers)
+            for (int ci = 0; ci < matchingContainers.Count; ci++)
             {
                 if (item.m_stack <= 0 || remaining <= 0)
                     break;
 
-                if (!ContainerAccess.TryGetFreshWriteInventory(c, out Inventory chestInv))
+                Container c = matchingContainers[ci];
+                if (!freshInvs.TryGetValue(c, out Inventory chestInv))
                     continue;
 
                 while (item.m_stack > 0 && remaining > 0)
@@ -118,20 +231,6 @@ namespace SmartStorageAndFactories
             }
 
             return startStack - item.m_stack;
-        }
-
-        private static bool HasMatchingItem(Inventory inv, ItemDrop.ItemData item)
-        {
-            if (inv == null)
-                return false;
-            var items = inv.GetAllItems();
-            for (int i = 0; i < items.Count; i++)
-            {
-                ItemDrop.ItemData x = items[i];
-                if (x != null && x.m_shared.m_name == item.m_shared.m_name && x.m_quality == item.m_quality)
-                    return true;
-            }
-            return false;
         }
     }
 
