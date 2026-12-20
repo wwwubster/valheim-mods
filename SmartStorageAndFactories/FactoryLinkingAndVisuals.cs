@@ -26,13 +26,16 @@ namespace SmartStorageAndFactories
         private static string _linkingFactoryName;
         private static LinkModeKind _linkMode = LinkModeKind.None;
         private static bool _quickSequenceMode;
+        private static Container _pendingInputChest;
+        private static ZNetView _pendingInputFactory;
+        private static string _pendingInputName;
 
         private static Material _lineMat;
         private static readonly List<GameObject> _activeVisuals = new List<GameObject>();
         private static ZNetView _lastVisualFactory;
         private static float _lastVisualRefresh;
 
-        public static bool IsLinking => _linkMode != LinkModeKind.None && (_linkMode == LinkModeKind.SelectFactory || (_linkingFactory != null && _linkingFactory.IsValid()));
+        public static bool IsLinking => _linkMode != LinkModeKind.None && (_quickSequenceMode || _linkMode == LinkModeKind.SelectFactory || (_linkingFactory != null && _linkingFactory.IsValid()));
 
         public static ZNetView GetFactoryNView(GameObject hoverGo)
         {
@@ -134,10 +137,13 @@ namespace SmartStorageAndFactories
         {
             _linkingFactory = null;
             _linkingFactoryName = null;
-            _linkMode = LinkModeKind.SelectFactory;
+            _pendingInputChest = null;
+            _pendingInputFactory = null;
+            _pendingInputName = null;
+            _linkMode = LinkModeKind.Input;
             _quickSequenceMode = true;
             CleanupVisuals();
-            player?.Message(MessageHud.MessageType.Center, "Link: [E] Factory");
+            player?.Message(MessageHud.MessageType.Center, "Link: [E] Input (chest or factory)");
         }
 
         public static void StartQuickLinkSequence(ZNetView factoryNView, string factoryName, Player player)
@@ -145,6 +151,9 @@ namespace SmartStorageAndFactories
             if (factoryNView == null || !factoryNView.IsValid()) return;
             _linkingFactory = factoryNView;
             _linkingFactoryName = factoryName;
+            _pendingInputChest = null;
+            _pendingInputFactory = null;
+            _pendingInputName = null;
             _linkMode = LinkModeKind.Input;
             _quickSequenceMode = true;
             player?.Message(MessageHud.MessageType.Center, $"Link {factoryName} Input: [E] Chest");
@@ -157,10 +166,39 @@ namespace SmartStorageAndFactories
                 return false;
 
             Player player = Player.m_localPlayer;
+            string fname = GetFactoryDisplayName(factoryGo);
+
+            if (_quickSequenceMode)
+            {
+                if (_linkMode == LinkModeKind.Input)
+                {
+                    _pendingInputFactory = factoryNView;
+                    _pendingInputChest = null;
+                    _pendingInputName = fname;
+                    _linkingFactory = factoryNView;
+                    _linkingFactoryName = fname;
+                    _linkMode = LinkModeKind.Output;
+                    player?.Message(MessageHud.MessageType.Center, $"From {fname} -> [E] Output chest");
+                    RefreshVisualsNow(factoryNView);
+                    return true;
+                }
+
+                // Output step: if user clicked an Input chest first, link chest -> this factory!
+                if (_pendingInputChest != null)
+                {
+                    ToggleChestLink(factoryNView, _pendingInputChest, true, player);
+                    FinishQuickSequence(player, $"Linked Chest -> {fname}");
+                    return true;
+                }
+
+                CancelLinking(player, "Link a chest to a factory (or factory to a chest)");
+                return true;
+            }
+
             if (_linkMode == LinkModeKind.SelectFactory)
             {
                 _linkingFactory = factoryNView;
-                _linkingFactoryName = GetFactoryDisplayName(factoryGo);
+                _linkingFactoryName = fname;
                 _linkMode = LinkModeKind.Input;
                 player?.Message(MessageHud.MessageType.Center, $"Link {_linkingFactoryName} Input: [E] Chest");
                 RefreshVisualsNow(_linkingFactory);
@@ -169,19 +207,24 @@ namespace SmartStorageAndFactories
 
             if (factoryNView == _linkingFactory)
             {
-                if (_quickSequenceMode && _linkMode == LinkModeKind.Input)
-                {
-                    _linkMode = LinkModeKind.Output;
-                    player?.Message(MessageHud.MessageType.Center, $"Link {_linkingFactoryName} Output: [E] Chest");
-                    RefreshVisualsNow(_linkingFactory);
-                }
-                else
-                {
-                    CancelLinking(player);
-                }
+                CancelLinking(player);
                 return true;
             }
             return false;
+        }
+
+        private static void FinishQuickSequence(Player player, string message)
+        {
+            _quickSequenceMode = false;
+            _linkMode = LinkModeKind.None;
+            _linkingFactory = null;
+            _linkingFactoryName = null;
+            _pendingInputChest = null;
+            _pendingInputFactory = null;
+            _pendingInputName = null;
+            CleanupVisuals();
+            if (!string.IsNullOrEmpty(message))
+                player?.Message(MessageHud.MessageType.Center, message);
         }
 
         public static LinkModeKind CurrentLinkMode => _linkMode;
@@ -498,14 +541,18 @@ namespace SmartStorageAndFactories
             }
         }
 
-        public static void CancelLinking(Player player = null)
+        public static void CancelLinking(Player player = null, string message = "Factory linking finished")
         {
             _linkMode = LinkModeKind.None;
             _quickSequenceMode = false;
             _linkingFactory = null;
             _linkingFactoryName = null;
+            _pendingInputChest = null;
+            _pendingInputFactory = null;
+            _pendingInputName = null;
             CleanupVisuals();
-            player?.Message(MessageHud.MessageType.Center, "Factory linking finished");
+            if (!string.IsNullOrEmpty(message))
+                player?.Message(MessageHud.MessageType.Center, message);
         }
 
         public static bool TryHandleChestInteractInLinkMode(Container chest, Humanoid user)
@@ -513,35 +560,40 @@ namespace SmartStorageAndFactories
             if (!IsLinking || chest == null || user != Player.m_localPlayer)
                 return false;
 
-            if (_linkMode == LinkModeKind.SelectFactory)
-            {
-                Player.m_localPlayer?.Message(MessageHud.MessageType.Center, "Select a factory first ([E] Factory)");
-                return true;
-            }
-
             Player player = Player.m_localPlayer;
-            bool wasInput = _linkMode == LinkModeKind.Input;
-            ToggleChestLink(_linkingFactory, chest, wasInput, player);
 
             if (_quickSequenceMode)
             {
-                if (wasInput)
+                if (_linkMode == LinkModeKind.Input)
                 {
+                    _pendingInputChest = chest;
+                    _pendingInputFactory = null;
+                    _pendingInputName = "Chest";
                     _linkMode = LinkModeKind.Output;
-                    player?.Message(MessageHud.MessageType.Center, $"Link {_linkingFactoryName} Output: [E] Chest");
-                    RefreshVisualsNow(_linkingFactory);
+                    player?.Message(MessageHud.MessageType.Center, "From Chest -> [E] Output factory");
+                    return true;
                 }
-                else
+
+                // Output step: if user clicked a factory first, link that factory -> this chest!
+                if (_pendingInputFactory != null && _pendingInputFactory.IsValid())
                 {
-                    string doneName = _linkingFactoryName;
-                    _quickSequenceMode = false;
-                    _linkMode = LinkModeKind.None;
-                    _linkingFactory = null;
-                    _linkingFactoryName = null;
-                    CleanupVisuals();
-                    player?.Message(MessageHud.MessageType.Center, $"{doneName} linked!");
+                    ToggleChestLink(_pendingInputFactory, chest, false, player);
+                    FinishQuickSequence(player, $"Linked {_pendingInputName} -> Chest");
+                    return true;
                 }
+
+                CancelLinking(player, "Link a chest to a factory (or factory to a chest)");
+                return true;
             }
+
+            if (_linkMode == LinkModeKind.SelectFactory)
+            {
+                player?.Message(MessageHud.MessageType.Center, "Select a factory first ([E] Factory)");
+                return true;
+            }
+
+            bool wasInput = _linkMode == LinkModeKind.Input;
+            ToggleChestLink(_linkingFactory, chest, wasInput, player);
             return true;
         }
 

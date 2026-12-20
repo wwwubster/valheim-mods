@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.19
+- **Directional `Input → Output` Link flow** (no more "factory first" step!): Click **`Link`** → click **Input** (`Chest` or `Factory`) → click **Output** (`Factory` or `Chest`) → done!
+  - `Chest → Factory` links that chest as the factory's **Input**.
+  - `Factory → Chest` links that chest as the factory's **Output**.
+
 ## 1.0.18
 - **Fixed target count not saving / not applying on Quick Stack & Restock**:
   - Patched `SplitDialog.SplitOk` directly (in addition to `InventoryGui.OnSplitOk`) and read `m_splitSlider.value` directly so clicking the OK button always saves the exact chosen target `N` to both `ItemFlags` and `RestockList`.

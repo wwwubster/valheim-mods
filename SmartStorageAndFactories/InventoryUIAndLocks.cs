@@ -772,7 +772,7 @@ namespace SmartStorageAndFactories
                 UpdateBrushLabels();
             });
 
-            CreateIconButton(bar.transform, templateBtn, "LinkBtn", icons[4], "Link", "Link Factory (click Factory, Input chest, Output chest)", new Vector2(218f, -6f), () =>
+            CreateIconButton(bar.transform, templateBtn, "LinkBtn", icons[4], "Link", "Link Input -> Output (Chest -> Factory or Factory -> Chest)", new Vector2(218f, -6f), () =>
             {
                 Player p = Player.m_localPlayer;
                 if (p == null) return;

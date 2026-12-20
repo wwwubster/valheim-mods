@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.56
+- Updated `wwwubster-SmartStorageAndFactories` to `1.0.19` (directional `Input → Output` linking: `Chest → Factory` or `Factory → Chest`, no "factory first" step).
+
 ## 1.0.55
 - Updated `wwwubster-SmartStorageAndFactories` to `1.0.18` (fixed `SplitDialog.SplitOk` target count saving & `QuickStackService` target fallback).
 
