@@ -20,9 +20,50 @@ namespace MapAndMarkers
         private static readonly List<JumpEntry> RecentLocations = new List<JumpEntry>();
         private static readonly FieldInfo MapOffsetField = AccessTools.Field(typeof(Minimap), "m_mapOffset");
         private static readonly FieldInfo LargeZoomField = AccessTools.Field(typeof(Minimap), "m_largeZoom");
+        private static readonly FieldInfo TempPlayerInfoField = AccessTools.Field(typeof(Minimap), "m_tempPlayerInfo");
+        private static readonly FieldInfo PlayerPinsField = AccessTools.Field(typeof(Minimap), "m_playerPins");
         private static readonly MethodInfo WorldToMapPointMethod = AccessTools.Method(typeof(Minimap), "WorldToMapPoint",
             new[] { typeof(Vector3), typeof(float).MakeByRefType(), typeof(float).MakeByRefType() });
         private static float _sampleTimer;
+
+        internal static Vector3 ResolveLivePlayerPosition(ZNet.PlayerInfo info)
+        {
+            if (info.m_publicPosition && info.m_characterID != ZDOID.None && ZDOMan.instance != null)
+            {
+                ZDO zdo = ZDOMan.instance.GetZDO(info.m_characterID);
+                if (zdo != null)
+                {
+                    Vector3 zdoPos = zdo.GetPosition();
+                    if (!float.IsNaN(zdoPos.x) && !float.IsNaN(zdoPos.z) && zdoPos.y > -1000f && zdoPos.y < 10000f)
+                        return zdoPos;
+                }
+            }
+            return info.m_position;
+        }
+
+        internal static void SyncLivePlayerPins(Minimap minimap)
+        {
+            if (minimap == null || TempPlayerInfoField == null || PlayerPinsField == null || ZDOMan.instance == null)
+                return;
+
+            var infos = TempPlayerInfoField.GetValue(minimap) as List<ZNet.PlayerInfo>;
+            var pins = PlayerPinsField.GetValue(minimap) as List<Minimap.PinData>;
+            if (infos == null || pins == null || infos.Count == 0 || pins.Count == 0)
+                return;
+
+            int count = Mathf.Min(infos.Count, pins.Count);
+            for (int i = 0; i < count; i++)
+            {
+                ZNet.PlayerInfo info = infos[i];
+                Minimap.PinData pin = pins[i];
+                if (pin == null || !info.m_publicPosition || info.m_characterID == ZDOID.None)
+                    continue;
+
+                Vector3 livePos = ResolveLivePlayerPosition(info);
+                if ((livePos - pin.m_pos).sqrMagnitude > 2500f) // > 50m drift (e.g. long teleport)
+                    pin.m_pos = livePos;
+            }
+        }
 
         public static void TickRecord()
         {
@@ -35,7 +76,7 @@ namespace MapAndMarkers
             _sampleTimer = 0f;
 
             Player p = Player.m_localPlayer;
-            if (p == null || p.IsDead() || p.InInterior())
+            if (p == null || p.IsDead() || p.InInterior() || p.IsTeleporting())
                 return;
 
             RecordLocation(p.transform.position, null);
@@ -113,7 +154,7 @@ namespace MapAndMarkers
                     list.Add(new JumpEntry
                     {
                         Label = info.m_name,
-                        WorldPos = info.m_position,
+                        WorldPos = ResolveLivePlayerPosition(info),
                         IsPlayer = true
                     });
                 }
@@ -330,6 +371,15 @@ namespace MapAndMarkers
                 MapQuickJumpManager.RecordLocation(__instance.transform.position, null);
                 MapQuickJumpManager.RecordLocation(pos, null);
             }
+        }
+    }
+
+    [HarmonyPatch(typeof(Minimap), "UpdatePlayerPins")]
+    internal static class MapLivePlayerPinsPatch
+    {
+        private static void Postfix(Minimap __instance)
+        {
+            MapQuickJumpManager.SyncLivePlayerPins(__instance);
         }
     }
 }

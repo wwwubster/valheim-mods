@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.23
+- Fixed inaccurate player locations during long-distance teleports:
+  - Added `ResolveLivePlayerPosition` using `ZDOMan.GetZDO(info.m_characterID).GetPosition()` (strictly respecting `m_publicPosition`) for instant, un-lagged positions in both **`MapQuickJump`** and **`Minimap.UpdatePlayerPins`** (snaps pin when drift `> 50m`).
+  - Skipped `MapQuickJumpManager.TickRecord()` while `Player.IsTeleporting()` so intermediate teleport positions are never recorded.
+
 ## 1.0.22
 - Added **Map Quick Jump** (`6_MapQuickJump`, default `true`): compact **`Jump: ▾`** button under `TextModeBtn` on the large map to instantly pan/center the map onto **yourself**, **online players** (respects public position privacy), or **recent locations** (auto-recorded on travel & teleport).
 
