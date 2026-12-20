@@ -4,6 +4,7 @@
 - Changed default `LinkInputKey` (`In` binding) from `L` to `I`.
 - Moved factory key bindings (`I` Link In, `O` Link Out, `U` Auto-Out ON/OFF, and `E`/`ESC` during Link mode) to Valheim's native **bottom-right KeyHints panel** with big key-cap icons; kept the factory hover text clean (`In: X  Out: Y  Auto-Out: ON/OFF`).
 - **Made Quick Stack dramatically faster**: indexes nearby chests in a single pass, calls `TryGetFreshWriteInventory` (`CheckForChanges` + ownership + ward checks) at most **once per matching chest** instead of twice per item per chest, removes per-item `FindAll` allocations, and invalidates `ChestCountCache` once at the end.
+- **Increased default `QuickStackRadius`** from `15m` → **`40m`** (covers a full base for Quick Stack & Restock; existing `.cfg` files keep their saved value unless updated).
 - **Single Output chest per factory**: linking a new Output chest now **replaces** the previous Output chest instead of allowing multiple outputs (clicking the same chest still unlinks it). Input chests remain multi-chest.
 - Moved **Repair All** out of `SmartStorageAndFactories` into **`BaseAndCraftingQoL 1.0.26`** (with the new optional `AutoRepairOnStationOpen` setting).
 

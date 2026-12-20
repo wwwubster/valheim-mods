@@ -55,7 +55,7 @@ namespace SmartStorageAndFactories
                 "Allow crafting, upgrading, building, and repairing using items from nearby chests.");
             CraftingChestRadius = Config.Bind("1_CraftingAndStorage", "CraftingChestRadius", 15f,
                 "Radius in meters to search for chests when crafting or building.");
-            QuickStackRadius = Config.Bind("1_CraftingAndStorage", "QuickStackRadius", 15f,
+            QuickStackRadius = Config.Bind("1_CraftingAndStorage", "QuickStackRadius", 40f,
                 "Radius in meters for Quick Stack and Restock.");
             ShowRequirementChestCount = Config.Bind("1_CraftingAndStorage", "ShowRequirementChestCount", true,
                 "Show combined player + chest item count in crafting/build requirement text.");
