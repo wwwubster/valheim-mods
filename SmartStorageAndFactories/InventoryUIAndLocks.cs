@@ -893,7 +893,10 @@ namespace SmartStorageAndFactories
                 Player p = Player.m_localPlayer;
                 if (p == null) return;
                 InventoryGui.instance?.Hide();
-                FactoryLinkingManager.StartQuickLinkSequence(p);
+                if (FactoryLinkingManager.IsLinking)
+                    FactoryLinkingManager.CancelLinking(p, "Linking cancelled");
+                else
+                    FactoryLinkingManager.StartQuickLinkSequence(p);
             });
             RefreshToolbarLabels();
         }

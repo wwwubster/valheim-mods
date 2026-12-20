@@ -728,12 +728,6 @@ namespace SmartStorageAndFactories
                     HandleLinkKey(player, hover, hoverFactory, LinkModeKind.Output);
                 else if (hoverFactory != null && Input.GetKeyDown(SmartStoragePlugin.ToggleAutoOutputKey.Value))
                     ToggleAutoOutput(hoverFactory, player);
-                else if (hover != null && Input.GetKeyDown(SmartStoragePlugin.UnlinkChestKey.Value))
-                {
-                    Container hoverChest = hover.GetComponentInParent<Container>();
-                    if (hoverChest != null)
-                        UnlinkAllFromChest(hoverChest, player);
-                }
                 else if (IsLinking && _quickSequenceMode && _linkMode == LinkModeKind.Output && _pendingInputChest != null && hover != null && ZInput.GetButtonDown("Use"))
                 {
                     Character hoverChar = hover.GetComponentInParent<Character>();
@@ -1298,11 +1292,10 @@ namespace SmartStorageAndFactories
                     __result += $"\n<color=#4CC9F0>Feed: {string.Join(", ", types)}</color>";
                 if (factoryCount > 0 || types.Count > 0)
                 {
-                    string unlinkKey = SmartStoragePlugin.UnlinkChestKey.Value.ToString().ToUpperInvariant();
                     string label = factoryCount > 0
                         ? $"Linked: {factoryCount} factor{(factoryCount == 1 ? "y" : "ies")}"
                         : "Linked";
-                    __result += $"\n<color=#FFB703>{label}</color>  [<color=#FF7B7B>{unlinkKey}</color>] Unlink";
+                    __result += $"\n<color=#FFB703>{label}</color> <color=#CCCCCC>(re-link to unlink)</color>";
                 }
             }
         }
