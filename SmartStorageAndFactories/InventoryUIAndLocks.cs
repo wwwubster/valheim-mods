@@ -142,14 +142,20 @@ namespace SmartStorageAndFactories
             if (player == null)
                 return;
 
-            var itemNames = RestockList.GetAll(player);
+            Inventory playerInv = player.GetInventory();
+            var itemNames = new HashSet<string>(RestockList.GetAll(player), StringComparer.Ordinal);
+            // Unify legacy/normal-locked items in player inventory so every locked item restocks identically
+            foreach (ItemDrop.ItemData it in playerInv.GetAllItems())
+            {
+                if (it != null && ItemFlags.IsLocked(it) && !string.IsNullOrEmpty(it.m_shared?.m_name))
+                    itemNames.Add(it.m_shared.m_name);
+            }
             if (itemNames.Count == 0)
             {
-                player.Message(MessageHud.MessageType.Center, "No restock items marked (Shift+Alt+Click an item)");
+                player.Message(MessageHud.MessageType.Center, "No locked items to restock");
                 return;
             }
 
-            Inventory playerInv = player.GetInventory();
             var containers = new List<Container>(ContainerAccess.Find(player.transform.position, SmartStoragePlugin.QuickStackRadius.Value, player));
             int restocked = 0;
 
@@ -168,6 +174,17 @@ namespace SmartStorageAndFactories
                 return 0;
 
             int desired = RestockList.GetTargetCount(player, itemName);
+            if (desired <= 0)
+            {
+                foreach (ItemDrop.ItemData it in playerInv.GetAllItems())
+                {
+                    if (it != null && ItemFlags.IsLocked(it) && it.m_shared?.m_name == itemName)
+                    {
+                        int t = ItemFlags.GetTargetCount(it);
+                        if (t > 0) { desired = t; break; }
+                    }
+                }
+            }
             if (desired <= 0)
                 desired = maxStack;
 

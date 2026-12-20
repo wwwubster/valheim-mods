@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.57
+- Updated `wwwubster-SmartStorageAndFactories` to `1.0.20` (fixed Restock ignoring items locked before `1.0.12`).
+
 ## 1.0.56
 - Updated `wwwubster-SmartStorageAndFactories` to `1.0.19` (directional `Input → Output` linking: `Chest → Factory` or `Factory → Chest`, no "factory first" step).
 

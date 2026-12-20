@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.20
+- **Fixed Restock ignoring normally locked items**: `RestockService.Execute` now includes every locked stack (`ItemFlags.IsLocked`) in the player inventory alongside `RestockList` (and checks `ItemFlags.GetTargetCount` before falling back to `maxStack`), so items locked before `1.0.12` restock identically too.
+
 ## 1.0.19
 - **Directional `Input → Output` Link flow** (no more "factory first" step!): Click **`Link`** → click **Input** (`Chest` or `Factory`) → click **Output** (`Factory` or `Chest`) → done!
   - `Chest → Factory` links that chest as the factory's **Input**.
