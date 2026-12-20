@@ -65,6 +65,10 @@ namespace BaseAndCraftingQoL
         internal static ConfigEntry<bool> RepairAllEnabled;
         internal static ConfigEntry<bool> AutoRepairOnStationOpen;
 
+        // 11. Double Dragon Bed
+        internal static ConfigEntry<bool> DoubleDragonBedEnabled;
+        internal static ConfigEntry<float> DoubleBedSideOffset;
+
         private Harmony _harmony;
         private float _lightScanTimer;
 
@@ -109,6 +113,9 @@ namespace BaseAndCraftingQoL
             RepairAllEnabled = Config.Bind("10_RepairAll", "Enabled", true, "Repair all repairable items in your inventory in one click at a crafting station.");
             AutoRepairOnStationOpen = Config.Bind("10_RepairAll", "AutoRepairOnStationOpen", false, "Automatically repair all repairable items as soon as you open a crafting station (no click needed). Default is false (one-click Repair button).");
 
+            DoubleDragonBedEnabled = Config.Bind("11_DoubleDragonBed", "Enabled", true, "Allow two players to share and sleep side-by-side in a Dragon Bed (ZDO-synced, vanilla-safe).");
+            DoubleBedSideOffset = Config.Bind("11_DoubleDragonBed", "SideOffset", 0.35f, "Lateral offset (m) from center for each player when two players share a Dragon Bed.");
+
             _harmony = new Harmony(PluginGuid);
             _harmony.PatchAll(typeof(OptimizerPatches));
             _harmony.PatchAll(typeof(DismantlePatches));
@@ -119,6 +126,7 @@ namespace BaseAndCraftingQoL
             _harmony.PatchAll(typeof(PrecisionMiningPatches));
             _harmony.PatchAll(typeof(FriendlyStructurePatches));
             _harmony.PatchAll(typeof(RepairAllPatches));
+            _harmony.PatchAll(typeof(DoubleDragonBedPatches));
 
             Logger.LogInfo($"{PluginName} v{PluginVersion} loaded.");
         }
@@ -888,6 +896,188 @@ namespace BaseAndCraftingQoL
             {
                 UpdateCraftingPanelMethod?.Invoke(__instance, new object[] { false });
                 p.Message(MessageHud.MessageType.TopLeft, $"Auto-repaired {repaired} item(s)");
+            }
+        }
+    }
+    #endregion
+
+    #region 11. Double Dragon Bed
+    internal static class DoubleDragonBedPatches
+    {
+        private const string Owner2IdKey = "BCQ_BedOwner2";
+        private const string Owner2NameKey = "BCQ_BedOwner2Name";
+        private const string Slot1Name = "BCQ_SpawnPoint1";
+        private const string Slot2Name = "BCQ_SpawnPoint2";
+
+        private static readonly MethodInfo CheckExposureMethod = AccessTools.Method(typeof(Bed), "CheckExposure", new[] { typeof(Player) });
+        private static readonly MethodInfo CheckEnemiesMethod = AccessTools.Method(typeof(Bed), "CheckEnemies", new[] { typeof(Player) });
+        private static readonly MethodInfo CheckFireMethod = AccessTools.Method(typeof(Bed), "CheckFire", new[] { typeof(Player) });
+        private static readonly MethodInfo CheckWetMethod = AccessTools.Method(typeof(Bed), "CheckWet", new[] { typeof(Player) });
+        private static readonly FieldInfo NViewField = AccessTools.Field(typeof(Bed), "m_nview");
+
+        private static ZNetView GetNView(Bed bed)
+        {
+            if (bed == null) return null;
+            return NViewField != null ? NViewField.GetValue(bed) as ZNetView : bed.GetComponent<ZNetView>();
+        }
+
+        private static bool IsDragonBed(Bed bed)
+        {
+            if (bed == null) return false;
+            string name = bed.gameObject.name;
+            return !string.IsNullOrEmpty(name) && name.IndexOf("bed02", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        private static long GetOwner1(ZNetView nview) => nview.GetZDO().GetLong(ZDOVars.s_owner, 0L);
+        private static string GetOwner1Name(ZNetView nview) => nview.GetZDO().GetString(ZDOVars.s_ownerName, string.Empty);
+        private static long GetOwner2(ZNetView nview) => nview.GetZDO().GetLong(Owner2IdKey, 0L);
+        private static string GetOwner2Name(ZNetView nview) => nview.GetZDO().GetString(Owner2NameKey, string.Empty);
+
+        private static Transform GetOrCreateSlot(Bed bed, string slotName, float localXOffset)
+        {
+            Transform basePt = bed.m_spawnPoint != null ? bed.m_spawnPoint : bed.transform;
+            Transform existing = bed.transform.Find(slotName);
+            if (existing == null)
+            {
+                var go = new GameObject(slotName);
+                existing = go.transform;
+                existing.SetParent(bed.transform, false);
+            }
+            // Offset along the bed's local X axis relative to the original spawn point.
+            Vector3 localPos = bed.transform.InverseTransformPoint(basePt.position);
+            localPos.x += localXOffset;
+            existing.localPosition = localPos;
+            existing.rotation = basePt.rotation;
+            return existing;
+        }
+
+        private static bool CheckCanSleep(Bed bed, Player player)
+        {
+            if (CheckExposureMethod != null && !(bool)CheckExposureMethod.Invoke(bed, new object[] { player }))
+                return false;
+            if (CheckEnemiesMethod != null && !(bool)CheckEnemiesMethod.Invoke(bed, new object[] { player }))
+                return false;
+            if (CheckFireMethod != null && !(bool)CheckFireMethod.Invoke(bed, new object[] { player }))
+                return false;
+            if (CheckWetMethod != null && !(bool)CheckWetMethod.Invoke(bed, new object[] { player }))
+                return false;
+            return true;
+        }
+
+        [HarmonyPatch(typeof(Bed), nameof(Bed.Interact))]
+        [HarmonyPrefix]
+        private static bool InteractPrefix(Bed __instance, Humanoid user, bool repeat, ref bool __result)
+        {
+            if (!BaseAndCraftingQoLPlugin.DoubleDragonBedEnabled.Value || repeat || !IsDragonBed(__instance))
+                return true;
+
+            Player player = user as Player;
+            if (player == null)
+                return true;
+
+            ZNetView nview = GetNView(__instance);
+            if (nview == null || !nview.IsValid())
+                return true;
+
+            long myId = player.GetPlayerID();
+            long owner1 = GetOwner1(nview);
+            long owner2 = GetOwner2(nview);
+            float offset = Mathf.Clamp(BaseAndCraftingQoLPlugin.DoubleBedSideOffset.Value, 0f, 0.8f);
+
+            // Empty bed -> let vanilla claim slot 1.
+            if (owner1 == 0L)
+                return true;
+
+            // Player is Owner 1 -> if a 2nd player shares this bed, sleep on the left side.
+            if (owner1 == myId)
+            {
+                if (owner2 == 0L)
+                    return true;
+
+                if (!CheckCanSleep(__instance, player))
+                {
+                    __result = false;
+                    return false;
+                }
+
+                Transform slot1 = GetOrCreateSlot(__instance, Slot1Name, -offset);
+                player.AttachStart(slot1, __instance.gameObject, false, true, false, "attach_bed", Vector3.zero);
+                __result = true;
+                return false;
+            }
+
+            // Player is already Owner 2 -> sleep on the right side.
+            if (owner2 == myId)
+            {
+                if (!CheckCanSleep(__instance, player))
+                {
+                    __result = false;
+                    return false;
+                }
+
+                Transform slot2 = GetOrCreateSlot(__instance, Slot2Name, offset);
+                player.AttachStart(slot2, __instance.gameObject, false, true, false, "attach_bed", Vector3.zero);
+                __result = true;
+                return false;
+            }
+
+            // Slot 2 is empty -> claim the 2nd spot!
+            if (owner2 == 0L)
+            {
+                if (!nview.IsOwner())
+                    nview.ClaimOwnership();
+
+                nview.GetZDO().Set(Owner2IdKey, myId);
+                nview.GetZDO().Set(Owner2NameKey, player.GetPlayerName());
+
+                Transform slot2 = GetOrCreateSlot(__instance, Slot2Name, offset);
+                Game.instance?.GetPlayerProfile()?.SetCustomSpawnPoint(slot2.position);
+                player.Message(MessageHud.MessageType.Center, "Claimed bed (2/2)");
+                __result = true;
+                return false;
+            }
+
+            // Both spots are taken.
+            player.Message(MessageHud.MessageType.Center, "Dragon bed is full (2/2)");
+            __result = false;
+            return false;
+        }
+
+        [HarmonyPatch(typeof(Bed), nameof(Bed.GetHoverText))]
+        [HarmonyPostfix]
+        private static void GetHoverTextPostfix(Bed __instance, ref string __result)
+        {
+            if (!BaseAndCraftingQoLPlugin.DoubleDragonBedEnabled.Value || !IsDragonBed(__instance))
+                return;
+
+            Player player = Player.m_localPlayer;
+            ZNetView nview = GetNView(__instance);
+            if (player == null || nview == null || !nview.IsValid())
+                return;
+
+            long myId = player.GetPlayerID();
+            long owner1 = GetOwner1(nview);
+            long owner2 = GetOwner2(nview);
+            if (owner1 == 0L)
+                return;
+
+            string name1 = GetOwner1Name(nview);
+            string name2 = GetOwner2Name(nview);
+            string key = Localization.instance != null ? Localization.instance.Localize("[<color=yellow><b>$KEY_Use</b></color>]") : "[<color=yellow><b>E</b></color>]";
+
+            if (owner2 == 0L)
+            {
+                __result += " <color=#90EE90>(1/2)</color>";
+                if (myId != owner1)
+                    __result += $"\n{key} Claim 2nd spot";
+            }
+            else
+            {
+                string title = $"{name1} & {name2} <color=#90EE90>(2/2)</color>";
+                if (myId == owner1 || myId == owner2)
+                    __result = $"{title}\n{key} Sleep";
+                else
+                    __result = $"{title}\nBed full";
             }
         }
     }
