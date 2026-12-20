@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.12
+- **Lock and Restock-Lock are now one single thing**: Locking an item (`Lock` button, `Alt+Click`, `Ctrl+Alt+Click`, or setting a `Target` count) both protects it from Quick Stack (keeps `N`) **and** marks it for Restock (tops back up to `N`). Displays **one single gold dot** + optional count badge. Clicking again unlocks completely.
+- **Links hide immediately unless hovered**: After finishing the 2-step `Link` flow (or looking away from a factory), sparkle trails stop and clear immediately (`StopEmittingAndClear`) just like Valheim's crafting station upgrade links.
+
 ## 1.0.11
 - Replaced the two separate slot dots (gold + cyan) with **one single dot** in the top-left corner: **gold** for Lock, **cyan** for Restock-Lock, with the target count badge always aligned cleanly right next to it.
 

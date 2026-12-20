@@ -932,49 +932,43 @@ namespace SmartStorageAndFactories
                         player.Message(MessageHud.MessageType.Center, "Stackable items only");
                         return false;
                     }
-                    bool setRestock = RestockList.Contains(player, item.m_shared.m_name);
-                    OpenTargetCountDialog(item, inv, setRestock);
+                    bool locked = ItemFlags.IsLocked(item) || RestockList.Contains(player, item.m_shared.m_name);
+                    if (!locked)
+                    {
+                        ItemFlags.SetLocked(item, true);
+                        ItemFlags.SetTargetCount(item, item.m_stack);
+                        RestockList.Set(player, item.m_shared.m_name, true, item.m_stack);
+                    }
+                    OpenTargetCountDialog(item, inv, true);
                     return false;
                 }
 
                 if (restockMarkHeld)
                 {
-                    bool newRestock = !RestockList.Contains(player, item.m_shared.m_name);
-                    int target = (newRestock && item.m_shared.m_maxStackSize > 1) ? item.m_stack : 0;
-                    RestockList.Set(player, item.m_shared.m_name, newRestock, target);
-                    ItemFlags.SetLocked(item, newRestock);
-                    if (newRestock && target > 0)
+                    bool newLocked = !(ItemFlags.IsLocked(item) || RestockList.Contains(player, item.m_shared.m_name));
+                    int target = (newLocked && item.m_shared.m_maxStackSize > 1) ? item.m_stack : 0;
+                    RestockList.Set(player, item.m_shared.m_name, newLocked, target);
+                    ItemFlags.SetLocked(item, newLocked);
+                    if (newLocked && target > 0)
                         ItemFlags.SetTargetCount(item, target);
                     inv.Changed();
                     ChestCountCache.Invalidate();
-                    if (newRestock && target > 0)
-                        player.Message(MessageHud.MessageType.Center, $"Restock target set to {target}");
+                    player.Message(MessageHud.MessageType.Center,
+                        newLocked ? (target > 0 ? $"Locked (target {target})" : "Locked") : "Unlocked");
                 }
                 else
                 {
-                    // Unified cycle: Unlocked -> Lock -> Restock-Lock -> Unlocked
-                    bool isLocked = ItemFlags.IsLocked(item);
-                    bool isRestock = RestockList.Contains(player, item.m_shared.m_name);
-                    int stackTarget = item.m_shared.m_maxStackSize > 1 ? item.m_stack : 0;
-
+                    // Single unified toggle: Lock === Restock-Lock
+                    bool isLocked = ItemFlags.IsLocked(item) || RestockList.Contains(player, item.m_shared.m_name);
                     if (!isLocked)
                     {
+                        int stackTarget = item.m_shared.m_maxStackSize > 1 ? item.m_stack : 0;
                         ItemFlags.SetLocked(item, true);
                         if (stackTarget > 0)
                             ItemFlags.SetTargetCount(item, stackTarget);
+                        RestockList.Set(player, item.m_shared.m_name, true, stackTarget);
                         player.Message(MessageHud.MessageType.Center,
-                            stackTarget > 0 ? $"Locked (keep {stackTarget})" : "Locked");
-                    }
-                    else if (!isRestock)
-                    {
-                        int target = ItemFlags.GetTargetCount(item);
-                        if (target <= 0) target = stackTarget;
-                        RestockList.Set(player, item.m_shared.m_name, true, target);
-                        ItemFlags.SetLocked(item, true);
-                        if (target > 0)
-                            ItemFlags.SetTargetCount(item, target);
-                        player.Message(MessageHud.MessageType.Center,
-                            target > 0 ? $"Restock-Lock (target {target})" : "Restock-Lock");
+                            stackTarget > 0 ? $"Locked (target {stackTarget})" : "Locked");
                     }
                     else
                     {
@@ -1077,18 +1071,19 @@ namespace SmartStorageAndFactories
                                 targetCount = RestockList.GetTargetCount(player, item.m_shared.m_name);
                         }
 
+                        bool hasLock = locked || restock;
                         UpdateDot(
                             el.gameObject.transform,
                             "SSF_LockDot",
-                            locked || restock,
+                            hasLock,
                             new Vector2(6f, -6f),
-                            restock ? new Color(0.30f, 0.80f, 0.95f, 0.95f) : new Color(1f, 0.72f, 0.05f, 0.95f));
+                            new Color(1f, 0.72f, 0.05f, 0.95f));
                         UpdateDot(el.gameObject.transform, "SSF_RestockDot", false, Vector2.zero, Color.clear);
                         UpdateTargetText(
                             el.gameObject.transform,
                             targetCount,
                             new Vector2(15f, -0.5f),
-                            restock ? new Color(0.35f, 0.88f, 1.0f, 1f) : new Color(1f, 0.82f, 0.25f, 1f));
+                            new Color(1f, 0.82f, 0.25f, 1f));
                     }
                 }
             }

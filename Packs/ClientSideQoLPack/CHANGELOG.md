@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.49
+- Updated `wwwubster-SmartStorageAndFactories` to `1.0.12` (factory link visuals now hide immediately unless hovered/actively linking, matching Valheim's crafting upgrade links).
+
 ## 1.0.48
 - Updated `wwwubster-SmartStorageAndFactories` to `1.0.11` (single slot dot: gold = Lock, cyan = Restock-Lock).
 

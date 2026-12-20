@@ -483,14 +483,13 @@ namespace SmartStorageAndFactories
                 }
                 else
                 {
-                    ZNetView doneFactory = _linkingFactory;
                     string doneName = _linkingFactoryName;
                     _quickSequenceMode = false;
                     _linkMode = LinkModeKind.None;
                     _linkingFactory = null;
                     _linkingFactoryName = null;
+                    CleanupVisuals();
                     player?.Message(MessageHud.MessageType.Center, $"{doneName} linked!");
-                    RefreshVisualsNow(doneFactory);
                 }
             }
             return true;
@@ -632,8 +631,13 @@ namespace SmartStorageAndFactories
         {
             for (int i = 0; i < _activeVisuals.Count; i++)
             {
-                if (_activeVisuals[i] != null)
-                    UnityEngine.Object.Destroy(_activeVisuals[i]);
+                GameObject go = _activeVisuals[i];
+                if (go == null) continue;
+                var systems = go.GetComponentsInChildren<ParticleSystem>(true);
+                for (int j = 0; j < systems.Length; j++)
+                    systems[j].Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                go.SetActive(false);
+                UnityEngine.Object.Destroy(go);
             }
             _activeVisuals.Clear();
             _lastVisualFactory = null;
