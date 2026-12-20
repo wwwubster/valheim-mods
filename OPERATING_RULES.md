@@ -11,7 +11,7 @@ Derived from project history so every feature ships cleanly end-to-end without s
      4. Bump version consistently across `[BepInPlugin]`, `manifest.json`, `thunderstore.toml`, `CHANGELOG.md`, and `README.md`.
      5. Commit and push to `wwwubster/valheim-mods` (`origin/main`).
      6. Publish to Thunderstore (and bump/publish `wwwubsters_Client_Side_QoL_Pack` whenever a bundled mod bumps or its dependencies change).
-     7. **Force-update the local r2modman profile** (`%AppData%\r2modmanPlus-local\Valheim\profiles\Default\BepInEx\plugins\wwwubster-<Mod>\`) with the exact published build (`DLL`, `manifest.json`, `README.md`, `CHANGELOG.md`, `icon.png`), update `profiles\Default\mods.yml` (`versionNumber` & pack dependency entry), and clear `%AppData%\r2modmanPlus-local\Valheim\cache\wwwubster-<Mod>\*` so r2modman never shows or runs a stale version.
+     7. **Force-update the local r2modman profile** (`%AppData%\r2modmanPlus-local\Valheim\profiles\Default\BepInEx\plugins\wwwubster-<Mod>\`) with the exact published build (`DLL`, `manifest.json`, `README.md`, `CHANGELOG.md`, `icon.png`) and clear stale cache. **Only bump `profiles\Default\mods.yml` if the `.dll` on disk was actually replaced** — if Valheim is open and the `.dll` is locked, leave `mods.yml` at the old disk version so r2modman still shows the Update button.
 
 2. **Test Safety & Mandatory Settings Restore**
    - **Never** run automated tests on a real character (never touch `eric the sheep`). Only `TestViking` on `TestWorld` under `-savedir C:\Users\Eric\ValheimMods\test_save`.
