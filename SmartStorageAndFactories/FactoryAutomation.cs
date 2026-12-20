@@ -123,11 +123,10 @@ namespace SmartStorageAndFactories
                         if (!ContainerAccess.TryGetFreshWriteInventory(inputs[i], out Inventory freshInv))
                             continue;
 
-                        ItemDrop.ItemData freshItem = FindCookableOre(smelter, isKiln, freshInv);
-                        if (freshItem == null || freshItem.m_dropPrefab == null)
+                        ItemDrop.ItemData freshItem = FindCookableOre(smelter, isKiln, freshInv, out string prefabName);
+                        if (freshItem == null || string.IsNullOrEmpty(prefabName))
                             continue;
 
-                        string prefabName = freshItem.m_dropPrefab.name;
                         bool cheated = freshItem.m_cheated;
                         if (UnlockedInventory.RemoveItem(freshInv, freshItem, 1) != 1)
                             continue;
@@ -191,6 +190,12 @@ namespace SmartStorageAndFactories
 
             private static ItemDrop.ItemData FindCookableOre(Smelter smelter, bool isKiln, Inventory inv)
             {
+                return FindCookableOre(smelter, isKiln, inv, out _);
+            }
+
+            private static ItemDrop.ItemData FindCookableOre(Smelter smelter, bool isKiln, Inventory inv, out string prefabName)
+            {
+                prefabName = null;
                 if (inv == null || smelter.m_conversion == null)
                     return null;
 
@@ -199,7 +204,12 @@ namespace SmartStorageAndFactories
                     foreach (var conv in smelter.m_conversion)
                     {
                         if (conv?.m_from != null && conv.m_from.gameObject.name == "Wood")
-                            return UnlockedInventory.FindItem(inv, conv.m_from.m_itemData.m_shared.m_name, true);
+                        {
+                            var wood = UnlockedInventory.FindItem(inv, conv.m_from.m_itemData.m_shared.m_name, true);
+                            if (wood != null)
+                                prefabName = wood.m_dropPrefab != null ? wood.m_dropPrefab.name : conv.m_from.gameObject.name;
+                            return wood;
+                        }
                     }
                 }
 
@@ -207,8 +217,13 @@ namespace SmartStorageAndFactories
                 {
                     if (conv?.m_from == null) continue;
                     var found = UnlockedInventory.FindItem(inv, conv.m_from.m_itemData.m_shared.m_name, true);
-                    if (found != null && found.m_dropPrefab != null && smelter.IsItemAllowed(found.m_dropPrefab.name))
+                    if (found == null) continue;
+                    string candidateName = found.m_dropPrefab != null ? found.m_dropPrefab.name : conv.m_from.gameObject.name;
+                    if (!string.IsNullOrEmpty(candidateName) && smelter.IsItemAllowed(candidateName))
+                    {
+                        prefabName = candidateName;
                         return found;
+                    }
                 }
                 return null;
             }
@@ -457,10 +472,10 @@ namespace SmartStorageAndFactories
                             continue;
                         if (!ContainerAccess.TryGetFreshWriteInventory(inputs[i], out Inventory freshInv))
                             continue;
-                        var freshItem = FindFermentable(__instance, freshInv);
-                        if (freshItem == null || freshItem.m_dropPrefab == null)
+                        var freshItem = FindFermentable(__instance, freshInv, out string prefabName);
+                        if (freshItem == null || string.IsNullOrEmpty(prefabName))
                             continue;
-                        int hash = freshItem.m_dropPrefab.name.GetStableHashCode();
+                        int hash = prefabName.GetStableHashCode();
                         bool cheated = freshItem.m_cheated;
                         if (UnlockedInventory.RemoveItem(freshInv, freshItem, 1) != 1)
                             continue;
@@ -472,6 +487,12 @@ namespace SmartStorageAndFactories
 
             private static ItemDrop.ItemData FindFermentable(Fermenter f, Inventory inv)
             {
+                return FindFermentable(f, inv, out _);
+            }
+
+            private static ItemDrop.ItemData FindFermentable(Fermenter f, Inventory inv, out string prefabName)
+            {
+                prefabName = null;
                 if (inv == null || f.m_conversion == null)
                     return null;
                 foreach (var conv in f.m_conversion)
@@ -479,7 +500,10 @@ namespace SmartStorageAndFactories
                     if (conv?.m_from == null) continue;
                     var item = UnlockedInventory.FindItem(inv, conv.m_from.m_itemData.m_shared.m_name, true);
                     if (item != null && f.IsItemAllowed(item))
+                    {
+                        prefabName = item.m_dropPrefab != null ? item.m_dropPrefab.name : conv.m_from.gameObject.name;
                         return item;
+                    }
                 }
                 return null;
             }
