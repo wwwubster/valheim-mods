@@ -8,6 +8,7 @@
 - **Single Output chest per factory**: linking a new Output chest now **replaces** the previous Output chest instead of allowing multiple outputs (clicking the same chest still unlinks it). Input chests remain multi-chest.
 - **Animal-type chest linking**: click **`Link`** → click a **Chest** → press **`E`** on any animal (Boar, Wolf, Lox, Chicken/Hen, Asksvin, etc.) to link that chest to **all animals of that type** (stored on the chest's `ZDO` as `SSF_AnimalTypes`, synced across players and safe with vanilla clients). Linked chests show `Feed: <Animal>` on hover and feed automatically even when `AllowUnlinkedAutoFallback = false`.
 - **Fixed linking chests to Stone Oven wood/fuel input**: added missing Harmony patch on `CookingStation.OnAddFuelSwitch` (previously only `OnAddFoodSwitch` was patched).
+- **Hardened Oven/CookingStation auto-pull** (`FindCookable`): falls back to `conv.m_from.gameObject.name` when a chest item's `m_dropPrefab` is null, so `BreadDough` and other cookable items always pull when an Output chest is linked and has space.
 - Moved **storage hover contents preview** out to **`BaseAndCraftingQoL 1.0.26`** (with a toggleable hotkey & bottom-right `KeyHints` tooltip).
 - Moved **Repair All** out of `SmartStorageAndFactories` into **`BaseAndCraftingQoL 1.0.26`** (with the new optional `AutoRepairOnStationOpen` setting).
 

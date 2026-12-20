@@ -315,10 +315,9 @@ namespace SmartStorageAndFactories
 
                         if (!ContainerAccess.TryGetFreshWriteInventory(inputs[i], out Inventory freshInv))
                             continue;
-                        var freshFood = FindCookable(__instance, freshInv);
-                        if (freshFood == null || freshFood.m_dropPrefab == null)
+                        var freshFood = FindCookable(__instance, freshInv, out string prefabName);
+                        if (freshFood == null || string.IsNullOrEmpty(prefabName))
                             continue;
-                        string prefabName = freshFood.m_dropPrefab.name;
                         bool cheated = freshFood.m_cheated;
                         if (UnlockedInventory.RemoveItem(freshInv, freshFood, 1) != 1)
                             continue;
@@ -359,14 +358,25 @@ namespace SmartStorageAndFactories
 
             private static ItemDrop.ItemData FindCookable(CookingStation cs, Inventory inv)
             {
+                return FindCookable(cs, inv, out _);
+            }
+
+            private static ItemDrop.ItemData FindCookable(CookingStation cs, Inventory inv, out string prefabName)
+            {
+                prefabName = null;
                 if (inv == null || cs.m_conversion == null)
                     return null;
                 foreach (var conv in cs.m_conversion)
                 {
                     if (conv?.m_from == null) continue;
                     var item = UnlockedInventory.FindItem(inv, conv.m_from.m_itemData.m_shared.m_name, true);
-                    if (item != null && item.m_dropPrefab != null && cs.IsItemAllowed(item.m_dropPrefab.name))
+                    if (item == null) continue;
+                    string candidateName = item.m_dropPrefab != null ? item.m_dropPrefab.name : conv.m_from.gameObject.name;
+                    if (!string.IsNullOrEmpty(candidateName) && cs.IsItemAllowed(candidateName))
+                    {
+                        prefabName = candidateName;
                         return item;
+                    }
                 }
                 return null;
             }
