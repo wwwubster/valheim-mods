@@ -2,7 +2,7 @@
 
 > *Part of **[wwwubster's Client-Side QoL Pack](https://thunderstore.io/c/valheim/p/wwwubster/wwwubsters_Client_Side_QoL_Pack/)**.*
 
-100% client-side Valheim base & crafting QoL pack combining 8 modules (all toggleable in `BepInEx/config/com.wwwubster.baseandcraftingqol.cfg`):
+100% client-side Valheim base & crafting QoL pack combining 9 modules (all toggleable in `BepInEx/config/com.wwwubster.baseandcraftingqol.cfg`):
 
 - **Base Frametime Optimizer**: Zero-visual-loss base light shadow budget, flicker culling, `WearNTear` stagger, off-screen particle culling, and `ZNetScene` streaming limits (full vanilla smoke preserved).
 - **Dismantle Vehicles**: Dismantle boats and carts anywhere using the normal Hammer dismantle binding (flatscreen & VR) and collect parts into your inventory.
@@ -12,6 +12,7 @@
 - **Fast Teleport**: Removes artificial 2s fade delay and 8s distant-teleport minimum wait.
 - **Precision Pickaxe**: Tight crosshair fallback so pickaxe swings that clip crypt walls/floors still hit recessed `MineRock5` ore/scrap chunks.
 - **Friendly Animal Safe Builds**: Prevents tamed animals and player-faction allies from damaging or destroying player-created buildings, fences, pens, vehicles, and planted crops.
+- **Repair All**: One click repairs all repairable items at a crafting station (plus optional `AutoRepairOnStationOpen` setting to auto-repair on open with no click needed; off by default).
 
 ## Demos
 

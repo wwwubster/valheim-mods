@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.26
+- Moved **Repair All** (`10_RepairAll`) here from `SmartStorageAndFactories`:
+  - `Enabled` (default `true`): one click on the crafting station Repair button repairs all repairable items in your inventory.
+  - `AutoRepairOnStationOpen` (default `false`): optional setting to automatically repair all repairable items as soon as you open a crafting station without clicking the button.
+
 ## 1.0.25
 - Added `Friendly Animal Safe Builds` demo GIF to `README.md` and tagged package with `AI Generated` on Thunderstore.
 

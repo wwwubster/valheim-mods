@@ -11,7 +11,7 @@ containsNsfwContent = false
 
 [package.dependencies]
 denikson-BepInExPack_Valheim = "5.4.2360"
-wwwubster-BaseAndCraftingQoL = "1.0.25"
+wwwubster-BaseAndCraftingQoL = "1.0.26"
 wwwubster-GameplayAndCombatQoL = "1.0.37"
 wwwubster-MapAndMarkers = "1.0.21"
 Advize-PlantEverything = "1.21.4"

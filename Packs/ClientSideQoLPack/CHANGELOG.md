@@ -1,7 +1,8 @@
 # Changelog
 
 ## 1.0.58
-- Updated `wwwubster-SmartStorageAndFactories` to `1.0.21` (changed default `In` binding from `L` to `I`, added native bottom-right Valheim KeyHints tooltips with big key icons for factories, sped up Quick Stack with single-pass chest indexing, and enforced a single Output chest per factory where linking a new one replaces the old).
+- Updated `wwwubster-SmartStorageAndFactories` to `1.0.21` (changed default `In` binding from `L` to `I`, added native bottom-right Valheim KeyHints tooltips with big key icons for factories, sped up Quick Stack with single-pass chest indexing, enforced single Output chest per factory, and moved Repair All to `BaseAndCraftingQoL`).
+- Updated `wwwubster-BaseAndCraftingQoL` to `1.0.26` (moved Repair All here with optional `AutoRepairOnStationOpen`, default `false`).
 - Updated `wwwubster-GameplayAndCombatQoL` to `1.0.37` (allow starting buffered dodge roll animation slightly off the ground via `AirDodgeStartHeight = 0.75m`; landing normally without already being in the roll still deals fall damage; dodge rolling down slopes now follows the terrain instead of floating level).
 
 ## 1.0.57

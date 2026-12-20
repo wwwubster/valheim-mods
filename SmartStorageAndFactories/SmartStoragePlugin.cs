@@ -14,7 +14,6 @@ namespace SmartStorageAndFactories
 
         // 1. Crafting & Storage Access
         internal static ConfigEntry<bool> CraftFromChestsEnabled;
-        internal static ConfigEntry<bool> RepairAllEnabled;
         internal static ConfigEntry<float> CraftingChestRadius;
         internal static ConfigEntry<float> QuickStackRadius;
         internal static ConfigEntry<bool> ShowRequirementChestCount;
@@ -54,8 +53,6 @@ namespace SmartStorageAndFactories
         {
             CraftFromChestsEnabled = Config.Bind("1_CraftingAndStorage", "CraftFromChestsEnabled", true,
                 "Allow crafting, upgrading, building, and repairing using items from nearby chests.");
-            RepairAllEnabled = Config.Bind("1_CraftingAndStorage", "RepairAllEnabled", true,
-                "Repair all repairable items in your inventory in one click at a crafting station.");
             CraftingChestRadius = Config.Bind("1_CraftingAndStorage", "CraftingChestRadius", 15f,
                 "Radius in meters to search for chests when crafting or building.");
             QuickStackRadius = Config.Bind("1_CraftingAndStorage", "QuickStackRadius", 15f,

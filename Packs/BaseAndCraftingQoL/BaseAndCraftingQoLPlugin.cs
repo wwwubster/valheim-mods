@@ -15,7 +15,7 @@ namespace BaseAndCraftingQoL
     {
         public const string PluginGuid = "com.wwwubster.baseandcraftingqol";
         public const string PluginName = "Base And Crafting QoL";
-        public const string PluginVersion = "1.0.25";
+        public const string PluginVersion = "1.0.26";
 
         // 1. Base Optimizer
         internal static ConfigEntry<bool> BaseOptimizerEnabled;
@@ -61,6 +61,10 @@ namespace BaseAndCraftingQoL
         internal static ConfigEntry<bool> IncludePlayerFactionAllies;
         internal static ConfigEntry<bool> AllowDamageWhileRidden;
 
+        // 10. Repair All
+        internal static ConfigEntry<bool> RepairAllEnabled;
+        internal static ConfigEntry<bool> AutoRepairOnStationOpen;
+
         private Harmony _harmony;
         private float _lightScanTimer;
 
@@ -102,6 +106,9 @@ namespace BaseAndCraftingQoL
             IncludePlayerFactionAllies = Config.Bind("9_FriendlyAnimalSafeBuilds", "IncludePlayerFactionAllies", true, "Also prevent player-allied/summoned friendly creatures (Character.Faction.Players) from damaging player constructions.");
             AllowDamageWhileRidden = Config.Bind("9_FriendlyAnimalSafeBuilds", "AllowDamageWhileRidden", false, "If true, allows a tamed mount to damage player structures while actively ridden by a player.");
 
+            RepairAllEnabled = Config.Bind("10_RepairAll", "Enabled", true, "Repair all repairable items in your inventory in one click at a crafting station.");
+            AutoRepairOnStationOpen = Config.Bind("10_RepairAll", "AutoRepairOnStationOpen", false, "Automatically repair all repairable items as soon as you open a crafting station (no click needed). Default is false (one-click Repair button).");
+
             _harmony = new Harmony(PluginGuid);
             _harmony.PatchAll(typeof(OptimizerPatches));
             _harmony.PatchAll(typeof(DismantlePatches));
@@ -111,6 +118,7 @@ namespace BaseAndCraftingQoL
             _harmony.PatchAll(typeof(TeleportPatches));
             _harmony.PatchAll(typeof(PrecisionMiningPatches));
             _harmony.PatchAll(typeof(FriendlyStructurePatches));
+            _harmony.PatchAll(typeof(RepairAllPatches));
 
             Logger.LogInfo($"{PluginName} v{PluginVersion} loaded.");
         }
@@ -806,6 +814,81 @@ namespace BaseAndCraftingQoL
         private static bool DestructibleRpcDamagePrefix(Destructible __instance, HitData hit)
         {
             return !ShouldBlockDamage(__instance, hit);
+        }
+    }
+    #endregion
+
+    #region 10. Repair All
+    internal static class RepairAllPatches
+    {
+        private static readonly MethodInfo CanRepairMethod = AccessTools.Method(typeof(InventoryGui), "CanRepair", new[] { typeof(ItemDrop.ItemData) });
+        private static readonly MethodInfo UpdateCraftingPanelMethod = AccessTools.Method(typeof(InventoryGui), "UpdateCraftingPanel", new[] { typeof(bool) });
+
+        private static bool CanRepair(InventoryGui gui, ItemDrop.ItemData item)
+        {
+            return CanRepairMethod != null && (bool)CanRepairMethod.Invoke(gui, new object[] { item });
+        }
+
+        private static int RepairAllItems(InventoryGui gui, Player player, CraftingStation station)
+        {
+            if (gui == null || player == null || CanRepairMethod == null)
+                return 0;
+
+            var worn = new List<ItemDrop.ItemData>();
+            player.GetInventory().GetWornItems(worn);
+            int repaired = 0;
+            foreach (ItemDrop.ItemData item in worn)
+            {
+                if (!CanRepair(gui, item))
+                    continue;
+
+                player.RaiseSkill(Skills.SkillType.Crafting, 1f - item.m_durability / item.GetMaxDurability());
+                item.m_durability = item.GetMaxDurability();
+                if (station != null)
+                    station.m_repairItemDoneEffects.Create(station.transform.position, Quaternion.identity);
+                repaired++;
+            }
+            return repaired;
+        }
+
+        [HarmonyPatch(typeof(InventoryGui), "RepairOneItem")]
+        [HarmonyPrefix]
+        private static bool RepairOneItemPrefix(InventoryGui __instance)
+        {
+            if (!BaseAndCraftingQoLPlugin.RepairAllEnabled.Value || Player.m_localPlayer == null)
+                return true;
+
+            Player p = Player.m_localPlayer;
+            CraftingStation station = p.GetCurrentCraftingStation();
+            if ((station == null && !p.NoCostCheat()) || (station != null && !station.CheckUsable(p, false)))
+                return true;
+
+            RepairAllItems(__instance, p, station);
+            return false;
+        }
+
+        [HarmonyPatch(typeof(InventoryGui), nameof(InventoryGui.Show))]
+        [HarmonyPostfix]
+        private static void ShowPostfix(InventoryGui __instance)
+        {
+            if (!BaseAndCraftingQoLPlugin.RepairAllEnabled.Value ||
+                !BaseAndCraftingQoLPlugin.AutoRepairOnStationOpen.Value ||
+                Player.m_localPlayer == null)
+            {
+                return;
+            }
+
+            Player p = Player.m_localPlayer;
+            CraftingStation station = p.GetCurrentCraftingStation();
+            if (station == null || !station.CheckUsable(p, false))
+                return;
+
+            int repaired = RepairAllItems(__instance, p, station);
+            if (repaired > 0)
+            {
+                UpdateCraftingPanelMethod?.Invoke(__instance, new object[] { false });
+                p.Message(MessageHud.MessageType.TopLeft, $"Auto-repaired {repaired} item(s)");
+            }
         }
     }
     #endregion
