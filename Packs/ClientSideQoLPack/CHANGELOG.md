@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.53
+- Updated `wwwubster-SmartStorageAndFactories` to `1.0.16` (fixed target count badge font resolution so targeted numbers always render cleanly on top of item slots).
+
 ## 1.0.52
 - Updated `wwwubster-SmartStorageAndFactories` to `1.0.15` (toolbar dynamically anchors below player inventory or below open chest container — never overlaps Forsaken Power selector or chest).
 

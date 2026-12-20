@@ -300,6 +300,33 @@ namespace SmartStorageAndFactories
         private static TMP_Text _splitHeaderText;
         private static string _origSplitHeaderText;
 
+        private static TMP_FontAsset ResolveFont(InventoryGui gui = null)
+        {
+            if (_cachedFont != null)
+                return _cachedFont;
+
+            if (gui != null)
+            {
+                if (gui.m_playerGrid?.m_elements != null && gui.m_playerGrid.m_elements.Count > 0)
+                {
+                    var f = gui.m_playerGrid.m_elements[0]?.m_amount?.font;
+                    if (f != null) { _cachedFont = f; return _cachedFont; }
+                }
+                if (gui.m_tabCraft != null)
+                {
+                    var f = gui.m_tabCraft.GetComponentInChildren<TMP_Text>(true)?.font;
+                    if (f != null) { _cachedFont = f; return _cachedFont; }
+                }
+                var any = gui.GetComponentInChildren<TMP_Text>(true)?.font;
+                if (any != null) { _cachedFont = any; return _cachedFont; }
+            }
+
+            if (InventoryGui.instance != null && InventoryGui.instance != gui)
+                return ResolveFont(InventoryGui.instance);
+
+            return null;
+        }
+
         private static Sprite[] GetButtonIcons()
         {
             if (_iconSprites != null)
@@ -700,16 +727,7 @@ namespace SmartStorageAndFactories
             barRt.SetAsLastSibling();
             _toolbarOnContainer = false;
 
-            TMP_FontAsset font = null;
-            if (gui.m_tabCraft != null)
-                font = gui.m_tabCraft.GetComponentInChildren<TMP_Text>(true)?.font;
-            if (font == null)
-            {
-                TMP_Text templateTxt = gui.GetComponentInChildren<TMP_Text>(true);
-                if (templateTxt != null) font = templateTxt.font;
-            }
-            if (font != null)
-                _cachedFont = font;
+            TMP_FontAsset font = ResolveFont(gui);
 
             GameObject templateBtn = gui.m_tabCraft != null ? gui.m_tabCraft.gameObject : null;
             Sprite[] icons = GetButtonIcons();
@@ -860,7 +878,8 @@ namespace SmartStorageAndFactories
             lrt.anchoredPosition = new Vector2(0f, -1f);
             lrt.sizeDelta = new Vector2(54f, 16f);
             var ltxt = lblGo.GetComponent<TextMeshProUGUI>();
-            if (_cachedFont != null) ltxt.font = _cachedFont;
+            TMP_FontAsset resolvedLblFont = ResolveFont();
+            if (resolvedLblFont != null) ltxt.font = resolvedLblFont;
             ltxt.text = shortLabel;
             ltxt.fontSize = 11f;
             ltxt.fontStyle = FontStyles.Bold;
@@ -1101,12 +1120,13 @@ namespace SmartStorageAndFactories
                             el.gameObject.transform,
                             targetCount,
                             new Vector2(15f, -0.5f),
-                            new Color(1f, 0.82f, 0.25f, 1f));
+                            new Color(1f, 0.85f, 0.30f, 1f),
+                            el.m_amount?.font ?? ResolveFont());
                     }
                 }
             }
 
-            private static void UpdateTargetText(Transform slotTf, int targetCount, Vector2 pos, Color color)
+            private static void UpdateTargetText(Transform slotTf, int targetCount, Vector2 pos, Color color, TMP_FontAsset slotFont)
             {
                 Transform existing = slotTf.Find("SSF_TargetText");
                 if (targetCount <= 0)
@@ -1125,9 +1145,9 @@ namespace SmartStorageAndFactories
                     rt.anchorMax = new Vector2(0f, 1f);
                     rt.pivot = new Vector2(0f, 1f);
                     rt.anchoredPosition = pos;
-                    rt.sizeDelta = new Vector2(36f, 14f);
+                    rt.sizeDelta = new Vector2(36f, 16f);
                     txt = go.GetComponent<TextMeshProUGUI>();
-                    if (_cachedFont != null) txt.font = _cachedFont;
+                    if (slotFont != null) txt.font = slotFont;
                     txt.fontSize = 13f;
                     txt.fontStyle = FontStyles.Bold;
                     txt.alignment = TextAlignmentOptions.TopLeft;
@@ -1141,7 +1161,9 @@ namespace SmartStorageAndFactories
                     existing.gameObject.SetActive(true);
                     existing.GetComponent<RectTransform>().anchoredPosition = pos;
                     txt = existing.GetComponent<TMP_Text>();
+                    if (txt.font == null && slotFont != null) txt.font = slotFont;
                 }
+                txt.transform.SetAsLastSibling();
                 txt.text = targetCount.ToString();
                 txt.color = color;
             }

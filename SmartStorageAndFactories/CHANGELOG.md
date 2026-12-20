@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.16
+- **Fixed missing target count number badge on targeted items**: `SSF_TargetText` now always resolves Valheim's real font directly from `InventoryGrid.ElementData.m_amount.font` (instead of risking a null `_cachedFont` before toolbar init), keeps the badge rendered on top (`SetAsLastSibling()`), and eliminates the `LiberationSans SDF Font Asset was not found` warnings on both `SSF_TargetText` and `SSF_BtnLabel`.
+
 ## 1.0.15
 - **Fixed toolbar colliding with Forsaken Power selector & top screen edge**: Anchors `SSF_Toolbar` cleanly **below** `gui.m_player` when no chest is open, and automatically moves it cleanly **below** `gui.m_container` whenever a chest is open — zero overlap with the chest, the inventory, the Forsaken Power selector, or the screen edges.
 - **Explicit user-selected `Link` flow**: Clicking **`Link`** no longer guesses/assumes the nearest factory. Instead it prompts **`Link: [E] Factory`**, then **`Link <Factory> Input: [E] Chest`**, then **`Link <Factory> Output: [E] Chest`**, then exits cleanly to normal mode.
