@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.51
+- Updated `wwwubster-SmartStorageAndFactories` to `1.0.14` (fixed toolbar overlapping open chests; link visuals now connect to each factory's real Input/Output spots).
+
 ## 1.0.50
 - Updated `wwwubster-SmartStorageAndFactories` to `1.0.13` (default Lock no longer sets a specific count; `Target` slider sets `N` only when requested and starts at current stack size).
 

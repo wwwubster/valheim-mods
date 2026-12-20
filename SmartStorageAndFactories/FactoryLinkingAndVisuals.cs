@@ -505,6 +505,73 @@ namespace SmartStorageAndFactories
             return _lineMat;
         }
 
+        private static Vector3 GetFactoryAnchorPoint(ZNetView factoryNView, bool input)
+        {
+            Vector3 fallback = factoryNView.transform.position + Vector3.up * 1.15f;
+            GameObject go = factoryNView.gameObject;
+
+            Smelter sm = go.GetComponent<Smelter>();
+            if (sm != null)
+            {
+                if (input)
+                {
+                    if (sm.m_addOreSwitch != null) return sm.m_addOreSwitch.transform.position;
+                    if (sm.m_addWoodSwitch != null) return sm.m_addWoodSwitch.transform.position;
+                }
+                else
+                {
+                    if (sm.m_outputPoint != null) return sm.m_outputPoint.position;
+                    if (sm.m_emptyOreSwitch != null) return sm.m_emptyOreSwitch.transform.position;
+                }
+                return fallback;
+            }
+
+            CookingStation cs = go.GetComponent<CookingStation>();
+            if (cs != null)
+            {
+                if (input)
+                {
+                    if (cs.m_addFoodSwitch != null) return cs.m_addFoodSwitch.transform.position;
+                    if (cs.m_slots != null && cs.m_slots.Length > 0 && cs.m_slots[0] != null) return cs.m_slots[0].position;
+                }
+                else
+                {
+                    if (cs.m_spawnPoint != null) return cs.m_spawnPoint.position;
+                    if (cs.m_slots != null && cs.m_slots.Length > 0 && cs.m_slots[0] != null) return cs.m_slots[0].position;
+                }
+                return fallback;
+            }
+
+            Fermenter fm = go.GetComponent<Fermenter>();
+            if (fm != null)
+            {
+                if (input)
+                {
+                    if (fm.m_addSwitch != null) return fm.m_addSwitch.transform.position;
+                }
+                else
+                {
+                    if (fm.m_outputPoint != null) return fm.m_outputPoint.position;
+                    if (fm.m_tapSwitch != null) return fm.m_tapSwitch.transform.position;
+                }
+                return fallback;
+            }
+
+            Beehive bh = go.GetComponent<Beehive>();
+            if (bh != null && !input && bh.m_spawnPoint != null)
+                return bh.m_spawnPoint.position;
+
+            SapCollector sc = go.GetComponent<SapCollector>();
+            if (sc != null && !input && sc.m_spawnPoint != null)
+                return sc.m_spawnPoint.position;
+
+            Fireplace fp = go.GetComponent<Fireplace>();
+            if (fp != null && input)
+                return fp.transform.position + Vector3.up * 0.45f;
+
+            return fallback;
+        }
+
         private static void RefreshVisualsNow(ZNetView factoryNView)
         {
             CleanupVisuals();
@@ -514,12 +581,13 @@ namespace SmartStorageAndFactories
             if (factoryNView == null || !factoryNView.IsValid() || ZNetScene.instance == null)
                 return;
 
-            Vector3 factoryPos = factoryNView.transform.position + Vector3.up * 1.15f;
+            Vector3 inputAnchor = GetFactoryAnchorPoint(factoryNView, true);
+            Vector3 outputAnchor = GetFactoryAnchorPoint(factoryNView, false);
             var inIds = GetLinkedIds(factoryNView, true);
             var outIds = GetLinkedIds(factoryNView, false);
 
-            SpawnLinkDots(factoryPos, inIds, InputColor, 0f);
-            SpawnLinkDots(factoryPos, outIds, OutputColor, 0.14f);
+            SpawnLinkDots(inputAnchor, inIds, InputColor, 0f);
+            SpawnLinkDots(outputAnchor, outIds, OutputColor, 0.14f);
         }
 
         private static GameObject _connectionPrefab;

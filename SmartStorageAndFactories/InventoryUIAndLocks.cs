@@ -665,10 +665,11 @@ namespace SmartStorageAndFactories
             barOutline.effectDistance = new Vector2(1.5f, -1.5f);
 
             var barRt = bar.GetComponent<RectTransform>();
-            barRt.anchorMin = new Vector2(1f, 0f);
-            barRt.anchorMax = new Vector2(1f, 0f);
-            barRt.pivot = new Vector2(1f, 1f);
-            barRt.anchoredPosition = new Vector2(-4f, -4f);
+            // Anchor ABOVE the player inventory grid so opening a chest below never overlaps the toolbar
+            barRt.anchorMin = new Vector2(1f, 1f);
+            barRt.anchorMax = new Vector2(1f, 1f);
+            barRt.pivot = new Vector2(1f, 0f);
+            barRt.anchoredPosition = new Vector2(-4f, 6f);
             barRt.sizeDelta = new Vector2(276f, SmartStoragePlugin.ShowToolbarButtonLabels.Value ? 70f : 56f);
             barRt.SetAsLastSibling();
 

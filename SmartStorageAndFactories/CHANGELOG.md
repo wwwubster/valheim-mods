@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.14
+- **Fixed chest overlay bug**: Moved `SSF_Toolbar` cleanly **above** the top-right edge of the player inventory grid so opening a chest below never overlaps the toolbar buttons.
+- **Exact factory Input/Output anchor points**: Link sparkle trails now attach directly to each factory's real Input and Output transforms (`m_addOreSwitch` / `m_outputPoint` on Smelters/Kilns/Windmills/Spinning Wheels/Refineries, `m_addFoodSwitch` / `m_spawnPoint` on Cooking Stations/Ovens, `m_addSwitch` / `m_outputPoint` on Fermenters, and `m_spawnPoint` on Beehives/Sap Extractors).
+
 ## 1.0.13
 - **Locking no longer sets a specific number by default**: Clicking `Lock` (or `Alt+Click` / `Ctrl+Alt+Click`) simply locks the item (keeps the whole stack on Quick Stack, tops up to full stack on Restock, single gold dot with no badge).
 - A specific target count `N` is only set when you click the **`Target`** slider button (or `Alt+Right-Click`), and the slider always starts at the item's current stack size if no target is set yet.
