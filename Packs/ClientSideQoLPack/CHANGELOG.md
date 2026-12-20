@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.54
+- Updated `wwwubster-SmartStorageAndFactories` to `1.0.17` (removed outer box/border around the toolbar icons).
+
 ## 1.0.53
 - Updated `wwwubster-SmartStorageAndFactories` to `1.0.16` (fixed target count badge font resolution so targeted numbers always render cleanly on top of item slots).
 

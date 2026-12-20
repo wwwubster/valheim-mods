@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.17
+- Removed the outer box and bronze border around the 5-button toolbar so the Valheim-framed icon buttons sit cleanly without an extra border container.
+
 ## 1.0.16
 - **Fixed missing target count number badge on targeted items**: `SSF_TargetText` now always resolves Valheim's real font directly from `InventoryGrid.ElementData.m_amount.font` (instead of risking a null `_cachedFont` before toolbar init), keeps the badge rendered on top (`SetAsLastSibling()`), and eliminates the `LiberationSans SDF Font Asset was not found` warnings on both `SSF_TargetText` and `SSF_BtnLabel`.
 

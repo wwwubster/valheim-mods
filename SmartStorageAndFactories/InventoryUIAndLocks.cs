@@ -706,15 +706,9 @@ namespace SmartStorageAndFactories
             if (gui.m_player.Find("SSF_Toolbar") != null)
                 return;
 
-            var bar = new GameObject("SSF_Toolbar", typeof(RectTransform), typeof(Image), typeof(Outline));
+            var bar = new GameObject("SSF_Toolbar", typeof(RectTransform));
             _toolbar = bar;
             bar.transform.SetParent(gui.m_player, false);
-            var barBg = bar.GetComponent<Image>();
-            barBg.color = new Color(0.09f, 0.07f, 0.05f, 0.90f);
-            barBg.raycastTarget = false;
-            var barOutline = bar.GetComponent<Outline>();
-            barOutline.effectColor = new Color(0.48f, 0.36f, 0.20f, 0.80f);
-            barOutline.effectDistance = new Vector2(1.5f, -1.5f);
 
             var barRt = bar.GetComponent<RectTransform>();
             // Start cleanly BELOW the player inventory grid (never collides with Forsaken Power above);
