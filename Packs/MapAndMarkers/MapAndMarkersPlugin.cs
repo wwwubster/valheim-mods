@@ -22,7 +22,7 @@ namespace MapAndMarkers
     {
         public const string PluginGuid = "com.wwwubster.mapandmarkers";
         public const string PluginName = "Map And Markers QoL";
-        public const string PluginVersion = "1.0.24";
+        public const string PluginVersion = "1.0.25";
 
         // Map Text Toggle
         internal static ConfigEntry<bool> MapVisualsEnabled;
@@ -57,6 +57,10 @@ namespace MapAndMarkers
         internal static ConfigEntry<bool> QuickJumpEnabled;
         internal static ConfigEntry<int> QuickJumpMaxRecent;
         internal static ConfigEntry<float> QuickJumpMinDistance;
+
+        // Portal Tag Dropdown (100% client-side, optional for players)
+        internal static ConfigEntry<bool> PortalDropdownEnabled;
+        internal static ConfigEntry<bool> PortalDropdownPreviewEnabled;
 
         private Harmony _harmony;
         private float _portalSyncTimer;
@@ -99,6 +103,10 @@ namespace MapAndMarkers
             QuickJumpMaxRecent = Config.Bind("6_MapQuickJump", "MaxRecentLocations", 6, "Maximum number of recent locations remembered in the Jump menu.");
             QuickJumpMinDistance = Config.Bind("6_MapQuickJump", "MinLocationDistance", 150f, "Minimum distance (m) between distinct recent locations.");
 
+            // 7. Portal Tag Dropdown
+            PortalDropdownEnabled = Config.Bind("7_PortalDropdown", "Enabled", true, "Show a clickable dropdown of existing world portal tags when renaming a portal. 100% client-side (not required for other players).");
+            PortalDropdownPreviewEnabled = Config.Bind("7_PortalDropdown", "ShowMapPreview", true, "Show a compact mini-map preview window beside the portal dropdown when hovering a destination tag (respects explored fog-of-war).");
+
             _harmony = new Harmony(PluginGuid);
             _harmony.PatchAll(typeof(MapVisualsPatches));
             _harmony.PatchAll(typeof(CrossDeathPatches));
@@ -108,6 +116,8 @@ namespace MapAndMarkers
             _harmony.PatchAll(typeof(MapQuickJumpInitPatch));
             _harmony.PatchAll(typeof(MapQuickJumpTeleportPatch));
             _harmony.PatchAll(typeof(MapLivePlayerPinsPatch));
+            _harmony.PatchAll(typeof(PortalDropdownRequestTextPatch));
+            _harmony.PatchAll(typeof(PortalDropdownHidePatch));
 
             Logger.LogInfo($"{PluginName} v{PluginVersion} loaded.");
         }

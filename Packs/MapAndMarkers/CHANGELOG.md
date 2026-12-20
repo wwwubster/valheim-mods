@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.25
+- Added **Portal Tag Dropdown** (`7_PortalDropdown.Enabled`, default `true`): 100% client-side (not required for other players) clickable dropdown of existing world portal tags directly beneath the portal rename box, sorted with unpaired portals `(1)` first.
+- Added **Portal Map Preview** (`7_PortalDropdown.ShowMapPreview`, default `true`): hovering any portal tag row shows a compact mini-map window beside the dropdown centered on the destination portal (respects explored fog-of-war so unexplored areas stay hidden).
+
 ## 1.0.24
 - Fixed **Auto Portal Pins** stale removals and missing remote portals:
   - Rebuilt `PortalPinManager.SyncActivePortals()` to read **all portals world-wide** from `ZDOMan.instance.GetPortalList()` (overlaying loaded `TeleportWorld`s for instant local edits) and poll every `3s` — portals placed, renamed, or destroyed by other players anywhere on the map now sync automatically.

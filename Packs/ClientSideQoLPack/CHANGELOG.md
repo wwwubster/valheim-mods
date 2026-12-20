@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.60
+- Updated `wwwubster-MapAndMarkers` to `1.0.25` (added 100% client-side **Portal Tag Dropdown** when renaming portals with a hover **mini-map preview** showing the destination portal on the explored world map — not required for other players).
+
 ## 1.0.59
 - Updated `wwwubster-SmartStorageAndFactories` to `1.0.24` (native default Valheim KeyHints visuals, `RMB` replaces `ESC` to cancel Link mode, dedicated `Unlink` button on toolbar, **Wisp Fountain linking & auto-collection**, and hides invalid `Link In`/`Link Out` options on output-only generators & input-only fireplaces).
 - Updated `wwwubster-BaseAndCraftingQoL` to `1.0.28` (native default Valheim KeyHints visuals for `[H] Contents: ON/OFF`, and added an optional 3rd **`Dismantle`** tab in crafting menus, disabled by default).
