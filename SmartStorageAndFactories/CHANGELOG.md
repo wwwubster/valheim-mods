@@ -7,6 +7,7 @@
 - **Batched Quick Stack `Inventory.Changed()` + owned-chest fast path**: defers chest `Save()` and UI grid rebuilds until the end of Quick Stack (1 save/redraw per chest instead of N per stack) and skips redundant reflection `CheckForChanges()` on already-owned chests for instant response.
 - **Upgraded `RestockService` to match**: single-pass player + chest indexing, zero `FindAll` allocations, and batched `Inventory.Changed()` flushes (faster than `SmartCraft-Storage` on both Quick Stack and Restock).
 - **Increased default `CraftingChestRadius`** from `15m` → **`40m`** (matches `QuickStackRadius`; existing `.cfg` files keep their saved value unless updated).
+- **Fixed Quick Stack (`Shift+E`) & Restock (`Ctrl+E`) not firing while sprinting/moving**: replaced BepInEx's strict `KeyboardShortcut.IsDown()` (which blocks when `WASD`/`Space` are held) with a modifier-exact check that allows movement keys.
 - **Prevented burning food in Ovens/Cooking Stations when away**: added `CookingUpdatePatch.Prefix` to auto-harvest finished slots directly into the linked Output chest **before** Valheim's `UpdateCooking()` can advance them to Coal (including when returning after being out of range).
 
 ## 1.0.21

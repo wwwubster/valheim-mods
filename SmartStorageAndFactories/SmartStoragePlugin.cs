@@ -128,10 +128,33 @@ namespace SmartStorageAndFactories
             if (!player.TakeInput())
                 return;
 
-            if (QuickStackShortcut.Value.IsDown())
+            if (IsShortcutTriggered(QuickStackShortcut.Value))
                 QuickStackService.Execute(player);
-            else if (RestockShortcut.Value.IsDown())
+            else if (IsShortcutTriggered(RestockShortcut.Value))
                 RestockService.Execute(player);
+        }
+
+        // Unlike BepInEx's strict KeyboardShortcut.IsDown(), allows movement keys (WASD/Space)
+        // to be held so sprinting (Shift+W) + E reliably triggers Quick Stack and running + Ctrl+E triggers Restock.
+        private static bool IsShortcutTriggered(KeyboardShortcut sc)
+        {
+            if (sc.MainKey == KeyCode.None || !Input.GetKeyDown(sc.MainKey))
+                return false;
+
+            bool needShift = false, needCtrl = false, needAlt = false;
+            foreach (KeyCode mod in sc.Modifiers)
+            {
+                if (mod == KeyCode.LeftShift || mod == KeyCode.RightShift) needShift = true;
+                else if (mod == KeyCode.LeftControl || mod == KeyCode.RightControl) needCtrl = true;
+                else if (mod == KeyCode.LeftAlt || mod == KeyCode.RightAlt) needAlt = true;
+                else if (!Input.GetKey(mod)) return false;
+            }
+
+            bool hasShift = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+            bool hasCtrl = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
+            bool hasAlt = Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt);
+
+            return hasShift == needShift && hasCtrl == needCtrl && hasAlt == needAlt;
         }
 
         private void OnDestroy()
