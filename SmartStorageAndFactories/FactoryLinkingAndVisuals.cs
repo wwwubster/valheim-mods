@@ -275,6 +275,12 @@ namespace SmartStorageAndFactories
                 if (segs.Length == 2 && long.TryParse(segs[0], out long uid) && uint.TryParse(segs[1], out uint id))
                     result.Add(new ZDOID(uid, id));
             }
+            if (!input && result.Count > 1)
+            {
+                ZDOID latest = result[result.Count - 1];
+                result.Clear();
+                result.Add(latest);
+            }
             return result;
         }
 
@@ -288,6 +294,7 @@ namespace SmartStorageAndFactories
             ZDOID chestId = chest.m_nview.GetZDO().m_uid;
             var ids = GetLinkedIds(factoryNView, input);
             bool removed = false;
+            bool replaced = false;
             for (int i = ids.Count - 1; i >= 0; i--)
             {
                 if (ids[i] == chestId)
@@ -297,16 +304,30 @@ namespace SmartStorageAndFactories
                 }
             }
             if (!removed)
+            {
+                if (!input && ids.Count > 0)
+                {
+                    ids.Clear();
+                    replaced = true;
+                }
                 ids.Add(chestId);
+            }
 
             var serialized = new List<string>(ids.Count);
             for (int i = 0; i < ids.Count; i++)
                 serialized.Add($"{ids[i].UserID}:{ids[i].ID}");
 
             factoryNView.GetZDO().Set(input ? LinkInKey : LinkOutKey, string.Join(",", serialized));
-            string kind = input ? "Input" : "Output";
-            player?.Message(MessageHud.MessageType.Center,
-                removed ? $"Unlinked chest from {kind} ({ids.Count} left)" : $"Linked chest to {kind} ({ids.Count} total)");
+            if (input)
+            {
+                player?.Message(MessageHud.MessageType.Center,
+                    removed ? $"Unlinked chest from Input ({ids.Count} left)" : $"Linked chest to Input ({ids.Count} total)");
+            }
+            else
+            {
+                player?.Message(MessageHud.MessageType.Center,
+                    removed ? "Unlinked Output chest" : (replaced ? "Replaced Output chest" : "Linked Output chest"));
+            }
             RefreshVisualsNow(factoryNView);
             return true;
         }
