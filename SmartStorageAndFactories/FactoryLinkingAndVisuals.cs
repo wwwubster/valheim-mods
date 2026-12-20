@@ -226,6 +226,11 @@ namespace SmartStorageAndFactories
             {
                 if (_linkMode == LinkModeKind.Input)
                 {
+                    if (!FactorySupportsOutput(factoryNView))
+                    {
+                        CancelLinking(player, $"{fname} has no output");
+                        return true;
+                    }
                     _pendingInputFactory = factoryNView;
                     _pendingInputChest = null;
                     _pendingInputName = fname;
@@ -240,6 +245,11 @@ namespace SmartStorageAndFactories
                 // Output step: if user clicked an Input chest first, link chest -> this factory!
                 if (_pendingInputChest != null)
                 {
+                    if (!FactorySupportsInput(factoryNView))
+                    {
+                        CancelLinking(player, $"{fname} has no input");
+                        return true;
+                    }
                     ToggleChestLink(factoryNView, _pendingInputChest, true, player);
                     FinishQuickSequence(player, $"Linked Chest -> {fname}");
                     return true;
@@ -292,6 +302,37 @@ namespace SmartStorageAndFactories
             if (hoverGo == null) return "Factory";
             Piece p = hoverGo.GetComponentInParent<Piece>();
             return p != null ? Localization.instance.Localize(p.m_name) : "Factory";
+        }
+
+        public static bool FactorySupportsInput(ZNetView factoryNView)
+        {
+            if (factoryNView == null || !factoryNView.IsValid())
+                return true;
+            GameObject go = factoryNView.gameObject;
+            // Output-only generators never accept inputs.
+            if (go.GetComponent<Beehive>() != null ||
+                go.GetComponent<SapCollector>() != null ||
+                go.GetComponent<WispSpawner>() != null)
+            {
+                return false;
+            }
+            return true;
+        }
+
+        public static bool FactorySupportsOutput(ZNetView factoryNView)
+        {
+            if (factoryNView == null || !factoryNView.IsValid())
+                return true;
+            GameObject go = factoryNView.gameObject;
+            // Fireplaces/torches/braziers are fuel-input-only unless they are also a cooking station/smelter.
+            if (go.GetComponent<Fireplace>() != null &&
+                go.GetComponent<CookingStation>() == null &&
+                go.GetComponent<Smelter>() == null &&
+                go.GetComponent<Fermenter>() == null)
+            {
+                return false;
+            }
+            return true;
         }
 
         public static bool IsAutoOutputEnabled(ZNetView factoryNView)
@@ -752,16 +793,27 @@ namespace SmartStorageAndFactories
             if (factoryNView == null || !factoryNView.IsValid())
                 return string.Empty;
 
-            int inCount = GetLinkedIds(factoryNView, true).Count;
-            int outCount = GetLinkedIds(factoryNView, false).Count;
-            bool autoOut = IsAutoOutputEnabled(factoryNView);
-            string autoTxt = autoOut ? "<color=#90EE90>ON</color>" : "<color=#FF6B6B>OFF</color>";
+            bool hasIn = FactorySupportsInput(factoryNView);
+            bool hasOut = FactorySupportsOutput(factoryNView);
             string pauseTxt = _pauseReasons.TryGetValue(factoryNView.GetZDO().m_uid, out string reason) && !string.IsNullOrEmpty(reason)
                 ? $"  <color=#FF6B6B>({reason})</color>"
                 : string.Empty;
-            return $"\n<color=#4CC9F0>In: {inCount}</color>  "
-                 + $"<color=#FFB703>Out: {outCount}</color>  "
-                 + $"Auto-Out: {autoTxt}{pauseTxt}";
+
+            var parts = new List<string>(3);
+            if (hasIn)
+                parts.Add($"<color=#4CC9F0>In: {GetLinkedIds(factoryNView, true).Count}</color>");
+            if (hasOut)
+            {
+                parts.Add($"<color=#FFB703>Out: {GetLinkedIds(factoryNView, false).Count}</color>");
+                bool autoOut = IsAutoOutputEnabled(factoryNView);
+                string autoTxt = autoOut ? "<color=#90EE90>ON</color>" : "<color=#FF6B6B>OFF</color>";
+                parts.Add($"Auto-Out: {autoTxt}");
+            }
+
+            if (parts.Count == 0)
+                return string.Empty;
+
+            return "\n" + string.Join("  ", parts) + pauseTxt;
         }
 
         public static void Update(Player player)
@@ -781,7 +833,7 @@ namespace SmartStorageAndFactories
                     HandleLinkKey(player, hover, hoverFactory, LinkModeKind.Input);
                 else if (Input.GetKeyDown(SmartStoragePlugin.LinkOutputKey.Value))
                     HandleLinkKey(player, hover, hoverFactory, LinkModeKind.Output);
-                else if (hoverFactory != null && Input.GetKeyDown(SmartStoragePlugin.ToggleAutoOutputKey.Value))
+                else if (hoverFactory != null && Input.GetKeyDown(SmartStoragePlugin.ToggleAutoOutputKey.Value) && FactorySupportsOutput(hoverFactory))
                     ToggleAutoOutput(hoverFactory, player);
                 else if (IsLinking && hover != null && ZInput.GetButtonDown("Use"))
                 {
@@ -826,8 +878,19 @@ namespace SmartStorageAndFactories
 
             if (hoverFactory != null && hoverFactory.IsValid())
             {
+                string fname = GetFactoryDisplayName(hover);
+                if (mode == LinkModeKind.Input && !FactorySupportsInput(hoverFactory))
+                {
+                    player.Message(MessageHud.MessageType.Center, $"{fname} has no input");
+                    return;
+                }
+                if (mode == LinkModeKind.Output && !FactorySupportsOutput(hoverFactory))
+                {
+                    player.Message(MessageHud.MessageType.Center, $"{fname} has no output");
+                    return;
+                }
                 _linkingFactory = hoverFactory;
-                _linkingFactoryName = GetFactoryDisplayName(hover);
+                _linkingFactoryName = fname;
                 _linkMode = mode;
                 string kind = mode == LinkModeKind.Input ? "In" : "Out";
                 player.Message(MessageHud.MessageType.Center, $"Link {kind}: [E] Chest");

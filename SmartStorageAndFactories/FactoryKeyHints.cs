@@ -320,11 +320,20 @@ namespace SmartStorageAndFactories
             }
             else
             {
-                bool autoOut = FactoryLinkingManager.IsAutoOutputEnabled(hoverFactory);
-                string autoTxt = autoOut ? "ON" : "OFF";
-                SetRow(0, true, FormatKey(SmartStoragePlugin.LinkInputKey.Value), "Link In");
-                SetRow(1, true, FormatKey(SmartStoragePlugin.LinkOutputKey.Value), "Link Out");
-                SetRow(2, true, FormatKey(SmartStoragePlugin.ToggleAutoOutputKey.Value), $"Auto-Out: {autoTxt}");
+                bool hasIn = FactoryLinkingManager.FactorySupportsInput(hoverFactory);
+                bool hasOut = FactoryLinkingManager.FactorySupportsOutput(hoverFactory);
+                int row = 0;
+                if (hasIn)
+                    SetRow(row++, true, FormatKey(SmartStoragePlugin.LinkInputKey.Value), "Link In");
+                if (hasOut)
+                {
+                    bool autoOut = FactoryLinkingManager.IsAutoOutputEnabled(hoverFactory);
+                    string autoTxt = autoOut ? "ON" : "OFF";
+                    SetRow(row++, true, FormatKey(SmartStoragePlugin.LinkOutputKey.Value), "Link Out");
+                    SetRow(row++, true, FormatKey(SmartStoragePlugin.ToggleAutoOutputKey.Value), $"Auto-Out: {autoTxt}");
+                }
+                for (; row < 3; row++)
+                    SetRow(row, false);
             }
 
             hints.DisableAllExcept(_panel);

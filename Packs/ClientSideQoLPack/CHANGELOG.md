@@ -1,7 +1,7 @@
 # Changelog
 
 ## 1.0.59
-- Updated `wwwubster-SmartStorageAndFactories` to `1.0.23` (native default Valheim KeyHints visuals, `RMB` replaces `ESC` to cancel Link mode, dedicated `Unlink` button on toolbar, and **Wisp Fountain linking & auto-collection**).
+- Updated `wwwubster-SmartStorageAndFactories` to `1.0.24` (native default Valheim KeyHints visuals, `RMB` replaces `ESC` to cancel Link mode, dedicated `Unlink` button on toolbar, **Wisp Fountain linking & auto-collection**, and hides invalid `Link In`/`Link Out` options on output-only generators & input-only fireplaces).
 - Updated `wwwubster-BaseAndCraftingQoL` to `1.0.27` (native default Valheim KeyHints visuals for `[H] Contents: ON/OFF`).
 - Updated `wwwubster-MapAndMarkers` to `1.0.22` (added compact `Jump: ▾` dropdown on the large map to center instantly on players and recent locations).
 - Updated `wwwubster-GameplayAndCombatQoL` to `1.0.40` (added **Stop, Drop, and Roll** to smother burning with age/damage variability, and **Wind-Blown Capes** driven by ambient wind + player movement with shelter dampening).

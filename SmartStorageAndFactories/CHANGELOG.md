@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.24
+- **Hide `Link In` on output-only generators** (Beehive/Honey, Sap Collector, Wisp Fountain) and **hide `Link Out` / `Auto-Out` on input-only Fireplaces**:
+  - Updated hover text (`BuildHoverSuffix`), bottom-right `KeyHints` panel, and hotkeys/link-mode guards (`FactorySupportsInput` / `FactorySupportsOutput`) so stations only show and allow valid link directions.
+
 ## 1.0.23
 - **Added Wisp Fountain (`WispSpawner`) linking & auto-collection** (`3_Factories.WispSpawnerAutoEnabled = true`): hover a Wisp Fountain to see the same unified link hover & bottom-right `KeyHints`, press `O` / `Link` to link an Output chest, and spawned `Wisp`s around the fountain are automatically collected into the linked chest (never runs unlinked unless `AllowUnlinkedAutoFallback = true`).
 
