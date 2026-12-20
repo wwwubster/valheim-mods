@@ -3,84 +3,11 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Reflection;
-using BepInEx;
-using BepInEx.Configuration;
 using HarmonyLib;
 using UnityEngine;
 
-namespace ConstructionQoL
+namespace BaseAndCraftingQoL
 {
-    [BepInPlugin(PluginGuid, PluginName, PluginVersion)]
-    public class ConstructionQoLPlugin : BaseUnityPlugin
-    {
-        public const string PluginGuid = "com.wwwubster.constructionqol";
-        public const string PluginName = "Construction QoL";
-        public const string PluginVersion = "1.0.0";
-
-        // 1. Universal Snap Points
-        internal static ConfigEntry<bool> UniversalSnapEnabled;
-        internal static ConfigEntry<bool> AddSnapToChests;
-        internal static ConfigEntry<bool> IncludePlants;
-        internal static ConfigEntry<int> SkipIfSnapPointsAtLeast;
-
-        // 2. Blueprints
-        internal static ConfigEntry<bool> BlueprintsEnabled;
-        internal static ConfigEntry<KeyCode> ToggleMenuKey;
-        internal static ConfigEntry<float> DefaultCaptureRadius;
-        internal static ConfigEntry<float> RotationStepDegrees;
-        internal static ConfigEntry<bool> InstantPlaceAll;
-
-        internal static string BlueprintDir => Path.Combine(Paths.ConfigPath, "ConstructionQoL_Blueprints");
-
-        private Harmony _harmony;
-
-        private void Awake()
-        {
-            UniversalSnapEnabled = Config.Bind("1_UniversalSnap", "Enabled", true,
-                "Add native Valheim snap points to build pieces that lack them (chests, furniture, stations, etc.).");
-            AddSnapToChests = Config.Bind("1_UniversalSnap", "AddSnapToChests", true,
-                "Add bottom and top corner snap points to chests so they align flush and stack cleanly.");
-            IncludePlants = Config.Bind("1_UniversalSnap", "IncludePlants", false,
-                "Also add snap points to crops/saplings (off by default to keep farming uncluttered).");
-            SkipIfSnapPointsAtLeast = Config.Bind("1_UniversalSnap", "SkipIfSnapPointsAtLeast", 4,
-                "Do not add generated snap points to pieces that already have at least this many vanilla snap points.");
-
-            BlueprintsEnabled = Config.Bind("2_Blueprints", "Enabled", true,
-                "Enable saving, previewing, rotating, placing, and undoing multi-piece blueprints.");
-            ToggleMenuKey = Config.Bind("2_Blueprints", "ToggleMenuKey", KeyCode.F8,
-                "Hotkey to toggle the Blueprints window.");
-            DefaultCaptureRadius = Config.Bind("2_Blueprints", "DefaultCaptureRadius", 12f,
-                "Default radius (m) when capturing nearby player-built pieces into a blueprint.");
-            RotationStepDegrees = Config.Bind("2_Blueprints", "RotationStepDegrees", 22.5f,
-                "Angle step in degrees when rotating a blueprint ghost preview.");
-            InstantPlaceAll = Config.Bind("2_Blueprints", "InstantPlaceAll", false,
-                "If false (default), placing a blueprint spawns buildable ghosts you left-click to build/repair in one by one. If true, builds all affordable pieces instantly.");
-
-            _harmony = new Harmony(PluginGuid);
-            _harmony.PatchAll(typeof(UniversalSnapPatches));
-            _harmony.PatchAll(typeof(BlueprintInputPatches));
-
-            BlueprintManager.Initialize();
-            Logger.LogInfo($"{PluginName} v{PluginVersion} loaded.");
-        }
-
-        private void Update()
-        {
-            BlueprintManager.Update();
-        }
-
-        private void OnGUI()
-        {
-            BlueprintManager.DrawGUI();
-        }
-
-        private void OnDestroy()
-        {
-            BlueprintManager.ClearGhost();
-            _harmony?.UnpatchSelf();
-        }
-    }
-
     #region 1. Universal Snap Points
     internal static class UniversalSnapPatches
     {
@@ -228,19 +155,19 @@ namespace ConstructionQoL
 
         private static void EnsureSnapPoints(Piece piece)
         {
-            if (!ConstructionQoLPlugin.UniversalSnapEnabled.Value || piece == null || !HasSnapTag())
+            if (!BaseAndCraftingQoLPlugin.UniversalSnapEnabled.Value || piece == null || !HasSnapTag())
                 return;
             if (piece.transform.Find(SnapContainerName) != null)
                 return;
 
             bool isChest = IsChest(piece);
-            if (isChest && !ConstructionQoLPlugin.AddSnapToChests.Value)
+            if (isChest && !BaseAndCraftingQoLPlugin.AddSnapToChests.Value)
                 return;
-            if (!ConstructionQoLPlugin.IncludePlants.Value && piece.GetComponent<Plant>() != null)
+            if (!BaseAndCraftingQoLPlugin.IncludePlantsInSnap.Value && piece.GetComponent<Plant>() != null)
                 return;
 
             int existing = CountExistingSnapPoints(piece.transform);
-            if (!isChest && existing >= ConstructionQoLPlugin.SkipIfSnapPointsAtLeast.Value)
+            if (!isChest && existing >= BaseAndCraftingQoLPlugin.SkipIfSnapPointsAtLeast.Value)
                 return;
             if (isChest && existing >= 8)
                 return;
@@ -337,7 +264,7 @@ namespace ConstructionQoL
 
         public static void Initialize()
         {
-            _captureRadius = Mathf.Clamp(ConstructionQoLPlugin.DefaultCaptureRadius.Value, 3f, 40f);
+            _captureRadius = Mathf.Clamp(BaseAndCraftingQoLPlugin.BlueprintCaptureRadius.Value, 3f, 40f);
             RefreshSavedList();
         }
 
@@ -346,9 +273,9 @@ namespace ConstructionQoL
             _savedNames.Clear();
             try
             {
-                if (!Directory.Exists(ConstructionQoLPlugin.BlueprintDir))
-                    Directory.CreateDirectory(ConstructionQoLPlugin.BlueprintDir);
-                foreach (string file in Directory.GetFiles(ConstructionQoLPlugin.BlueprintDir, "*.txt"))
+                if (!Directory.Exists(BaseAndCraftingQoLPlugin.BlueprintDir))
+                    Directory.CreateDirectory(BaseAndCraftingQoLPlugin.BlueprintDir);
+                foreach (string file in Directory.GetFiles(BaseAndCraftingQoLPlugin.BlueprintDir, "*.txt"))
                     _savedNames.Add(Path.GetFileNameWithoutExtension(file));
                 _savedNames.Sort(StringComparer.OrdinalIgnoreCase);
             }
@@ -511,7 +438,7 @@ namespace ConstructionQoL
 
         public static void Update()
         {
-            if (!ConstructionQoLPlugin.BlueprintsEnabled.Value)
+            if (!BaseAndCraftingQoLPlugin.BlueprintsEnabled.Value)
                 return;
 
             Player player = Player.m_localPlayer;
@@ -522,7 +449,7 @@ namespace ConstructionQoL
                 return;
             }
 
-            if (Input.GetKeyDown(ConstructionQoLPlugin.ToggleMenuKey.Value) &&
+            if (Input.GetKeyDown(BaseAndCraftingQoLPlugin.BlueprintToggleMenuKey.Value) &&
                 !TextInput.IsVisible() &&
                 !(Chat.instance != null && Chat.instance.HasFocus()))
             {
@@ -548,7 +475,7 @@ namespace ConstructionQoL
                 return;
             }
 
-            float step = Mathf.Max(5f, ConstructionQoLPlugin.RotationStepDegrees.Value);
+            float step = Mathf.Max(5f, BaseAndCraftingQoLPlugin.BlueprintRotationStep.Value);
             if (Input.GetKeyDown(KeyCode.Q))
                 _ghostYaw -= step;
             else if (Input.GetKeyDown(KeyCode.E))
@@ -628,7 +555,7 @@ namespace ConstructionQoL
                 return false;
             }
 
-            string path = Path.Combine(ConstructionQoLPlugin.BlueprintDir, name + ".txt");
+            string path = Path.Combine(BaseAndCraftingQoLPlugin.BlueprintDir, name + ".txt");
             var inv = CultureInfo.InvariantCulture;
             using (var sw = new StreamWriter(path, false))
             {
@@ -648,7 +575,7 @@ namespace ConstructionQoL
 
         private static BlueprintData LoadBlueprint(string name)
         {
-            string path = Path.Combine(ConstructionQoLPlugin.BlueprintDir, name + ".txt");
+            string path = Path.Combine(BaseAndCraftingQoLPlugin.BlueprintDir, name + ".txt");
             if (!File.Exists(path))
                 return null;
 
@@ -732,7 +659,7 @@ namespace ConstructionQoL
 
             Vector3 origin = _ghostRoot.transform.position;
             Quaternion rot = _ghostRoot.transform.rotation;
-            bool instant = ConstructionQoLPlugin.InstantPlaceAll.Value;
+            bool instant = BaseAndCraftingQoLPlugin.BlueprintInstantPlaceAll.Value;
 
             if (!instant)
             {
@@ -859,7 +786,7 @@ namespace ConstructionQoL
             }
 
             string msg = skipped > 0
-                ? $"Placed {placed} piece(s) ({skipped} skipped — missing materials)."
+                ? $"Placed {placed} piece(s) ({skipped} skipped â€” missing materials)."
                 : $"Placed {placed} piece(s)!";
             _statusMessage = msg;
             player.Message(MessageHud.MessageType.Center, msg);
@@ -892,10 +819,10 @@ namespace ConstructionQoL
 
         public static void DrawGUI()
         {
-            if (!_menuOpen || !ConstructionQoLPlugin.BlueprintsEnabled.Value)
+            if (!_menuOpen || !BaseAndCraftingQoLPlugin.BlueprintsEnabled.Value)
                 return;
 
-            _windowRect = GUILayout.Window(948271, _windowRect, DrawWindowContents, "Construction QoL — Blueprints (F8)");
+            _windowRect = GUILayout.Window(948271, _windowRect, DrawWindowContents, "Construction QoL â€” Blueprints (F8)");
         }
 
         private static void DrawWindowContents(int id)
@@ -920,7 +847,7 @@ namespace ConstructionQoL
                     StartPreview(bpName);
                 if (GUILayout.Button("X", GUILayout.Width(24)))
                 {
-                    string path = Path.Combine(ConstructionQoLPlugin.BlueprintDir, bpName + ".txt");
+                    string path = Path.Combine(BaseAndCraftingQoLPlugin.BlueprintDir, bpName + ".txt");
                     if (File.Exists(path)) File.Delete(path);
                     RefreshSavedList();
                     _statusMessage = $"Deleted '{bpName}'.";
@@ -934,8 +861,8 @@ namespace ConstructionQoL
             if (IsPreviewing)
             {
                 GUILayout.BeginHorizontal();
-                if (GUILayout.Button("Rot -")) _ghostYaw -= ConstructionQoLPlugin.RotationStepDegrees.Value;
-                if (GUILayout.Button("Rot +")) _ghostYaw += ConstructionQoLPlugin.RotationStepDegrees.Value;
+                if (GUILayout.Button("Rot -")) _ghostYaw -= BaseAndCraftingQoLPlugin.BlueprintRotationStep.Value;
+                if (GUILayout.Button("Rot +")) _ghostYaw += BaseAndCraftingQoLPlugin.BlueprintRotationStep.Value;
                 if (GUILayout.Button("Place") && Player.m_localPlayer != null) PlaceActiveBlueprint(Player.m_localPlayer);
                 if (GUILayout.Button("Cancel")) ClearGhost();
                 GUILayout.EndHorizontal();

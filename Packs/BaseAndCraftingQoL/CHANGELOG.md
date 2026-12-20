@@ -5,6 +5,8 @@
   - `Enabled` (default `true`): one click on the crafting station Repair button repairs all repairable items in your inventory.
   - `AutoRepairOnStationOpen` (default `false`): optional setting to automatically repair all repairable items as soon as you open a crafting station without clicking the button.
 - Added **Double Dragon Bed** (`11_DoubleDragonBed`, default `true`, `SideOffset = 0.35m`): two players can claim and sleep side-by-side in the Dragon Bed (`piece_bed02`), synced automatically via ZDO and safe with vanilla clients.
+- Added **Universal Snap Points** (`12_UniversalSnap`): adds cached local-bounds snap points to chests (bottom & top corners + center for flush rows and stacking) and other build pieces with fewer than 4 snap points.
+- Added **Ghost Blueprints** (`13_Blueprints`, toggle with **`F8`**): capture nearby structures into saved blueprints, preview & rotate a cyan ghost, place individual buildable ghosts, and **left-click each ghost to "repair"/build it in** (`Shift+Right-Click` removes a ghost, `Undo` / `Clear Ghosts` in menu). Optional `InstantPlaceAll` setting (default `false`).
 
 ## 1.0.25
 - Added `Friendly Animal Safe Builds` demo GIF to `README.md` and tagged package with `AI Generated` on Thunderstore.

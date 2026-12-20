@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
 using System.Reflection;
 using System.Reflection.Emit;
 using System.Runtime.CompilerServices;
@@ -69,6 +71,20 @@ namespace BaseAndCraftingQoL
         internal static ConfigEntry<bool> DoubleDragonBedEnabled;
         internal static ConfigEntry<float> DoubleBedSideOffset;
 
+        // 12. Universal Snap Points
+        internal static ConfigEntry<bool> UniversalSnapEnabled;
+        internal static ConfigEntry<bool> AddSnapToChests;
+        internal static ConfigEntry<bool> IncludePlantsInSnap;
+        internal static ConfigEntry<int> SkipIfSnapPointsAtLeast;
+
+        // 13. Blueprints
+        internal static ConfigEntry<bool> BlueprintsEnabled;
+        internal static ConfigEntry<KeyCode> BlueprintToggleMenuKey;
+        internal static ConfigEntry<float> BlueprintCaptureRadius;
+        internal static ConfigEntry<float> BlueprintRotationStep;
+        internal static ConfigEntry<bool> BlueprintInstantPlaceAll;
+        internal static string BlueprintDir => Path.Combine(Paths.ConfigPath, "BaseAndCraftingQoL_Blueprints");
+
         private Harmony _harmony;
         private float _lightScanTimer;
 
@@ -116,6 +132,17 @@ namespace BaseAndCraftingQoL
             DoubleDragonBedEnabled = Config.Bind("11_DoubleDragonBed", "Enabled", true, "Allow two players to share and sleep side-by-side in a Dragon Bed (ZDO-synced, vanilla-safe).");
             DoubleBedSideOffset = Config.Bind("11_DoubleDragonBed", "SideOffset", 0.35f, "Lateral offset (m) from center for each player when two players share a Dragon Bed.");
 
+            UniversalSnapEnabled = Config.Bind("12_UniversalSnap", "Enabled", true, "Add native Valheim snap points to build pieces that lack them (chests, furniture, stations, etc.).");
+            AddSnapToChests = Config.Bind("12_UniversalSnap", "AddSnapToChests", true, "Add bottom and top corner snap points to chests so they align flush and stack cleanly.");
+            IncludePlantsInSnap = Config.Bind("12_UniversalSnap", "IncludePlants", false, "Also add snap points to crops/saplings (off by default).");
+            SkipIfSnapPointsAtLeast = Config.Bind("12_UniversalSnap", "SkipIfSnapPointsAtLeast", 4, "Do not add generated snap points to pieces that already have at least this many vanilla snap points.");
+
+            BlueprintsEnabled = Config.Bind("13_Blueprints", "Enabled", true, "Enable saving, previewing, rotating, and placing ghost blueprints.");
+            BlueprintToggleMenuKey = Config.Bind("13_Blueprints", "ToggleMenuKey", KeyCode.F8, "Hotkey to toggle the Blueprints window.");
+            BlueprintCaptureRadius = Config.Bind("13_Blueprints", "DefaultCaptureRadius", 12f, "Default radius (m) when capturing nearby player-built pieces.");
+            BlueprintRotationStep = Config.Bind("13_Blueprints", "RotationStepDegrees", 22.5f, "Angle step in degrees when rotating a blueprint preview.");
+            BlueprintInstantPlaceAll = Config.Bind("13_Blueprints", "InstantPlaceAll", false, "If false (default), placing a blueprint spawns buildable ghosts you left-click to build/repair in one by one.");
+
             _harmony = new Harmony(PluginGuid);
             _harmony.PatchAll(typeof(OptimizerPatches));
             _harmony.PatchAll(typeof(DismantlePatches));
@@ -127,6 +154,9 @@ namespace BaseAndCraftingQoL
             _harmony.PatchAll(typeof(FriendlyStructurePatches));
             _harmony.PatchAll(typeof(RepairAllPatches));
             _harmony.PatchAll(typeof(DoubleDragonBedPatches));
+            _harmony.PatchAll(typeof(UniversalSnapPatches));
+            _harmony.PatchAll(typeof(BlueprintInputPatches));
+            BlueprintManager.Initialize();
 
             Logger.LogInfo($"{PluginName} v{PluginVersion} loaded.");
         }
@@ -143,6 +173,12 @@ namespace BaseAndCraftingQoL
                     LightShadowManager.UpdateShadowBudget();
                 }
             }
+            BlueprintManager.Update();
+        }
+
+        private void OnGUI()
+        {
+            BlueprintManager.DrawGUI();
         }
 
         private void OnDestroy()
