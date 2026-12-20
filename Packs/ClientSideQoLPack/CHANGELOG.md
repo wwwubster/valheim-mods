@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.59
+- Updated `wwwubster-SmartStorageAndFactories` to `1.0.22` (native default Valheim KeyHints visuals, `RMB` replaces `ESC` to cancel Link mode, and dedicated `Unlink` button on toolbar).
+- Updated `wwwubster-BaseAndCraftingQoL` to `1.0.27` (native default Valheim KeyHints visuals for `[H] Contents: ON/OFF`).
+
 ## 1.0.58
 - Updated `wwwubster-SmartStorageAndFactories` to `1.0.21` (changed default `In` binding from `L` to `I`, added native bottom-right Valheim KeyHints tooltips with big key icons for factories, sped up Quick Stack with single-pass chest indexing, increased default `QuickStackRadius` to `40m`, enforced single Output chest per factory, added ZDO-synced chest-to-animal-type linking, and moved Repair All & Storage Hover Contents to `BaseAndCraftingQoL`).
 - Updated `wwwubster-BaseAndCraftingQoL` to `1.0.26` (moved Repair All here with optional `AutoRepairOnStationOpen`, default `false`; added Double Dragon Bed; added Universal Snap Points incl. stackable/flush chests; added `F8` ghost-based Blueprints you left-click to build/repair in; moved Storage Hover Contents here with toggleable **`H`** key & bottom-right `KeyHints` tooltip).

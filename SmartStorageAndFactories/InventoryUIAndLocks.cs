@@ -490,8 +490,8 @@ namespace SmartStorageAndFactories
                     outA);
             }
 
-            _iconSprites = new Sprite[6];
-            for (int k = 0; k < 6; k++)
+            _iconSprites = new Sprite[7];
+            for (int k = 0; k < 7; k++)
             {
                 var buf = new Color[S * S];
                 for (int y = 0; y < S; y++)
@@ -547,7 +547,7 @@ namespace SmartStorageAndFactories
                             d = link1;
                             dDim = link2;
                         }
-                        else
+                        else if (k == 5)
                         {
                             // Clean bullseye / crosshair glyph matching the "Target" label
                             float outerRing = Mathf.Abs(c.magnitude - 30f) - 4.8f;
@@ -558,6 +558,19 @@ namespace SmartStorageAndFactories
                             float tW = SdSegment(c, new Vector2(-18, 0), new Vector2(-40, 0)) - 4.2f;
                             dDim = Mathf.Min(Mathf.Min(tN, tS), Mathf.Min(tE, tW));
                             d = Mathf.Min(outerRing, centerDot);
+                        }
+                        else
+                        {
+                            // Unlink: broken chain links with a clean diagonal slash
+                            float link1 = Mathf.Abs(SdRoundBox(new Vector2(
+                                (c.x + 16) * 0.707f + (c.y - 14) * 0.707f,
+                                (c.x + 16) * 0.707f - (c.y - 14) * 0.707f), new Vector2(20, 12), 11f)) - 4.5f;
+                            float link2 = Mathf.Abs(SdRoundBox(new Vector2(
+                                (c.x - 16) * 0.707f - (c.y + 14) * 0.707f,
+                                (c.x - 16) * 0.707f + (c.y + 14) * 0.707f), new Vector2(20, 12), 11f)) - 4.5f;
+                            float slash = SdSegment(c, new Vector2(-36, -36), new Vector2(36, 36)) - 5.0f;
+                            dDim = Mathf.Min(link1, link2);
+                            d = slash;
                         }
 
                         int idx = y * S + x;
@@ -855,7 +868,7 @@ namespace SmartStorageAndFactories
             barRt.anchorMax = new Vector2(1f, 0f);
             barRt.pivot = new Vector2(1f, 1f);
             barRt.anchoredPosition = new Vector2(-4f, -12f);
-            barRt.sizeDelta = new Vector2(276f, SmartStoragePlugin.ShowToolbarButtonLabels.Value ? 70f : 56f);
+            barRt.sizeDelta = new Vector2(328f, SmartStoragePlugin.ShowToolbarButtonLabels.Value ? 70f : 56f);
             barRt.SetAsLastSibling();
             _toolbarOnContainer = false;
 
@@ -888,15 +901,26 @@ namespace SmartStorageAndFactories
                 UpdateBrushLabels();
             });
 
-            CreateIconButton(bar.transform, templateBtn, "LinkBtn", icons[4], "Link", "Link Input -> Output (Chest -> Factory or Factory -> Chest)", new Vector2(218f, -6f), () =>
+            CreateIconButton(bar.transform, templateBtn, "LinkBtn", icons[4], "Link", "Link Input -> Output (Chest -> Factory or Factory -> Chest; click again or RMB to cancel)", new Vector2(218f, -6f), () =>
             {
                 Player p = Player.m_localPlayer;
                 if (p == null) return;
                 InventoryGui.instance?.Hide();
-                if (FactoryLinkingManager.IsLinking)
+                if (FactoryLinkingManager.IsLinking && FactoryLinkingManager.CurrentLinkMode != LinkModeKind.Unlink)
                     FactoryLinkingManager.CancelLinking(p, "Linking cancelled");
                 else
                     FactoryLinkingManager.StartQuickLinkSequence(p);
+            });
+
+            CreateIconButton(bar.transform, templateBtn, "UnlinkBtn", icons[6], "Unlink", "Unlink a chest or factory ([E] Chest or Factory; click again or RMB to cancel)", new Vector2(270f, -6f), () =>
+            {
+                Player p = Player.m_localPlayer;
+                if (p == null) return;
+                InventoryGui.instance?.Hide();
+                if (FactoryLinkingManager.CurrentLinkMode == LinkModeKind.Unlink)
+                    FactoryLinkingManager.CancelLinking(p, "Unlinking cancelled");
+                else
+                    FactoryLinkingManager.StartUnlinkMode(p);
             });
             RefreshToolbarLabels();
         }

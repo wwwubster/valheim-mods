@@ -10,7 +10,8 @@ namespace SmartStorageAndFactories
         None,
         SelectFactory,
         Input,
-        Output
+        Output,
+        Unlink
     }
 
     internal static class FactoryLinkingManager
@@ -134,6 +135,40 @@ namespace SmartStorageAndFactories
             RefreshVisualsNow(_linkingFactory);
         }
 
+        public static void StartUnlinkMode(Player player)
+        {
+            _linkingFactory = null;
+            _linkingFactoryName = null;
+            _pendingInputChest = null;
+            _pendingInputFactory = null;
+            _pendingInputName = null;
+            _quickSequenceMode = false;
+            _linkMode = LinkModeKind.Unlink;
+            CleanupVisuals();
+            player?.Message(MessageHud.MessageType.Center, "Unlink: [E] Chest or Factory  ([RMB] Cancel)");
+        }
+
+        public static bool UnlinkAllFromFactory(ZNetView factoryNView, Player player)
+        {
+            if (factoryNView == null || !factoryNView.IsValid())
+                return false;
+            int inCount = GetLinkedIds(factoryNView, true).Count;
+            int outCount = GetLinkedIds(factoryNView, false).Count;
+            if (inCount == 0 && outCount == 0)
+            {
+                player?.Message(MessageHud.MessageType.Center, "Factory has no links");
+                return false;
+            }
+            if (!ContainerAccess.TryClaimWriteAccess(factoryNView))
+                return false;
+
+            factoryNView.GetZDO().Set(LinkInKey, string.Empty);
+            factoryNView.GetZDO().Set(LinkOutKey, string.Empty);
+            RefreshVisualsNow(factoryNView);
+            player?.Message(MessageHud.MessageType.Center, $"Unlinked factory ({inCount} In, {outCount} Out)");
+            return true;
+        }
+
         public static void StartQuickLinkSequence(Player player)
         {
             _linkingFactory = null;
@@ -168,6 +203,13 @@ namespace SmartStorageAndFactories
 
             Player player = Player.m_localPlayer;
             string fname = GetFactoryDisplayName(factoryGo);
+
+            if (_linkMode == LinkModeKind.Unlink)
+            {
+                UnlinkAllFromFactory(factoryNView, player);
+                FinishQuickSequence(player, string.Empty);
+                return true;
+            }
 
             if (_quickSequenceMode)
             {
@@ -683,6 +725,8 @@ namespace SmartStorageAndFactories
                     return "Pick Output Chest";
                 return "Pick Output";
             }
+            if (_linkMode == LinkModeKind.Unlink)
+                return "Unlink";
             if (_linkMode == LinkModeKind.SelectFactory)
                 return "Pick Factory";
             if (_linkMode == LinkModeKind.Input)
@@ -711,9 +755,9 @@ namespace SmartStorageAndFactories
 
         public static void Update(Player player)
         {
-            if (IsLinking && Input.GetKeyDown(KeyCode.Escape))
+            if (IsLinking && Input.GetMouseButtonDown(1))
             {
-                CancelLinking(player);
+                CancelLinking(player, "Linking cancelled");
                 return;
             }
 
@@ -796,6 +840,13 @@ namespace SmartStorageAndFactories
                 return false;
 
             Player player = Player.m_localPlayer;
+
+            if (_linkMode == LinkModeKind.Unlink)
+            {
+                UnlinkAllFromChest(chest, player);
+                FinishQuickSequence(player, string.Empty);
+                return true;
+            }
 
             if (_quickSequenceMode)
             {

@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.27
+- **Native default Valheim `KeyHints` visual style**: bottom-right storage hover `[H] Contents: ON/OFF` tooltip now uses Valheim's exact built-in keycap sprite, colors, font, and material (no custom borders or scrims).
+
 ## 1.0.26
 - Moved **Repair All** (`10_RepairAll`) here from `SmartStorageAndFactories`:
   - `Enabled` (default `true`): one click on the crafting station Repair button repairs all repairable items in your inventory.
