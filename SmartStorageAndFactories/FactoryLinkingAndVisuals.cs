@@ -835,6 +835,21 @@ namespace SmartStorageAndFactories
                     HandleLinkKey(player, hover, hoverFactory, LinkModeKind.Output);
                 else if (hoverFactory != null && Input.GetKeyDown(SmartStoragePlugin.ToggleAutoOutputKey.Value) && FactorySupportsOutput(hoverFactory))
                     ToggleAutoOutput(hoverFactory, player);
+                else if (Input.GetKeyDown(SmartStoragePlugin.UnlinkKey.Value))
+                {
+                    if (hoverFactory != null)
+                        UnlinkAllFromFactory(hoverFactory, player);
+                    else
+                    {
+                        Container hoverChest = hover != null ? hover.GetComponentInParent<Container>() : null;
+                        if (hoverChest != null)
+                            UnlinkAllFromChest(hoverChest, player);
+                        else if (IsLinking && _linkMode == LinkModeKind.Unlink)
+                            CancelLinking(player, "Unlinking cancelled");
+                        else
+                            StartUnlinkMode(player);
+                    }
+                }
                 else if (IsLinking && hover != null && ZInput.GetButtonDown("Use"))
                 {
                     WispSpawner hoverWisp = hover.GetComponentInParent<WispSpawner>();

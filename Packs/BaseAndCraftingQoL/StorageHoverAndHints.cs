@@ -186,153 +186,114 @@ namespace BaseAndCraftingQoL
             if (hints == null)
                 return false;
 
-            Sprite keySprite = null;
-            Image.Type keyImgType = Image.Type.Sliced;
-            float keyPpu = 1f;
-            Color keyBgColor = new Color(0.14f, 0.14f, 0.14f, 0.94f);
-            Vector2 keySize = new Vector2(30f, 28f);
-            TMP_FontAsset keyFont = null, labelFont = null;
-            Material keyMat = null, labelMat = null;
-            float keyFontSize = 16f, labelFontSize = 18f;
-            Color keyTextColor = new Color(0.98f, 0.98f, 0.98f, 1f);
-            Color labelColor = new Color(0.97f, 0.96f, 0.93f, 1f);
-
-            TextMeshProUGUI[] keyCandidates = new[]
+            TextMeshProUGUI[] candidates = new[]
             {
-                hints.m_dodgeKey,
                 hints.m_buildRotateKey,
                 hints.m_buildMenuKey,
-                hints.m_cycleSnapKey
+                hints.m_cycleSnapKey,
+                hints.m_dodgeKey
             };
 
-            TextMeshProUGUI bestKeyRef = null;
-            Image bestKeyImg = null;
-            foreach (var cand in keyCandidates)
+            GameObject rowTemplate = null;
+            TextMeshProUGUI keyRef = null;
+            TextMeshProUGUI labelRef = null;
+            foreach (var cand in candidates)
             {
                 if (cand == null) continue;
-                if (bestKeyRef == null) bestKeyRef = cand;
-                Transform p = cand.transform.parent;
-                if (p != null)
+                Transform keyCap = cand.transform.parent;
+                if (keyCap == null) continue;
+                Transform row = keyCap.parent;
+                if (row == null || row == hints.transform || keyCap.GetComponent<Image>() == null) continue;
+                foreach (var t in row.GetComponentsInChildren<TextMeshProUGUI>(true))
                 {
-                    Image bg = p.GetComponent<Image>();
-                    var prt = p.GetComponent<RectTransform>();
-                    if (bg != null && bg.sprite != null && prt != null)
+                    if (t != cand)
                     {
-                        bestKeyRef = cand;
-                        bestKeyImg = bg;
-                        if (prt.rect.height >= 20f && prt.rect.height <= 40f)
-                            break;
+                        labelRef = t;
+                        break;
                     }
                 }
-            }
-
-            if (bestKeyRef != null)
-            {
-                keyFont = bestKeyRef.font;
-                keyMat = bestKeyRef.fontSharedMaterial;
-                keyFontSize = bestKeyRef.fontSize > 0f ? Mathf.Clamp(bestKeyRef.fontSize, 13f, 18f) : 16f;
-                keyTextColor = bestKeyRef.color;
-
-                if (bestKeyImg != null)
+                if (labelRef != null)
                 {
-                    keySprite = bestKeyImg.sprite;
-                    keyImgType = bestKeyImg.type;
-                    keyPpu = bestKeyImg.pixelsPerUnitMultiplier;
-                    keyBgColor = new Color(0.14f, 0.14f, 0.14f, 0.94f);
-                }
-
-                // Always keep keycaps compact horizontal pills matching Valheim's Mouse-1 / Esc / Space hints.
-                keySize = new Vector2(30f, 28f);
-
-                Transform rowRoot = bestKeyRef.transform.parent?.parent;
-                if (rowRoot != null)
-                {
-                    foreach (var tmp in rowRoot.GetComponentsInChildren<TextMeshProUGUI>(true))
-                    {
-                        if (tmp != bestKeyRef && tmp.font != null)
-                        {
-                            labelFont = tmp.font;
-                            labelMat = tmp.fontSharedMaterial;
-                            labelFontSize = tmp.fontSize > 0f ? Mathf.Clamp(tmp.fontSize, 15f, 20f) : 18f;
-                            labelColor = tmp.color;
-                            break;
-                        }
-                    }
+                    rowTemplate = row.gameObject;
+                    keyRef = cand;
+                    break;
                 }
             }
-            if (labelFont == null) { labelFont = keyFont; labelMat = keyMat; }
+            if (rowTemplate == null)
+                return false;
 
-            _panel = new GameObject("BCQ_StorageHints", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(ContentSizeFitter));
+            GameObject nativeContainer = hints.m_buildHints ?? hints.m_combatHints;
+            _panel = new GameObject("BCQ_StorageHints", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
             _panel.transform.SetParent(hints.transform, false);
 
             var rt = _panel.GetComponent<RectTransform>();
-            rt.anchorMin = new Vector2(1f, 0f);
-            rt.anchorMax = new Vector2(1f, 0f);
-            rt.pivot = new Vector2(1f, 0f);
-            rt.anchoredPosition = new Vector2(-28f, 24f);
+            if (nativeContainer != null && nativeContainer.GetComponent<RectTransform>() is RectTransform nrt)
+            {
+                rt.anchorMin = nrt.anchorMin;
+                rt.anchorMax = nrt.anchorMax;
+                rt.pivot = nrt.pivot;
+                rt.anchoredPosition = nrt.anchoredPosition;
+            }
+            else
+            {
+                rt.anchorMin = new Vector2(1f, 0f);
+                rt.anchorMax = new Vector2(1f, 0f);
+                rt.pivot = new Vector2(1f, 0f);
+                rt.anchoredPosition = new Vector2(-28f, 24f);
+            }
 
-            var hlg = _panel.GetComponent<HorizontalLayoutGroup>();
-            hlg.childAlignment = TextAnchor.MiddleRight;
-            hlg.spacing = 8f;
-            hlg.childControlWidth = true;
-            hlg.childControlHeight = true;
-            hlg.childForceExpandWidth = false;
-            hlg.childForceExpandHeight = false;
+            var vlg = _panel.GetComponent<VerticalLayoutGroup>();
+            vlg.childAlignment = TextAnchor.LowerRight;
+            vlg.childControlWidth = true;
+            vlg.childControlHeight = true;
+            vlg.childForceExpandWidth = false;
+            vlg.childForceExpandHeight = false;
 
             var fitter = _panel.GetComponent<ContentSizeFitter>();
             fitter.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
             fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
-            var labelGo = new GameObject("Label", typeof(RectTransform), typeof(TextMeshProUGUI), typeof(LayoutElement));
-            labelGo.transform.SetParent(_panel.transform, false);
-            _labelText = labelGo.GetComponent<TextMeshProUGUI>();
-            if (labelFont != null) _labelText.font = labelFont;
-            if (labelMat != null) _labelText.fontSharedMaterial = labelMat;
-            _labelText.fontSize = labelFontSize;
-            _labelText.color = labelColor;
-            _labelText.alignment = TextAlignmentOptions.MidlineRight;
-            _labelText.textWrappingMode = TextWrappingModes.NoWrap;
-            _labelText.overflowMode = TextOverflowModes.Overflow;
-            _labelText.richText = true;
-            labelGo.GetComponent<LayoutElement>().preferredHeight = keySize.y;
+            GameObject clone = UnityEngine.Object.Instantiate(rowTemplate, _panel.transform, false);
+            clone.name = "BCQ_VanillaStorageRow";
+            clone.SetActive(true);
+            foreach (var loc in clone.GetComponentsInChildren<Localize>(true))
+                UnityEngine.Object.Destroy(loc);
 
-            var keyGo = new GameObject("KeyCap", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
-            keyGo.transform.SetParent(_panel.transform, false);
-            var keyImg = keyGo.GetComponent<Image>();
-            if (keySprite != null)
+            var allTmps = clone.GetComponentsInChildren<TextMeshProUGUI>(true);
+            foreach (var t in allTmps)
             {
-                keyImg.sprite = keySprite;
-                keyImg.type = keyImgType;
-                keyImg.pixelsPerUnitMultiplier = keyPpu;
+                if (t == null) continue;
+                if (keyRef != null && t.gameObject.name == keyRef.gameObject.name && t.transform.parent?.name == keyRef.transform.parent?.name)
+                    _keyText = t;
+                else if (labelRef != null && t.gameObject.name == labelRef.gameObject.name)
+                    _labelText = t;
             }
-            keyImg.color = keyBgColor;
-            keyImg.raycastTarget = false;
-            var keyRim = keyGo.AddComponent<Outline>();
-            keyRim.effectColor = new Color(0.68f, 0.68f, 0.68f, 0.78f);
-            keyRim.effectDistance = new Vector2(1f, -1f);
+            if (_keyText == null && allTmps.Length > 0) _keyText = allTmps[0];
+            if (_labelText == null && allTmps.Length > 1) _labelText = allTmps[1] != _keyText ? allTmps[1] : allTmps[0];
 
-            _keyLayout = keyGo.GetComponent<LayoutElement>();
-            _keyLayout.minWidth = keySize.x;
-            _keyLayout.preferredWidth = keySize.x;
-            _keyLayout.minHeight = keySize.y;
-            _keyLayout.preferredHeight = keySize.y;
+            if (_keyText != null)
+            {
+                _keyText.gameObject.SetActive(true);
+                _keyText.transform.parent?.gameObject.SetActive(true);
+                _keyText.textWrappingMode = TextWrappingModes.NoWrap;
+                _keyText.overflowMode = TextOverflowModes.Overflow;
+                _keyLayout = _keyText.transform.parent.GetComponent<LayoutElement>()
+                    ?? _keyText.transform.parent.gameObject.AddComponent<LayoutElement>();
+            }
+            if (_labelText != null)
+            {
+                _labelText.gameObject.SetActive(true);
+                _labelText.textWrappingMode = TextWrappingModes.NoWrap;
+                _labelText.overflowMode = TextOverflowModes.Overflow;
+            }
 
-            var keyTextGo = new GameObject("KeyText", typeof(RectTransform), typeof(TextMeshProUGUI));
-            keyTextGo.transform.SetParent(keyGo.transform, false);
-            var krt = keyTextGo.GetComponent<RectTransform>();
-            krt.anchorMin = Vector2.zero;
-            krt.anchorMax = Vector2.one;
-            krt.offsetMin = new Vector2(4f, 0f);
-            krt.offsetMax = new Vector2(-4f, 0f);
-
-            _keyText = keyTextGo.GetComponent<TextMeshProUGUI>();
-            if (keyFont != null) _keyText.font = keyFont;
-            if (keyMat != null) _keyText.fontSharedMaterial = keyMat;
-            _keyText.fontSize = keyFontSize;
-            _keyText.color = keyTextColor;
-            _keyText.alignment = TextAlignmentOptions.Center;
-            _keyText.textWrappingMode = TextWrappingModes.NoWrap;
-            _keyText.overflowMode = TextOverflowModes.Overflow;
+            var hlg = clone.GetComponent<HorizontalLayoutGroup>();
+            if (hlg != null)
+            {
+                hlg.childAlignment = TextAnchor.MiddleRight;
+                hlg.childForceExpandWidth = false;
+                hlg.childForceExpandHeight = false;
+            }
 
             _panel.SetActive(false);
             return true;

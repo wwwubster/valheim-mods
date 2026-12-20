@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.25
+- Added **`UnlinkKey`** (`2_Hotkeys.UnlinkKey`, default **`K`**) — press while looking at a factory or chest to unlink it, or anywhere else to toggle Unlink mode.
+- **Cloned Valheim's real built-in `KeyHints` row GameObject** (instead of recreating keycaps manually) so bottom-right factory hotkeys (`Link In`, `Link Out`, `Auto-Out`, `Unlink`, `Cancel`) use Valheim's exact native visual interface.
+
 ## 1.0.24
 - **Hide `Link In` on output-only generators** (Beehive/Honey, Sap Collector, Wisp Fountain) and **hide `Link Out` / `Auto-Out` on input-only Fireplaces**:
   - Updated hover text (`BuildHoverSuffix`), bottom-right `KeyHints` panel, and hotkeys/link-mode guards (`FactorySupportsInput` / `FactorySupportsOutput`) so stations only show and allow valid link directions.

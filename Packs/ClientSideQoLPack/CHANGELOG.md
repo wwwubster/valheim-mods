@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.61
+- Updated `wwwubster-SmartStorageAndFactories` to `1.0.25` (added `Unlink` hotkey `K` and cloned Valheim's real built-in `KeyHints` row UI).
+- Updated `wwwubster-BaseAndCraftingQoL` to `1.0.29` (cloned Valheim's real built-in `KeyHints` row UI for `[H] Contents: ON/OFF`).
+
 ## 1.0.60
 - Updated `wwwubster-MapAndMarkers` to `1.0.25` (added 100% client-side **Portal Tag Dropdown** when renaming portals with a hover **mini-map preview** showing the destination portal on the explored world map — not required for other players).
 

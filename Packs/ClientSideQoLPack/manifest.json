@@ -1,11 +1,11 @@
 {
   "name": "wwwubsters_Client_Side_QoL_Pack",
-  "version_number": "1.0.60",
+  "version_number": "1.0.61",
   "website_url": "https://github.com/wwwubster/valheim-mods",
   "description": "wwwubster's Client-Side QoL Pack: curated client-side Valheim QoL modpack combining BaseAndCraftingQoL, GameplayAndCombatQoL, MapAndMarkers, and community favorites.",
   "dependencies": [
     "denikson-BepInExPack_Valheim-5.4.2360",
-    "wwwubster-BaseAndCraftingQoL-1.0.28",
+    "wwwubster-BaseAndCraftingQoL-1.0.29",
     "wwwubster-GameplayAndCombatQoL-1.0.41",
     "wwwubster-MapAndMarkers-1.0.25",
     "Advize-PlantEverything-1.21.4",
@@ -13,7 +13,7 @@
     "Neobotics-QuietPortals-1.0.0",
     "ValheimModding-Jotunn-2.30.3",
     "ValheimModding-YamlDotNet-16.3.1",
-    "wwwubster-SmartStorageAndFactories-1.0.24",
+    "wwwubster-SmartStorageAndFactories-1.0.25",
     "RandyKnapp-EquipmentAndQuickSlots-3.2.2",
     "shudnal-ConfigurationManager-1.1.28"
   ]
