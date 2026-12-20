@@ -159,7 +159,7 @@ namespace BaseAndCraftingQoL
             ShowStorageHoverKeyHint = Config.Bind("14_StorageHoverContents", "ShowKeyHint", true, "Show a toggleable bottom-right Valheim KeyHints tooltip (with the big key icon) when hovering storage containers.");
             ToggleStorageHoverKey = Config.Bind("14_StorageHoverContents", "ToggleKey", KeyCode.H, "Hotkey to toggle storage hover contents preview ON/OFF while hovering a chest, boat hold, or cart.");
 
-            DismantleItemsEnabled = Config.Bind("15_DismantleItems", "Enabled", true, "Add a 3rd 'Dismantle' tab to crafting menus to break down unequipped items at their crafting station and refund materials.");
+            DismantleItemsEnabled = Config.Bind("15_DismantleItems", "Enabled", false, "Add a 3rd 'Dismantle' tab to crafting menus to break down unequipped items at their crafting station and refund materials (disabled by default).");
             DismantleRefundRatio = Config.Bind("15_DismantleItems", "RefundRatio", 1.0f, "Fraction of crafting + upgrade materials refunded when dismantling (0.0 - 1.0, default 1.0 = 100%).");
             DismantleAllowConsumables = Config.Bind("15_DismantleItems", "AllowConsumables", false, "Allow dismantling consumable items (food/potions).");
 

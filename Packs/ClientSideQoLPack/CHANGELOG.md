@@ -2,7 +2,7 @@
 
 ## 1.0.59
 - Updated `wwwubster-SmartStorageAndFactories` to `1.0.24` (native default Valheim KeyHints visuals, `RMB` replaces `ESC` to cancel Link mode, dedicated `Unlink` button on toolbar, **Wisp Fountain linking & auto-collection**, and hides invalid `Link In`/`Link Out` options on output-only generators & input-only fireplaces).
-- Updated `wwwubster-BaseAndCraftingQoL` to `1.0.28` (native default Valheim KeyHints visuals for `[H] Contents: ON/OFF`, and added a 3rd **`Dismantle`** tab in crafting menus to break down unequipped items for material refunds).
+- Updated `wwwubster-BaseAndCraftingQoL` to `1.0.28` (native default Valheim KeyHints visuals for `[H] Contents: ON/OFF`, and added an optional 3rd **`Dismantle`** tab in crafting menus, disabled by default).
 - Updated `wwwubster-MapAndMarkers` to `1.0.24` (added compact `Jump: ▾` dropdown on the large map, fixed inaccurate player positions during long-distance teleports via live `ZDO` lookup + `IsTeleporting()` guard, and fixed **Auto Portal Pins** using world-wide `ZDOMan.GetPortalList()` + `save: false` so remote portals appear and deleted portals never stay behind).
 - Updated `wwwubster-GameplayAndCombatQoL` to `1.0.41` (added **Stop, Drop, and Roll**, **Wind-Blown Capes** with ambient wind + player movement, and **Realistic Projectile Physics** for arrows, bolts, and grappling hooks with slack/fail limit).
 - Added **`shudnal-ConfigurationManager`** (`1.1.28`) for in-game mod config editing (`F1`) — the most-downloaded active (non-deprecated) configuration manager on Thunderstore (`718k+` downloads).
