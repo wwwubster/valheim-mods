@@ -24,7 +24,7 @@ Inspired by **Zellds' SmartCraft-Storage**, **Smart Storage And Factories** is a
   - **VR / Pointer Buttons** right on your inventory toolbar: `Stock`, `Restock`, `Lock` (cycles Lock → Restock-Lock → Unlock), `Target` (opens the native target-count slider), and `Link` (click Input chest → click Output chest → done!). Optional short button labels via `ShowToolbarButtonLabels` (default `true`). Multiple factories can share the same chest as Input and/or Output.
   - **All Original Flatscreen Shortcuts Preserved**: `Shift+E` (Quick Stack), `Ctrl+E` (Restock), `LeftAlt+Click` (Lock), and `LeftCtrl+LeftAlt+Click` (Restock-Lock) on both player and chest inventories.
 - **Explicit Factory Input & Output Chest Linking**:
-  - Link specific chests as **Input** (`L` / `Link In`) or **Output** (`O` / `Link Out`) for **every factory type** (Smelters, Blast Furnaces, Charcoal Kilns, Windmills, Spinning Wheels, Eitr Refineries, Cooking Stations, Stone Ovens, Fermenters, Beehives, Mistlands Sap Extractors, and Campfires/Hearths/Torches).
+  - Link specific chests as **Input** (`I` / `Link In`) or **Output** (`O` / `Link Out`) for **every factory type** (Smelters, Blast Furnaces, Charcoal Kilns, Windmills, Spinning Wheels, Eitr Refineries, Cooking Stations, Stone Ovens, Fermenters, Beehives, Mistlands Sap Extractors, and Campfires/Hearths/Torches).
   - **Native Upgrade-Style Visuals**: Hovering a factory or linking shows **Cyan** particle trails from Input chests and **Amber-Gold** particle trails to Output chests.
   - **Auto-Output Toggle (`U` / `Auto-Out` button)**: Enable or disable automatic output pushing per factory (persisted in ZDO) or globally.
 - **Robustness & Multiplayer Fixes**:

@@ -10,7 +10,7 @@ namespace SmartStorageAndFactories
     {
         public const string PluginGuid = "com.wwwubster.smartstorageandfactories";
         public const string PluginName = "Smart Storage And Factories";
-        public const string PluginVersion = "1.0.20";
+        public const string PluginVersion = "1.0.21";
 
         // 1. Crafting & Storage Access
         internal static ConfigEntry<bool> CraftFromChestsEnabled;
@@ -71,7 +71,7 @@ namespace SmartStorageAndFactories
                 "Key(s) held while left-clicking an item to toggle Lock (default: LeftAlt).");
             RestockMarkClickShortcut = Config.Bind("2_Hotkeys", "RestockMarkClickShortcut", new KeyboardShortcut(KeyCode.LeftAlt, KeyCode.LeftControl),
                 "Key(s) held while left-clicking an item to toggle Restock-Lock (default: LeftCtrl+LeftAlt).");
-            LinkInputKey = Config.Bind("2_Hotkeys", "LinkInputKey", KeyCode.L,
+            LinkInputKey = Config.Bind("2_Hotkeys", "LinkInputKey", KeyCode.I,
                 "Press while looking at a factory to link/unlink Input chests.");
             LinkOutputKey = Config.Bind("2_Hotkeys", "LinkOutputKey", KeyCode.O,
                 "Press while looking at a factory to link/unlink Output chests.");

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.21
+- Changed default `LinkInputKey` (`In` binding) from `L` to `I`.
+- Moved factory key bindings (`I` Link In, `O` Link Out, `U` Auto-Out ON/OFF, and `E`/`ESC` during Link mode) to Valheim's native **bottom-right KeyHints panel** with big key-cap icons; kept the factory hover text clean (`In: X  Out: Y  Auto-Out: ON/OFF`).
+
 ## 1.0.20
 - **Fixed Restock ignoring normally locked items**: `RestockService.Execute` now includes every locked stack (`ItemFlags.IsLocked`) in the player inventory alongside `RestockList` (and checks `ItemFlags.GetTargetCount` before falling back to `maxStack`), so items locked before `1.0.12` restock identically too.
 

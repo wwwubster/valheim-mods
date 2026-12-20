@@ -465,6 +465,27 @@ namespace SmartStorageAndFactories
             return false;
         }
 
+        public static string GetLinkHintActionLabel()
+        {
+            if (_quickSequenceMode)
+            {
+                if (_linkMode == LinkModeKind.Input)
+                    return "Pick Input";
+                if (_pendingInputChest != null)
+                    return "Pick Output Factory";
+                if (_pendingInputFactory != null)
+                    return "Pick Output Chest";
+                return "Pick Output";
+            }
+            if (_linkMode == LinkModeKind.SelectFactory)
+                return "Pick Factory";
+            if (_linkMode == LinkModeKind.Input)
+                return "Link In Chest";
+            if (_linkMode == LinkModeKind.Output)
+                return "Link Out Chest";
+            return "Link";
+        }
+
         public static string BuildHoverSuffix(ZNetView factoryNView)
         {
             if (factoryNView == null || !factoryNView.IsValid())
@@ -477,9 +498,9 @@ namespace SmartStorageAndFactories
             string pauseTxt = _pauseReasons.TryGetValue(factoryNView.GetZDO().m_uid, out string reason) && !string.IsNullOrEmpty(reason)
                 ? $"  <color=#FF6B6B>({reason})</color>"
                 : string.Empty;
-            return $"\n[<color=#4CC9F0>{SmartStoragePlugin.LinkInputKey.Value}</color>] In: {inCount}  "
-                 + $"[<color=#FFB703>{SmartStoragePlugin.LinkOutputKey.Value}</color>] Out: {outCount}  "
-                 + $"[<color=#90EE90>{SmartStoragePlugin.ToggleAutoOutputKey.Value}</color>] Auto-Out: {autoTxt}{pauseTxt}";
+            return $"\n<color=#4CC9F0>In: {inCount}</color>  "
+                 + $"<color=#FFB703>Out: {outCount}</color>  "
+                 + $"Auto-Out: {autoTxt}{pauseTxt}";
         }
 
         public static void Update(Player player)

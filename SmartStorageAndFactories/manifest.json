@@ -1,6 +1,6 @@
 {
   "name": "SmartStorageAndFactories",
-  "version_number": "1.0.20",
+  "version_number": "1.0.21",
   "website_url": "https://github.com/wwwubster/valheim-mods",
   "description": "Robust crafting from chests, in-inventory Stock/Restock/Lock buttons with lock & restock-lock dots, and direct ZDO-persisted Input/Output chest linking with crafting-upgrade-style dot visuals & Auto-Output toggle for all factory types.",
   "dependencies": [

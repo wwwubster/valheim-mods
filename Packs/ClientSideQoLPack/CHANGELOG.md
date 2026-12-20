@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.58
+- Updated `wwwubster-SmartStorageAndFactories` to `1.0.21` (changed default `In` binding from `L` to `I`, and added native bottom-right Valheim KeyHints tooltips with big key icons for factories).
+
 ## 1.0.57
 - Updated `wwwubster-SmartStorageAndFactories` to `1.0.20` (fixed Restock ignoring items locked before `1.0.12`).
 
