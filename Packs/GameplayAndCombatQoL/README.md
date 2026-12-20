@@ -2,7 +2,7 @@
 
 > *Part of **[wwwubster's Client-Side QoL Pack](https://thunderstore.io/c/valheim/p/wwwubster/wwwubsters_Client_Side_QoL_Pack/)**.*
 
-100% client-side Valheim gameplay & combat QoL pack combining 12 modules (all toggleable in `BepInEx/config/com.wwwubster.gameplayandcombatqol.cfg`):
+100% client-side Valheim gameplay & combat QoL pack combining 13 modules (all toggleable in `BepInEx/config/com.wwwubster.gameplayandcombatqol.cfg`):
 
 - **Forsaken Power Selector**: Switch unlocked Forsaken Powers from your inventory (no spoilers), activate even when encumbered or out of stamina, and automatically decrease your remaining Forsaken Power cooldown by the skipped overnight duration when sleeping.
 - **Attack Animation Cancel**: Cancel an attack swing mid-animation with Block, Dodge, Jump, or a custom hotkey.
@@ -16,6 +16,7 @@
 - **Bow Out-of-Stamina Auto-Fire**: Running out of stamina while drawing a bow fires the arrow at your current draw amount instead of canceling the shot.
 - **Auto-Equip Shield (VR-Safe)**: Automatically equips your last manually used (or highest block-power) shield whenever you equip a one-handed combat weapon with an empty left hand. Zero Jötunn dependency and no middle-click hooks.
 - **Stop, Drop, and Roll**: Dodge rolling smothers player burning similarly to water, with variability based on how recently you were lit on fire and how much fire damage remains. Older burns (`>= 3s`) extinguish in one roll; fresh or heavy burns take multiple rolls.
+- **Wind-Blown Capes**: Player capes (both `UnityEngine.Cloth` and `MagicaClothV2`) blow dynamically based on ambient world wind direction and intensity, with subtle gusts and shelter dampening indoors.
 
 ## Demos
 

@@ -18,7 +18,7 @@ namespace GameplayAndCombatQoL
     {
         public const string PluginGuid = "com.wwwubster.gameplayandcombatqol";
         public const string PluginName = "Gameplay And Combat QoL";
-        public const string PluginVersion = "1.0.38";
+        public const string PluginVersion = "1.0.39";
 
         // 1. Forsaken Power Selector
         internal static ConfigEntry<bool> ForsakenEnabled;
@@ -88,6 +88,13 @@ namespace GameplayAndCombatQoL
         internal static ConfigEntry<float> StopDropAndRollVariability;
         internal static ConfigEntry<bool> StopDropAndRollShowMessages;
 
+        // 13. Wind-Blown Capes
+        internal static ConfigEntry<bool> WindBlownCapesEnabled;
+        internal static ConfigEntry<float> CapeWindStrength;
+        internal static ConfigEntry<float> CapeTurbulenceStrength;
+        internal static ConfigEntry<float> CapeShelterWindFactor;
+        internal static ConfigEntry<float> CapeMagicaWindMultiplier;
+
         private Harmony _harmony;
 
         private void Awake()
@@ -148,6 +155,12 @@ namespace GameplayAndCombatQoL
             StopDropAndRollVariability = Config.Bind("12_StopDropAndRoll", "Variability", 0.10f, "Random +/- variation applied to partial smother rolls.");
             StopDropAndRollShowMessages = Config.Bind("12_StopDropAndRoll", "ShowMessages", true, "Show a brief top-left message when smothering or extinguishing fire with a dodge roll.");
 
+            WindBlownCapesEnabled = Config.Bind("13_WindBlownCapes", "Enabled", true, "Make player capes blow dynamically based on ambient world wind direction and intensity (dampened under shelter).");
+            CapeWindStrength = Config.Bind("13_WindBlownCapes", "WindStrength", 18.0f, "Wind acceleration strength applied to Unity Cloth capes at full storm intensity.");
+            CapeTurbulenceStrength = Config.Bind("13_WindBlownCapes", "TurbulenceStrength", 4.0f, "Random billow/flutter strength applied to Unity Cloth capes at full wind intensity.");
+            CapeShelterWindFactor = Config.Bind("13_WindBlownCapes", "ShelterWindFactor", 0.15f, "Multiplier for ambient cape wind while sheltered (0 = calm indoors, 1 = ignore shelter).");
+            CapeMagicaWindMultiplier = Config.Bind("13_WindBlownCapes", "MagicaWindMultiplier", 1.8f, "Wind influence multiplier for MagicaClothV2 capes.");
+
             _harmony = new Harmony(PluginGuid);
             _harmony.PatchAll(typeof(ForsakenInventoryPatches));
             _harmony.PatchAll(typeof(GuardianPowerPatches));
@@ -161,6 +174,7 @@ namespace GameplayAndCombatQoL
             _harmony.PatchAll(typeof(BowOutOfStaminaFirePatches));
             _harmony.PatchAll(typeof(AutoEquipShieldPatches));
             _harmony.PatchAll(typeof(StopDropAndRollPatches));
+            _harmony.PatchAll(typeof(WindBlownCapesPatches));
 
             Logger.LogInfo($"{PluginName} v{PluginVersion} loaded.");
         }
@@ -171,6 +185,7 @@ namespace GameplayAndCombatQoL
                 SwimReequipTracker.Update();
             if (StopDropAndRollEnabled.Value)
                 StopDropAndRollPatches.UpdateLocalPlayer(Player.m_localPlayer);
+            WindBlownCapesPatches.UpdateAllTracked();
         }
 
         private void OnDestroy()
@@ -1869,6 +1884,227 @@ namespace GameplayAndCombatQoL
 
             if (GameplayAndCombatQoLPlugin.StopDropAndRollShowMessages.Value)
                 player.Message(MessageHud.MessageType.TopLeft, "Fire smothered!");
+        }
+    }
+    #endregion
+
+    #region 13. Wind-Blown Capes
+    internal static class WindBlownCapesPatches
+    {
+        private class ClothBaseline
+        {
+            public Vector3 External;
+            public Vector3 Random;
+            public float Phase;
+        }
+
+        private class MagicaBaseline
+        {
+            public float BaseWindInfluence;
+            public bool HasBase;
+        }
+
+        private static readonly FieldInfo ShoulderInstancesField = AccessTools.Field(typeof(VisEquipment), "m_shoulderItemInstances");
+        private static readonly FieldInfo ShelterClothField = AccessTools.Field(typeof(PlayerClothWindShelter), "m_cloth");
+        private static readonly FieldInfo ShelterPlayerField = AccessTools.Field(typeof(PlayerClothWindShelter), "m_player");
+        private static readonly FieldInfo ShelterBaseWindField = AccessTools.Field(typeof(PlayerClothWindShelter), "m_baseWindInfluence");
+
+        private static PropertyInfo _magicaSerializeDataProp;
+        private static FieldInfo _magicaWindField;
+        private static FieldInfo _magicaInfluenceField;
+        private static FieldInfo _magicaTurbulenceField;
+        private static bool _magicaReflected;
+
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Cloth, ClothBaseline> ClothBaselines = new();
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<PlayerClothWindShelter, MagicaBaseline> MagicaBaselines = new();
+        private static readonly List<VisEquipment> TrackedVis = new();
+        private static readonly Dictionary<VisEquipment, Cloth[]> CachedCloths = new();
+        private static bool _wasEnabled = true;
+
+        private static void EnsureMagicaReflection(object magicaCloth)
+        {
+            if (_magicaReflected || magicaCloth == null)
+                return;
+            _magicaReflected = true;
+            _magicaSerializeDataProp = magicaCloth.GetType().GetProperty("SerializeData", BindingFlags.Public | BindingFlags.Instance);
+            Type sdType = _magicaSerializeDataProp?.PropertyType;
+            _magicaWindField = sdType?.GetField("wind", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+            Type windType = _magicaWindField?.FieldType;
+            _magicaInfluenceField = windType?.GetField("influence", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+            _magicaTurbulenceField = windType?.GetField("turbulence", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+        }
+
+        [HarmonyPatch(typeof(VisEquipment), "SetShoulderEquipped")]
+        [HarmonyPostfix]
+        private static void SetShoulderEquippedPostfix(VisEquipment __instance)
+        {
+            if (__instance == null)
+                return;
+            RefreshShoulderCache(__instance);
+        }
+
+        internal static void RefreshShoulderCache(VisEquipment vis)
+        {
+            if (vis == null)
+                return;
+
+            List<GameObject> instances = ShoulderInstancesField?.GetValue(vis) as List<GameObject>;
+            if (instances == null || instances.Count == 0)
+            {
+                CachedCloths.Remove(vis);
+                return;
+            }
+
+            List<Cloth> found = new();
+            for (int i = 0; i < instances.Count; i++)
+            {
+                GameObject go = instances[i];
+                if (go == null) continue;
+                Cloth[] cs = go.GetComponentsInChildren<Cloth>(true);
+                for (int j = 0; j < cs.Length; j++)
+                {
+                    if (cs[j] != null)
+                        found.Add(cs[j]);
+                }
+            }
+
+            if (found.Count > 0)
+            {
+                CachedCloths[vis] = found.ToArray();
+                if (!TrackedVis.Contains(vis))
+                    TrackedVis.Add(vis);
+            }
+            else
+            {
+                CachedCloths.Remove(vis);
+            }
+        }
+
+        [HarmonyPatch(typeof(PlayerClothWindShelter), "Update")]
+        [HarmonyPostfix]
+        private static void PlayerClothWindShelterUpdatePostfix(PlayerClothWindShelter __instance)
+        {
+            if (__instance == null || ShelterClothField == null || ShelterBaseWindField == null)
+                return;
+
+            MagicaBaseline baseline = MagicaBaselines.GetOrCreateValue(__instance);
+            if (!baseline.HasBase)
+            {
+                baseline.BaseWindInfluence = (float)ShelterBaseWindField.GetValue(__instance);
+                baseline.HasBase = true;
+            }
+
+            object magicaCloth = ShelterClothField.GetValue(__instance);
+            if (magicaCloth == null)
+                return;
+
+            EnsureMagicaReflection(magicaCloth);
+            if (_magicaSerializeDataProp == null || _magicaWindField == null || _magicaInfluenceField == null)
+                return;
+
+            object sd = _magicaSerializeDataProp.GetValue(magicaCloth, null);
+            object windObj = sd != null ? _magicaWindField.GetValue(sd) : null;
+            if (windObj == null)
+                return;
+
+            if (!GameplayAndCombatQoLPlugin.WindBlownCapesEnabled.Value)
+            {
+                ShelterBaseWindField.SetValue(__instance, baseline.BaseWindInfluence);
+                return;
+            }
+
+            EnvMan env = EnvMan.instance;
+            if (env == null)
+                return;
+
+            Player player = ShelterPlayerField?.GetValue(__instance) as Player;
+            bool sheltered = player != null && player.InShelter();
+            float shelterFactor = sheltered ? Mathf.Clamp01(GameplayAndCombatQoLPlugin.CapeShelterWindFactor.Value) : 1f;
+            float windIntensity = Mathf.Clamp01(env.GetWindIntensity());
+            float mult = Mathf.Clamp(GameplayAndCombatQoLPlugin.CapeMagicaWindMultiplier.Value, 0f, 5f);
+
+            float targetInfluence = Mathf.Clamp(baseline.BaseWindInfluence * mult * Mathf.Lerp(0.35f, 1.35f, windIntensity) * shelterFactor, 0f, 3.0f);
+            _magicaInfluenceField.SetValue(windObj, targetInfluence);
+            if (_magicaTurbulenceField != null)
+            {
+                float turb = Mathf.Clamp(windIntensity * shelterFactor * 0.85f * mult, 0f, 2.0f);
+                _magicaTurbulenceField.SetValue(windObj, turb);
+            }
+            _magicaWindField.SetValue(sd, windObj);
+        }
+
+        internal static void UpdateAllTracked()
+        {
+            bool enabled = GameplayAndCombatQoLPlugin.WindBlownCapesEnabled.Value;
+            if (!enabled && !_wasEnabled)
+                return;
+
+            // Ensure local player is always tracked even if cape was already equipped before Awake.
+            Player local = Player.m_localPlayer;
+            if (local != null)
+            {
+                VisEquipment localVis = local.GetComponent<VisEquipment>();
+                if (localVis != null && !CachedCloths.ContainsKey(localVis))
+                    RefreshShoulderCache(localVis);
+            }
+
+            EnvMan env = EnvMan.instance;
+            Vector3 windDir = env != null ? env.GetWindDir() : Vector3.zero;
+            float windIntensity = env != null ? Mathf.Clamp01(env.GetWindIntensity()) : 0f;
+            float strength = Mathf.Max(0f, GameplayAndCombatQoLPlugin.CapeWindStrength.Value);
+            float turbStrength = Mathf.Max(0f, GameplayAndCombatQoLPlugin.CapeTurbulenceStrength.Value);
+            float shelterCfg = Mathf.Clamp01(GameplayAndCombatQoLPlugin.CapeShelterWindFactor.Value);
+            float now = Time.time;
+
+            for (int i = TrackedVis.Count - 1; i >= 0; i--)
+            {
+                VisEquipment vis = TrackedVis[i];
+                if (vis == null)
+                {
+                    TrackedVis.RemoveAt(i);
+                    continue;
+                }
+
+                if (!CachedCloths.TryGetValue(vis, out Cloth[] cloths) || cloths == null || cloths.Length == 0)
+                    continue;
+
+                Player p = vis.GetComponent<Player>();
+                float shelterFactor = (p != null && p.InShelter()) ? shelterCfg : 1f;
+
+                for (int j = 0; j < cloths.Length; j++)
+                {
+                    Cloth cloth = cloths[j];
+                    if (cloth == null) continue;
+
+                    if (!ClothBaselines.TryGetValue(cloth, out ClothBaseline b))
+                    {
+                        b = new ClothBaseline
+                        {
+                            External = cloth.externalAcceleration,
+                            Random = cloth.randomAcceleration,
+                            Phase = (cloth.GetInstanceID() & 0xFF) * 0.13f
+                        };
+                        ClothBaselines.Add(cloth, b);
+                    }
+
+                    if (!enabled)
+                    {
+                        cloth.externalAcceleration = b.External;
+                        cloth.randomAcceleration = b.Random;
+                        continue;
+                    }
+
+                    float gust = 1f + (Mathf.Sin(now * 1.9f + b.Phase) * 0.25f + Mathf.Sin(now * 4.3f + b.Phase) * 0.12f);
+                    Vector3 ambientAccel = windDir * (windIntensity * shelterFactor * strength * gust);
+                    float turb = windIntensity * shelterFactor * turbStrength;
+                    Vector3 randomAccel = new Vector3(turb, turb * 0.45f, turb);
+
+                    cloth.externalAcceleration = b.External + ambientAccel;
+                    cloth.randomAcceleration = b.Random + randomAccel;
+                }
+            }
+
+            _wasEnabled = enabled;
         }
     }
     #endregion

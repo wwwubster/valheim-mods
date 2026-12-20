@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.39
+- Added **Wind-Blown Capes** (`13_WindBlownCapes`, enabled by default): player capes now billow dynamically with ambient world wind direction and intensity (`EnvMan`), with gentle gusts and shelter dampening (`ShelterWindFactor = 0.15`). Supports both classic `UnityEngine.Cloth` capes and `MagicaClothV2` capes.
+
 ## 1.0.38
 - Added **Stop, Drop, and Roll** (`12_StopDropAndRoll`, enabled by default): dodge rolling smothers player burning similarly to water.
   - Variability scales with **when you were last lit on fire** and **remaining fire damage**: burns started a while ago (`>= 3.0s` default) extinguish in a **single roll**, while fresh or heavy burns take multiple rolls with slight random variation.
