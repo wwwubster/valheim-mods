@@ -16,7 +16,7 @@
 - **Bow Out-of-Stamina Auto-Fire**: Running out of stamina while drawing a bow fires the arrow at your current draw amount instead of canceling the shot.
 - **Auto-Equip Shield (VR-Safe)**: Automatically equips your last manually used (or highest block-power) shield whenever you equip a one-handed combat weapon with an empty left hand. Zero Jötunn dependency and no middle-click hooks.
 - **Stop, Drop, and Roll**: Dodge rolling smothers player burning similarly to water, with variability based on how recently you were lit on fire and how much fire damage remains. Older burns (`>= 3s`) extinguish in one roll; fresh or heavy burns take multiple rolls.
-- **Wind-Blown Capes**: Player capes (both `UnityEngine.Cloth` and `MagicaClothV2`) blow dynamically based on ambient world wind direction and intensity, with subtle gusts and shelter dampening indoors.
+- **Wind-Blown Capes**: Player capes (both `UnityEngine.Cloth` and `MagicaClothV2`) blow dynamically based on ambient world wind direction/intensity (dampened indoors) **and player movement** (running, sprinting, jumping, falling).
 
 ## Demos
 

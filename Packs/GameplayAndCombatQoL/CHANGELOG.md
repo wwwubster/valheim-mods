@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.40
+- Enhanced **Wind-Blown Capes** (`13_WindBlownCapes`): capes are now also affected by **player movement** (`MovementWindMultiplier = 1.6`). Running, sprinting, jumping, and falling push and trail the cape opposite your velocity (including indoors) with extra flutter at high speed on both `UnityEngine.Cloth` and `MagicaClothV2` (`movingWind`).
+
 ## 1.0.39
 - Added **Wind-Blown Capes** (`13_WindBlownCapes`, enabled by default): player capes now billow dynamically with ambient world wind direction and intensity (`EnvMan`), with gentle gusts and shelter dampening (`ShelterWindFactor = 0.15`). Supports both classic `UnityEngine.Cloth` capes and `MagicaClothV2` capes.
 

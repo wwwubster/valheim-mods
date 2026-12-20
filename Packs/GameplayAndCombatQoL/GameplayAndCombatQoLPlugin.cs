@@ -18,7 +18,7 @@ namespace GameplayAndCombatQoL
     {
         public const string PluginGuid = "com.wwwubster.gameplayandcombatqol";
         public const string PluginName = "Gameplay And Combat QoL";
-        public const string PluginVersion = "1.0.39";
+        public const string PluginVersion = "1.0.40";
 
         // 1. Forsaken Power Selector
         internal static ConfigEntry<bool> ForsakenEnabled;
@@ -94,6 +94,7 @@ namespace GameplayAndCombatQoL
         internal static ConfigEntry<float> CapeTurbulenceStrength;
         internal static ConfigEntry<float> CapeShelterWindFactor;
         internal static ConfigEntry<float> CapeMagicaWindMultiplier;
+        internal static ConfigEntry<float> CapeMovementWindMultiplier;
 
         private Harmony _harmony;
 
@@ -160,6 +161,7 @@ namespace GameplayAndCombatQoL
             CapeTurbulenceStrength = Config.Bind("13_WindBlownCapes", "TurbulenceStrength", 4.0f, "Random billow/flutter strength applied to Unity Cloth capes at full wind intensity.");
             CapeShelterWindFactor = Config.Bind("13_WindBlownCapes", "ShelterWindFactor", 0.15f, "Multiplier for ambient cape wind while sheltered (0 = calm indoors, 1 = ignore shelter).");
             CapeMagicaWindMultiplier = Config.Bind("13_WindBlownCapes", "MagicaWindMultiplier", 1.8f, "Wind influence multiplier for MagicaClothV2 capes.");
+            CapeMovementWindMultiplier = Config.Bind("13_WindBlownCapes", "MovementWindMultiplier", 1.6f, "How strongly player movement (running, sprinting, jumping, falling) pushes and trails the cape.");
 
             _harmony = new Harmony(PluginGuid);
             _harmony.PatchAll(typeof(ForsakenInventoryPatches));
@@ -1913,6 +1915,7 @@ namespace GameplayAndCombatQoL
         private static FieldInfo _magicaWindField;
         private static FieldInfo _magicaInfluenceField;
         private static FieldInfo _magicaTurbulenceField;
+        private static FieldInfo _magicaMovingWindField;
         private static bool _magicaReflected;
 
         private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Cloth, ClothBaseline> ClothBaselines = new();
@@ -1932,6 +1935,7 @@ namespace GameplayAndCombatQoL
             Type windType = _magicaWindField?.FieldType;
             _magicaInfluenceField = windType?.GetField("influence", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
             _magicaTurbulenceField = windType?.GetField("turbulence", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+            _magicaMovingWindField = windType?.GetField("movingWind", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
         }
 
         [HarmonyPatch(typeof(VisEquipment), "SetShoulderEquipped")]
@@ -2022,13 +2026,21 @@ namespace GameplayAndCombatQoL
             float shelterFactor = sheltered ? Mathf.Clamp01(GameplayAndCombatQoLPlugin.CapeShelterWindFactor.Value) : 1f;
             float windIntensity = Mathf.Clamp01(env.GetWindIntensity());
             float mult = Mathf.Clamp(GameplayAndCombatQoLPlugin.CapeMagicaWindMultiplier.Value, 0f, 5f);
+            float moveMult = Mathf.Max(0f, GameplayAndCombatQoLPlugin.CapeMovementWindMultiplier.Value);
+            float moveSpeed = player != null ? player.GetVelocity().magnitude : 0f;
+            float moveFactor = Mathf.Clamp01(moveSpeed / 8f);
 
             float targetInfluence = Mathf.Clamp(baseline.BaseWindInfluence * mult * Mathf.Lerp(0.35f, 1.35f, windIntensity) * shelterFactor, 0f, 3.0f);
             _magicaInfluenceField.SetValue(windObj, targetInfluence);
             if (_magicaTurbulenceField != null)
             {
-                float turb = Mathf.Clamp(windIntensity * shelterFactor * 0.85f * mult, 0f, 2.0f);
+                float turb = Mathf.Clamp((windIntensity * shelterFactor * 0.85f * mult) + (moveFactor * 0.55f * moveMult), 0f, 2.5f);
                 _magicaTurbulenceField.SetValue(windObj, turb);
+            }
+            if (_magicaMovingWindField != null)
+            {
+                float movingWind = Mathf.Clamp(moveMult * 0.6f, 0f, 1.5f);
+                _magicaMovingWindField.SetValue(windObj, movingWind);
             }
             _magicaWindField.SetValue(sd, windObj);
         }
@@ -2054,6 +2066,7 @@ namespace GameplayAndCombatQoL
             float strength = Mathf.Max(0f, GameplayAndCombatQoLPlugin.CapeWindStrength.Value);
             float turbStrength = Mathf.Max(0f, GameplayAndCombatQoLPlugin.CapeTurbulenceStrength.Value);
             float shelterCfg = Mathf.Clamp01(GameplayAndCombatQoLPlugin.CapeShelterWindFactor.Value);
+            float moveMult = Mathf.Max(0f, GameplayAndCombatQoLPlugin.CapeMovementWindMultiplier.Value);
             float now = Time.time;
 
             for (int i = TrackedVis.Count - 1; i >= 0; i--)
@@ -2070,6 +2083,11 @@ namespace GameplayAndCombatQoL
 
                 Player p = vis.GetComponent<Player>();
                 float shelterFactor = (p != null && p.InShelter()) ? shelterCfg : 1f;
+                Vector3 playerVel = p != null ? p.GetVelocity() : Vector3.zero;
+                Vector3 horizVel = new Vector3(playerVel.x, 0f, playerVel.z);
+                float vertDrag = Mathf.Clamp(-playerVel.y * 0.65f, -6f, 10f);
+                Vector3 moveDragAccel = Vector3.ClampMagnitude((-horizVel * moveMult) + Vector3.up * vertDrag, 28f);
+                float moveSpeedNorm = Mathf.Clamp01(horizVel.magnitude / 10f);
 
                 for (int j = 0; j < cloths.Length; j++)
                 {
@@ -2096,10 +2114,10 @@ namespace GameplayAndCombatQoL
 
                     float gust = 1f + (Mathf.Sin(now * 1.9f + b.Phase) * 0.25f + Mathf.Sin(now * 4.3f + b.Phase) * 0.12f);
                     Vector3 ambientAccel = windDir * (windIntensity * shelterFactor * strength * gust);
-                    float turb = windIntensity * shelterFactor * turbStrength;
+                    float turb = (windIntensity * shelterFactor * turbStrength) + (moveSpeedNorm * turbStrength * 0.65f);
                     Vector3 randomAccel = new Vector3(turb, turb * 0.45f, turb);
 
-                    cloth.externalAcceleration = b.External + ambientAccel;
+                    cloth.externalAcceleration = b.External + ambientAccel + moveDragAccel;
                     cloth.randomAcceleration = b.Random + randomAccel;
                 }
             }
