@@ -17,7 +17,7 @@ namespace BaseAndCraftingQoL
     {
         public const string PluginGuid = "com.wwwubster.baseandcraftingqol";
         public const string PluginName = "Base And Crafting QoL";
-        public const string PluginVersion = "1.0.27";
+        public const string PluginVersion = "1.0.28";
 
         // 1. Base Optimizer
         internal static ConfigEntry<bool> BaseOptimizerEnabled;
@@ -91,6 +91,11 @@ namespace BaseAndCraftingQoL
         internal static ConfigEntry<bool> ShowStorageHoverKeyHint;
         internal static ConfigEntry<KeyCode> ToggleStorageHoverKey;
 
+        // 15. Dismantle Items
+        internal static ConfigEntry<bool> DismantleItemsEnabled;
+        internal static ConfigEntry<float> DismantleRefundRatio;
+        internal static ConfigEntry<bool> DismantleAllowConsumables;
+
         private Harmony _harmony;
         private float _lightScanTimer;
 
@@ -154,6 +159,10 @@ namespace BaseAndCraftingQoL
             ShowStorageHoverKeyHint = Config.Bind("14_StorageHoverContents", "ShowKeyHint", true, "Show a toggleable bottom-right Valheim KeyHints tooltip (with the big key icon) when hovering storage containers.");
             ToggleStorageHoverKey = Config.Bind("14_StorageHoverContents", "ToggleKey", KeyCode.H, "Hotkey to toggle storage hover contents preview ON/OFF while hovering a chest, boat hold, or cart.");
 
+            DismantleItemsEnabled = Config.Bind("15_DismantleItems", "Enabled", true, "Add a 3rd 'Dismantle' tab to crafting menus to break down unequipped items at their crafting station and refund materials.");
+            DismantleRefundRatio = Config.Bind("15_DismantleItems", "RefundRatio", 1.0f, "Fraction of crafting + upgrade materials refunded when dismantling (0.0 - 1.0, default 1.0 = 100%).");
+            DismantleAllowConsumables = Config.Bind("15_DismantleItems", "AllowConsumables", false, "Allow dismantling consumable items (food/potions).");
+
             _harmony = new Harmony(PluginGuid);
             _harmony.PatchAll(typeof(OptimizerPatches));
             _harmony.PatchAll(typeof(DismantlePatches));
@@ -169,6 +178,13 @@ namespace BaseAndCraftingQoL
             _harmony.PatchAll(typeof(BlueprintInputPatches));
             _harmony.PatchAll(typeof(StorageHoverPatches));
             _harmony.PatchAll(typeof(StorageKeyHintsPatches));
+            _harmony.PatchAll(typeof(DismantleTabAwakePatch));
+            _harmony.PatchAll(typeof(DismantleTabOnCraftTabPatch));
+            _harmony.PatchAll(typeof(DismantleTabOnUpgradeTabPatch));
+            _harmony.PatchAll(typeof(DismantleTabHidePatch));
+            _harmony.PatchAll(typeof(DismantleUpdateRecipeListPatch));
+            _harmony.PatchAll(typeof(DismantleUpdateRecipePatch));
+            _harmony.PatchAll(typeof(DismantleOnCraftPressedPatch));
             BlueprintManager.Initialize();
 
             Logger.LogInfo($"{PluginName} v{PluginVersion} loaded.");
