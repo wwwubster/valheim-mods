@@ -18,7 +18,7 @@ namespace GameplayAndCombatQoL
     {
         public const string PluginGuid = "com.wwwubster.gameplayandcombatqol";
         public const string PluginName = "Gameplay And Combat QoL";
-        public const string PluginVersion = "1.0.40";
+        public const string PluginVersion = "1.0.41";
 
         // 1. Forsaken Power Selector
         internal static ConfigEntry<bool> ForsakenEnabled;
@@ -96,6 +96,21 @@ namespace GameplayAndCombatQoL
         internal static ConfigEntry<float> CapeMagicaWindMultiplier;
         internal static ConfigEntry<float> CapeMovementWindMultiplier;
 
+        // 14. Realistic Projectile Physics
+        internal static ConfigEntry<bool> ProjectilePhysicsEnabled;
+        internal static ConfigEntry<float> ArrowSpeedMultiplier;
+        internal static ConfigEntry<float> ArrowGravity;
+        internal static ConfigEntry<float> ArrowQuadDrag;
+        internal static ConfigEntry<float> BoltSpeedMultiplier;
+        internal static ConfigEntry<float> BoltGravity;
+        internal static ConfigEntry<float> BoltQuadDrag;
+        internal static ConfigEntry<float> GrappleSpeedMultiplier;
+        internal static ConfigEntry<float> GrappleGravity;
+        internal static ConfigEntry<float> GrappleQuadDrag;
+        internal static ConfigEntry<float> GrappleMaxAirTime;
+        internal static ConfigEntry<float> GrappleSlackTime;
+        internal static ConfigEntry<float> GrappleMaxRopeLength;
+
         private Harmony _harmony;
 
         private void Awake()
@@ -163,6 +178,20 @@ namespace GameplayAndCombatQoL
             CapeMagicaWindMultiplier = Config.Bind("13_WindBlownCapes", "MagicaWindMultiplier", 1.8f, "Wind influence multiplier for MagicaClothV2 capes.");
             CapeMovementWindMultiplier = Config.Bind("13_WindBlownCapes", "MovementWindMultiplier", 1.6f, "How strongly player movement (running, sprinting, jumping, falling) pushes and trails the cape.");
 
+            ProjectilePhysicsEnabled = Config.Bind("14_ProjectilePhysics", "Enabled", true, "Faster initial launch speed with realistic gravity and quadratic air-friction deceleration for arrows, bolts, and grappling hooks.");
+            ArrowSpeedMultiplier = Config.Bind("14_ProjectilePhysics", "ArrowSpeedMultiplier", 1.45f, "Initial velocity multiplier for bow arrows.");
+            ArrowGravity = Config.Bind("14_ProjectilePhysics", "ArrowGravity", 12.5f, "Minimum gravity acceleration for arrows.");
+            ArrowQuadDrag = Config.Bind("14_ProjectilePhysics", "ArrowQuadDrag", 0.008f, "Quadratic air-friction drag factor for arrows (higher slows fast shots more noticeably).");
+            BoltSpeedMultiplier = Config.Bind("14_ProjectilePhysics", "BoltSpeedMultiplier", 1.55f, "Initial velocity multiplier for crossbow bolts.");
+            BoltGravity = Config.Bind("14_ProjectilePhysics", "BoltGravity", 13.5f, "Minimum gravity acceleration for bolts.");
+            BoltQuadDrag = Config.Bind("14_ProjectilePhysics", "BoltQuadDrag", 0.006f, "Quadratic air-friction drag factor for bolts.");
+            GrappleSpeedMultiplier = Config.Bind("14_ProjectilePhysics", "GrappleSpeedMultiplier", 1.50f, "Initial velocity multiplier for the grappling hook.");
+            GrappleGravity = Config.Bind("14_ProjectilePhysics", "GrappleGravity", 14.5f, "Minimum gravity acceleration for the grappling hook.");
+            GrappleQuadDrag = Config.Bind("14_ProjectilePhysics", "GrappleQuadDrag", 0.011f, "Quadratic air-friction drag factor for the grappling hook.");
+            GrappleMaxAirTime = Config.Bind("14_ProjectilePhysics", "GrappleMaxAirTime", 2.6f, "Max seconds a grappling hook can fly in the air before going slack and failing.");
+            GrappleSlackTime = Config.Bind("14_ProjectilePhysics", "GrappleSlackTime", 1.4f, "Seconds in flight after which the grappling hook line visibly begins to droop/slack.");
+            GrappleMaxRopeLength = Config.Bind("14_ProjectilePhysics", "GrappleMaxRopeLength", 38.0f, "Maximum flight distance (meters) before the grappling hook goes slack and fails.");
+
             _harmony = new Harmony(PluginGuid);
             _harmony.PatchAll(typeof(ForsakenInventoryPatches));
             _harmony.PatchAll(typeof(GuardianPowerPatches));
@@ -177,6 +206,7 @@ namespace GameplayAndCombatQoL
             _harmony.PatchAll(typeof(AutoEquipShieldPatches));
             _harmony.PatchAll(typeof(StopDropAndRollPatches));
             _harmony.PatchAll(typeof(WindBlownCapesPatches));
+            _harmony.PatchAll(typeof(RealisticProjectilePhysicsPatches));
 
             Logger.LogInfo($"{PluginName} v{PluginVersion} loaded.");
         }
@@ -2123,6 +2153,205 @@ namespace GameplayAndCombatQoL
             }
 
             _wasEnabled = enabled;
+        }
+    }
+    #endregion
+
+    #region 14. Realistic Projectile Physics
+    internal static class RealisticProjectilePhysicsPatches
+    {
+        private enum ProjectileKind
+        {
+            None,
+            Arrow,
+            Bolt,
+            Grapple
+        }
+
+        private class ProjectileState
+        {
+            public ProjectileKind Kind;
+            public float QuadDrag;
+            public float StartTime;
+            public float MaxRopeLength;
+            public Character Owner;
+            public bool Failed;
+        }
+
+        private static readonly FieldInfo VelField = AccessTools.Field(typeof(Projectile), "m_vel");
+        private static readonly FieldInfo DidHitField = AccessTools.Field(typeof(Projectile), "m_didHit");
+        private static readonly FieldInfo OwnerField = AccessTools.Field(typeof(Projectile), "m_owner");
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Projectile, ProjectileState> States = new();
+
+        private static ProjectileKind Classify(Projectile p, ItemDrop.ItemData weapon, ItemDrop.ItemData ammo)
+        {
+            if (p == null)
+                return ProjectileKind.None;
+
+            // Grappling hook detection: spawns a GrapplingPoint or name contains "grappl"
+            if (p.m_spawnOnHit != null && p.m_spawnOnHit.GetComponent<GrapplingPoint>() != null)
+                return ProjectileKind.Grapple;
+
+            string pName = p.gameObject != null ? p.gameObject.name : string.Empty;
+            string wName = weapon?.m_shared?.m_name ?? string.Empty;
+            if (pName.IndexOf("grappl", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                wName.IndexOf("grappl", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return ProjectileKind.Grapple;
+            }
+
+            string ammoType = ammo?.m_shared?.m_ammoType ?? string.Empty;
+            string aName = ammo?.m_shared?.m_name ?? string.Empty;
+            Skills.SkillType skill = weapon?.m_shared?.m_skillType ?? Skills.SkillType.None;
+
+            if (skill == Skills.SkillType.Crossbows ||
+                ammoType.IndexOf("bolt", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                aName.IndexOf("bolt", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                pName.IndexOf("bolt", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return ProjectileKind.Bolt;
+            }
+
+            if (skill == Skills.SkillType.Bows ||
+                ammoType.IndexOf("arrow", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                aName.IndexOf("arrow", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                pName.IndexOf("arrow", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return ProjectileKind.Arrow;
+            }
+
+            return ProjectileKind.None;
+        }
+
+        [HarmonyPatch(typeof(Projectile), nameof(Projectile.Setup))]
+        [HarmonyPostfix]
+        private static void SetupPostfix(Projectile __instance, Character owner, ItemDrop.ItemData item, ItemDrop.ItemData ammo)
+        {
+            if (!GameplayAndCombatQoLPlugin.ProjectilePhysicsEnabled.Value || __instance == null || VelField == null)
+                return;
+
+            ProjectileKind kind = Classify(__instance, item, ammo);
+            if (kind == ProjectileKind.None)
+                return;
+
+            Vector3 vel = (Vector3)VelField.GetValue(__instance);
+            float quadDrag = 0f;
+            float maxRope = Mathf.Max(8f, GameplayAndCombatQoLPlugin.GrappleMaxRopeLength.Value);
+
+            switch (kind)
+            {
+                case ProjectileKind.Arrow:
+                    vel *= Mathf.Clamp(GameplayAndCombatQoLPlugin.ArrowSpeedMultiplier.Value, 0.5f, 3.0f);
+                    __instance.m_gravity = Mathf.Max(__instance.m_gravity, Mathf.Max(0f, GameplayAndCombatQoLPlugin.ArrowGravity.Value));
+                    quadDrag = Mathf.Max(0f, GameplayAndCombatQoLPlugin.ArrowQuadDrag.Value);
+                    break;
+
+                case ProjectileKind.Bolt:
+                    vel *= Mathf.Clamp(GameplayAndCombatQoLPlugin.BoltSpeedMultiplier.Value, 0.5f, 3.0f);
+                    __instance.m_gravity = Mathf.Max(__instance.m_gravity, Mathf.Max(0f, GameplayAndCombatQoLPlugin.BoltGravity.Value));
+                    quadDrag = Mathf.Max(0f, GameplayAndCombatQoLPlugin.BoltQuadDrag.Value);
+                    break;
+
+                case ProjectileKind.Grapple:
+                    vel *= Mathf.Clamp(GameplayAndCombatQoLPlugin.GrappleSpeedMultiplier.Value, 0.5f, 3.0f);
+                    __instance.m_gravity = Mathf.Max(__instance.m_gravity, Mathf.Max(0f, GameplayAndCombatQoLPlugin.GrappleGravity.Value));
+                    __instance.m_ttl = Mathf.Max(__instance.m_ttl, Mathf.Max(0.5f, GameplayAndCombatQoLPlugin.GrappleMaxAirTime.Value) + 0.5f);
+                    quadDrag = Mathf.Max(0f, GameplayAndCombatQoLPlugin.GrappleQuadDrag.Value);
+                    if (__instance.m_spawnOnHit != null)
+                    {
+                        GrapplingPoint gp = __instance.m_spawnOnHit.GetComponent<GrapplingPoint>();
+                        if (gp != null && gp.m_maxLength > maxRope)
+                            maxRope = gp.m_maxLength;
+                    }
+                    break;
+            }
+
+            VelField.SetValue(__instance, vel);
+
+            if (States.TryGetValue(__instance, out ProjectileState existing))
+            {
+                existing.Kind = kind;
+                existing.QuadDrag = quadDrag;
+                existing.StartTime = Time.fixedTime;
+                existing.MaxRopeLength = maxRope;
+                existing.Owner = owner;
+                existing.Failed = false;
+            }
+            else
+            {
+                States.Add(__instance, new ProjectileState
+                {
+                    Kind = kind,
+                    QuadDrag = quadDrag,
+                    StartTime = Time.fixedTime,
+                    MaxRopeLength = maxRope,
+                    Owner = owner,
+                    Failed = false
+                });
+            }
+        }
+
+        [HarmonyPatch(typeof(Projectile), "FixedUpdate")]
+        [HarmonyPrefix]
+        private static bool FixedUpdatePrefix(Projectile __instance)
+        {
+            if (!GameplayAndCombatQoLPlugin.ProjectilePhysicsEnabled.Value || __instance == null || VelField == null)
+                return true;
+
+            if (!States.TryGetValue(__instance, out ProjectileState state) || state.Kind == ProjectileKind.None || state.Failed)
+                return !state?.Failed ?? true;
+
+            if (DidHitField != null && (bool)DidHitField.GetValue(__instance))
+                return true;
+
+            float dt = Time.fixedDeltaTime;
+            Vector3 vel = (Vector3)VelField.GetValue(__instance);
+            float speedSq = vel.sqrMagnitude;
+
+            // Quadratic air friction: F_d ~ v^2 so fast initial shots decelerate crisply.
+            if (state.QuadDrag > 0f && speedSq > 0.01f)
+            {
+                float speed = Mathf.Sqrt(speedSq);
+                float dragDecel = speedSq * state.QuadDrag;
+                float newSpeed = Mathf.Max(0.5f, speed - dragDecel * dt);
+                vel *= newSpeed / speed;
+            }
+
+            if (state.Kind == ProjectileKind.Grapple)
+            {
+                float elapsed = Time.fixedTime - state.StartTime;
+                Character owner = state.Owner ?? (OwnerField?.GetValue(__instance) as Character);
+                float dist = owner != null ? Vector3.Distance(owner.transform.position, __instance.transform.position) : 0f;
+                float slackTime = Mathf.Max(0.25f, GameplayAndCombatQoLPlugin.GrappleSlackTime.Value);
+                float maxAirTime = Mathf.Max(slackTime + 0.1f, GameplayAndCombatQoLPlugin.GrappleMaxAirTime.Value);
+
+                // Line starts to droop/slack after slackTime or near max rope reach.
+                if (elapsed >= slackTime || dist >= state.MaxRopeLength * 0.85f)
+                {
+                    float slackT = Mathf.Clamp01(Mathf.Max(
+                        (elapsed - slackTime) / Mathf.Max(0.1f, maxAirTime - slackTime),
+                        (dist - state.MaxRopeLength * 0.85f) / Mathf.Max(1f, state.MaxRopeLength * 0.15f)));
+                    vel.y -= Mathf.Lerp(4f, 18f, slackT) * dt;
+                    vel.x *= Mathf.Max(0f, 1f - slackT * 1.4f * dt);
+                    vel.z *= Mathf.Max(0f, 1f - slackT * 1.4f * dt);
+                }
+
+                // Too long in air or past max rope length -> slack out and fail cleanly.
+                if (elapsed >= maxAirTime || dist >= state.MaxRopeLength)
+                {
+                    state.Failed = true;
+                    if (owner != null && owner == Player.m_localPlayer)
+                        owner.Message(MessageHud.MessageType.TopLeft, "Grapple line went slack!");
+                    if (ZNetScene.instance != null)
+                        ZNetScene.instance.Destroy(__instance.gameObject);
+                    else
+                        UnityEngine.Object.Destroy(__instance.gameObject);
+                    return false;
+                }
+            }
+
+            VelField.SetValue(__instance, vel);
+            return true;
         }
     }
     #endregion

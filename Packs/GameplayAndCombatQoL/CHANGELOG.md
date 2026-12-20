@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.41
+- Added **Realistic Projectile Physics** (`14_ProjectilePhysics`, enabled by default):
+  - Arrows, crossbow bolts, and grappling hooks launch faster initially (`1.45x` / `1.55x` / `1.50x`) and decelerate naturally with gravity and quadratic air friction (`v^2` drag).
+  - Grappling hook lasts longer in the air (`GrappleMaxAirTime = 2.6s`), visibly droops/slacks after `1.4s` or past `85%` of `GrappleMaxRopeLength` (`38m`), and cleanly fails (`"Grapple line went slack!"`) if out too long.
+
 ## 1.0.40
 - Enhanced **Wind-Blown Capes** (`13_WindBlownCapes`): capes are now also affected by **player movement** (`MovementWindMultiplier = 1.6`). Running, sprinting, jumping, and falling push and trail the cape opposite your velocity (including indoors) with extra flutter at high speed on both `UnityEngine.Cloth` and `MagicaClothV2` (`movingWind`).
 
