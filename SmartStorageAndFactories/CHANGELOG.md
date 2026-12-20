@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.15
+- **Fixed toolbar colliding with Forsaken Power selector & top screen edge**: Anchors `SSF_Toolbar` cleanly **below** `gui.m_player` when no chest is open, and automatically moves it cleanly **below** `gui.m_container` whenever a chest is open — zero overlap with the chest, the inventory, the Forsaken Power selector, or the screen edges.
+
 ## 1.0.14
 - **Fixed chest overlay bug**: Moved `SSF_Toolbar` cleanly **above** the top-right edge of the player inventory grid so opening a chest below never overlaps the toolbar buttons.
 - **Exact factory Input/Output anchor points**: Link sparkle trails now attach directly to each factory's real Input and Output transforms (`m_addOreSwitch` / `m_outputPoint` on Smelters/Kilns/Windmills/Spinning Wheels/Refineries, `m_addFoodSwitch` / `m_spawnPoint` on Cooking Stations/Ovens, `m_addSwitch` / `m_outputPoint` on Fermenters, and `m_spawnPoint` on Beehives/Sap Extractors).

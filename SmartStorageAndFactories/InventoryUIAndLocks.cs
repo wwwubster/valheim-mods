@@ -450,16 +450,40 @@ namespace SmartStorageAndFactories
         }
 
         private static GameObject _toolbar;
+        private static bool _toolbarOnContainer;
+
+        private static void UpdateToolbarAnchor(InventoryGui gui)
+        {
+            if (_toolbar == null || gui == null || gui.m_player == null)
+                return;
+
+            bool containerOpen = gui.IsContainerOpen() && gui.m_container != null;
+            Transform desiredParent = containerOpen ? (Transform)gui.m_container : (Transform)gui.m_player;
+            if (_toolbar.transform.parent == desiredParent && _toolbarOnContainer == containerOpen)
+                return;
+
+            _toolbarOnContainer = containerOpen;
+            _toolbar.transform.SetParent(desiredParent, false);
+            var barRt = _toolbar.GetComponent<RectTransform>();
+            barRt.anchorMin = new Vector2(1f, 0f);
+            barRt.anchorMax = new Vector2(1f, 0f);
+            barRt.pivot = new Vector2(1f, 1f);
+            barRt.anchoredPosition = new Vector2(-4f, -6f);
+            barRt.SetAsLastSibling();
+        }
 
         [HarmonyPatch(typeof(InventoryGui), "Update")]
         private static class InventoryGuiUpdatePatch
         {
             private static void Postfix(InventoryGui __instance)
             {
-                if (_toolbar != null || __instance == null || __instance.m_player == null)
+                if (__instance == null || __instance.m_player == null)
                     return;
 
-                EnsureButtons(__instance);
+                if (_toolbar == null)
+                    EnsureButtons(__instance);
+
+                UpdateToolbarAnchor(__instance);
             }
         }
 
@@ -485,6 +509,7 @@ namespace SmartStorageAndFactories
 
                 EnsureButtons(__instance);
                 RefreshToolbarLabels();
+                UpdateToolbarAnchor(__instance);
             }
         }
 
@@ -665,13 +690,15 @@ namespace SmartStorageAndFactories
             barOutline.effectDistance = new Vector2(1.5f, -1.5f);
 
             var barRt = bar.GetComponent<RectTransform>();
-            // Anchor ABOVE the player inventory grid so opening a chest below never overlaps the toolbar
-            barRt.anchorMin = new Vector2(1f, 1f);
-            barRt.anchorMax = new Vector2(1f, 1f);
-            barRt.pivot = new Vector2(1f, 0f);
-            barRt.anchoredPosition = new Vector2(-4f, 6f);
+            // Start cleanly BELOW the player inventory grid (never collides with Forsaken Power above);
+            // UpdateToolbarAnchor moves it cleanly BELOW the open chest container whenever a chest is open.
+            barRt.anchorMin = new Vector2(1f, 0f);
+            barRt.anchorMax = new Vector2(1f, 0f);
+            barRt.pivot = new Vector2(1f, 1f);
+            barRt.anchoredPosition = new Vector2(-4f, -6f);
             barRt.sizeDelta = new Vector2(276f, SmartStoragePlugin.ShowToolbarButtonLabels.Value ? 70f : 56f);
             barRt.SetAsLastSibling();
+            _toolbarOnContainer = false;
 
             TMP_FontAsset font = null;
             TMP_Text templateTxt = gui.m_player.GetComponentInChildren<TMP_Text>(true);

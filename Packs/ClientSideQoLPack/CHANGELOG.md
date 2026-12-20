@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.52
+- Updated `wwwubster-SmartStorageAndFactories` to `1.0.15` (toolbar dynamically anchors below player inventory or below open chest container — never overlaps Forsaken Power selector or chest).
+
 ## 1.0.51
 - Updated `wwwubster-SmartStorageAndFactories` to `1.0.14` (fixed toolbar overlapping open chests; link visuals now connect to each factory's real Input/Output spots).
 
