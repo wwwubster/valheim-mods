@@ -1165,82 +1165,13 @@ namespace SmartStorageAndFactories
             }
         }
 
-        private const string SummaryZdoKey = "SSF_Summary";
-        private const int MaxHoverPreviewItems = 4;
-
-        private static string BuildInventorySummary(Inventory inv)
-        {
-            if (inv == null)
-                return string.Empty;
-            var items = inv.GetAllItems();
-            if (items == null || items.Count == 0)
-                return string.Empty;
-
-            var totals = new Dictionary<string, int>(StringComparer.Ordinal);
-            for (int i = 0; i < items.Count; i++)
-            {
-                ItemDrop.ItemData item = items[i];
-                if (item == null || item.m_shared == null || item.m_stack <= 0)
-                    continue;
-                string rawName = item.m_shared.m_name;
-                string display = Localization.instance != null ? Localization.instance.Localize(rawName) : rawName;
-                if (totals.TryGetValue(display, out int prev))
-                    totals[display] = prev + item.m_stack;
-                else
-                    totals[display] = item.m_stack;
-            }
-
-            if (totals.Count == 0)
-                return string.Empty;
-
-            var sorted = new List<KeyValuePair<string, int>>(totals);
-            sorted.Sort((a, b) =>
-            {
-                int cmp = b.Value.CompareTo(a.Value);
-                return cmp != 0 ? cmp : string.Compare(a.Key, b.Key, StringComparison.OrdinalIgnoreCase);
-            });
-
-            int take = Math.Min(MaxHoverPreviewItems, sorted.Count);
-            var parts = new List<string>(take);
-            for (int i = 0; i < take; i++)
-                parts.Add($"{sorted[i].Key} {sorted[i].Value}");
-
-            string line = string.Join(" \u2022 ", parts);
-            int more = sorted.Count - take;
-            if (more > 0)
-                line += $" (+{more})";
-            return line;
-        }
-
-        [HarmonyPatch(typeof(Container), "Save")]
-        private static class ContainerSaveSummaryPatch
-        {
-            private static void Postfix(Container __instance)
-            {
-                if (__instance == null || __instance.m_nview == null || !__instance.m_nview.IsValid() || !__instance.m_nview.IsOwner())
-                    return;
-                string summary = BuildInventorySummary(__instance.GetInventory());
-                __instance.m_nview.GetZDO().Set(SummaryZdoKey, summary);
-            }
-        }
-
         [HarmonyPatch(typeof(Container), nameof(Container.GetHoverText))]
-        private static class ContainerHoverPatch
+        private static class ContainerAnimalHoverPatch
         {
             private static void Postfix(Container __instance, ref string __result)
             {
                 if (__instance == null)
                     return;
-
-                if (SmartStoragePlugin.ShowContainerHoverContents.Value)
-                {
-                    string summary = BuildInventorySummary(__instance.GetInventory());
-                    if (string.IsNullOrEmpty(summary) && __instance.m_nview != null && __instance.m_nview.IsValid())
-                        summary = __instance.m_nview.GetZDO().GetString(SummaryZdoKey, string.Empty);
-
-                    if (!string.IsNullOrEmpty(summary))
-                        __result += $"\n<color=#E0E0E0>{summary}</color>";
-                }
 
                 var types = FactoryLinkingManager.GetLinkedAnimalTypes(__instance);
                 if (types.Count > 0)

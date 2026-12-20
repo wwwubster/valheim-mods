@@ -85,6 +85,12 @@ namespace BaseAndCraftingQoL
         internal static ConfigEntry<bool> BlueprintInstantPlaceAll;
         internal static string BlueprintDir => Path.Combine(Paths.ConfigPath, "BaseAndCraftingQoL_Blueprints");
 
+        // 14. Storage Hover Contents
+        internal static ConfigEntry<bool> ShowContainerHoverContents;
+        internal static ConfigEntry<int> MaxContainerHoverItems;
+        internal static ConfigEntry<bool> ShowStorageHoverKeyHint;
+        internal static ConfigEntry<KeyCode> ToggleStorageHoverKey;
+
         private Harmony _harmony;
         private float _lightScanTimer;
 
@@ -143,6 +149,11 @@ namespace BaseAndCraftingQoL
             BlueprintRotationStep = Config.Bind("13_Blueprints", "RotationStepDegrees", 22.5f, "Angle step in degrees when rotating a blueprint preview.");
             BlueprintInstantPlaceAll = Config.Bind("13_Blueprints", "InstantPlaceAll", false, "If false (default), placing a blueprint spawns buildable ghosts you left-click to build/repair in one by one.");
 
+            ShowContainerHoverContents = Config.Bind("14_StorageHoverContents", "Enabled", true, "Show a compact preview of the top items inside chests, boat holds, and carts on hover (ZDO-cached for multiplayer).");
+            MaxContainerHoverItems = Config.Bind("14_StorageHoverContents", "MaxItems", 4, "Maximum number of top items shown in container hover previews.");
+            ShowStorageHoverKeyHint = Config.Bind("14_StorageHoverContents", "ShowKeyHint", true, "Show a toggleable bottom-right Valheim KeyHints tooltip (with the big key icon) when hovering storage containers.");
+            ToggleStorageHoverKey = Config.Bind("14_StorageHoverContents", "ToggleKey", KeyCode.H, "Hotkey to toggle storage hover contents preview ON/OFF while hovering a chest, boat hold, or cart.");
+
             _harmony = new Harmony(PluginGuid);
             _harmony.PatchAll(typeof(OptimizerPatches));
             _harmony.PatchAll(typeof(DismantlePatches));
@@ -156,6 +167,8 @@ namespace BaseAndCraftingQoL
             _harmony.PatchAll(typeof(DoubleDragonBedPatches));
             _harmony.PatchAll(typeof(UniversalSnapPatches));
             _harmony.PatchAll(typeof(BlueprintInputPatches));
+            _harmony.PatchAll(typeof(StorageHoverPatches));
+            _harmony.PatchAll(typeof(StorageKeyHintsPatches));
             BlueprintManager.Initialize();
 
             Logger.LogInfo($"{PluginName} v{PluginVersion} loaded.");
@@ -174,6 +187,7 @@ namespace BaseAndCraftingQoL
                 }
             }
             BlueprintManager.Update();
+            StorageHoverPatches.UpdateToggleHotkey();
         }
 
         private void OnGUI()

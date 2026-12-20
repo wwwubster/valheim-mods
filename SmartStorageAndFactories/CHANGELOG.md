@@ -7,7 +7,7 @@
 - **Increased default `QuickStackRadius`** from `15m` → **`40m`** (covers a full base for Quick Stack & Restock; existing `.cfg` files keep their saved value unless updated).
 - **Single Output chest per factory**: linking a new Output chest now **replaces** the previous Output chest instead of allowing multiple outputs (clicking the same chest still unlinks it). Input chests remain multi-chest.
 - **Animal-type chest linking**: click **`Link`** → click a **Chest** → press **`E`** on any animal (Boar, Wolf, Lox, Chicken/Hen, Asksvin, etc.) to link that chest to **all animals of that type** (stored on the chest's `ZDO` as `SSF_AnimalTypes`, synced across players and safe with vanilla clients). Linked chests show `Feed: <Animal>` on hover and feed automatically even when `AllowUnlinkedAutoFallback = false`.
-- **Storage hover contents preview** (`ShowContainerHoverContents`, default `true`): hovering any chest, boat cargo hold, or cart displays a compact top-4 item summary (`Wood 120 • Stone 45 • ... (+N)`), ZDO-cached (`SSF_Summary`) so teammates see contents too.
+- Moved **storage hover contents preview** out to **`BaseAndCraftingQoL 1.0.26`** (with a toggleable hotkey & bottom-right `KeyHints` tooltip).
 - Moved **Repair All** out of `SmartStorageAndFactories` into **`BaseAndCraftingQoL 1.0.26`** (with the new optional `AutoRepairOnStationOpen` setting).
 
 ## 1.0.20

@@ -1,8 +1,8 @@
 # Changelog
 
 ## 1.0.58
-- Updated `wwwubster-SmartStorageAndFactories` to `1.0.21` (changed default `In` binding from `L` to `I`, added native bottom-right Valheim KeyHints tooltips with big key icons for factories, sped up Quick Stack with single-pass chest indexing, increased default `QuickStackRadius` to `40m`, enforced single Output chest per factory, added ZDO-synced chest-to-animal-type linking, added top-4 hover contents preview for all storage types, and moved Repair All to `BaseAndCraftingQoL`).
-- Updated `wwwubster-BaseAndCraftingQoL` to `1.0.26` (moved Repair All here with optional `AutoRepairOnStationOpen`, default `false`; added Double Dragon Bed; added Universal Snap Points incl. stackable/flush chests; added `F8` ghost-based Blueprints you left-click to build/repair in).
+- Updated `wwwubster-SmartStorageAndFactories` to `1.0.21` (changed default `In` binding from `L` to `I`, added native bottom-right Valheim KeyHints tooltips with big key icons for factories, sped up Quick Stack with single-pass chest indexing, increased default `QuickStackRadius` to `40m`, enforced single Output chest per factory, added ZDO-synced chest-to-animal-type linking, and moved Repair All & Storage Hover Contents to `BaseAndCraftingQoL`).
+- Updated `wwwubster-BaseAndCraftingQoL` to `1.0.26` (moved Repair All here with optional `AutoRepairOnStationOpen`, default `false`; added Double Dragon Bed; added Universal Snap Points incl. stackable/flush chests; added `F8` ghost-based Blueprints you left-click to build/repair in; moved Storage Hover Contents here with toggleable **`H`** key & bottom-right `KeyHints` tooltip).
 - Updated `wwwubster-GameplayAndCombatQoL` to `1.0.37` (allow starting buffered dodge roll animation slightly off the ground via `AirDodgeStartHeight = 0.75m`; landing normally without already being in the roll still deals fall damage; dodge rolling down slopes now follows the terrain instead of floating level).
 
 ## 1.0.57
