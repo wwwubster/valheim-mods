@@ -3,6 +3,7 @@
 ## 1.0.58
 - Updated `wwwubster-SmartStorageAndFactories` to `1.0.21` (changed default `In` binding from `L` to `I`, added native bottom-right Valheim KeyHints tooltips with big key icons for factories, sped up Quick Stack with single-pass chest indexing, increased default `QuickStackRadius` to `40m`, enforced single Output chest per factory, added ZDO-synced chest-to-animal-type linking, added top-4 hover contents preview for all storage types, and moved Repair All to `BaseAndCraftingQoL`).
 - Updated `wwwubster-BaseAndCraftingQoL` to `1.0.26` (moved Repair All here with optional `AutoRepairOnStationOpen`, default `false`; added Double Dragon Bed so two players can share a Dragon Bed via ZDO).
+- Added **`wwwubster-ConstructionQoL` `1.0.0`** (universal snap points for all build pieces including stackable/flush chests, plus `F8` blueprints that spawn buildable ghosts you left-click to "repair"/build in).
 - Updated `wwwubster-GameplayAndCombatQoL` to `1.0.37` (allow starting buffered dodge roll animation slightly off the ground via `AirDodgeStartHeight = 0.75m`; landing normally without already being in the roll still deals fall damage; dodge rolling down slopes now follows the terrain instead of floating level).
 
 ## 1.0.57

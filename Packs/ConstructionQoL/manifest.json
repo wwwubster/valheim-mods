@@ -1,0 +1,9 @@
+{
+  "name": "ConstructionQoL",
+  "version_number": "1.0.0",
+  "website_url": "https://github.com/wwwubster/valheim-mods",
+  "description": "Client-side building QoL: universal snap points for all build pieces (including stackable/flush chests) and copy/save/place multi-piece blueprints with ghost preview and undo.",
+  "dependencies": [
+    "denikson-BepInExPack_Valheim-5.4.2360"
+  ]
+}
