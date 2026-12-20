@@ -18,7 +18,7 @@ namespace GameplayAndCombatQoL
     {
         public const string PluginGuid = "com.wwwubster.gameplayandcombatqol";
         public const string PluginName = "Gameplay And Combat QoL";
-        public const string PluginVersion = "1.0.37";
+        public const string PluginVersion = "1.0.38";
 
         // 1. Forsaken Power Selector
         internal static ConfigEntry<bool> ForsakenEnabled;
@@ -80,6 +80,14 @@ namespace GameplayAndCombatQoL
         internal static ConfigEntry<bool> AutoEquipShieldEnabled;
         internal static ConfigEntry<bool> AutoEquipShieldRememberLast;
 
+        // 12. Stop, Drop, and Roll
+        internal static ConfigEntry<bool> StopDropAndRollEnabled;
+        internal static ConfigEntry<float> StopDropAndRollOldBurnSeconds;
+        internal static ConfigEntry<float> StopDropAndRollFreshFraction;
+        internal static ConfigEntry<float> StopDropAndRollHeavyDamageRef;
+        internal static ConfigEntry<float> StopDropAndRollVariability;
+        internal static ConfigEntry<bool> StopDropAndRollShowMessages;
+
         private Harmony _harmony;
 
         private void Awake()
@@ -133,6 +141,13 @@ namespace GameplayAndCombatQoL
             AutoEquipShieldEnabled = Config.Bind("11_AutoEquipShield", "Enabled", true, "Automatically equip your last-used (or best available) shield when equipping a one-handed weapon. VR-safe replacement for ShieldMeBruh.");
             AutoEquipShieldRememberLast = Config.Bind("11_AutoEquipShield", "RememberLastShield", true, "Remember whichever shield you last equipped manually (works in VR without middle-click).");
 
+            StopDropAndRollEnabled = Config.Bind("12_StopDropAndRoll", "Enabled", true, "Smother player burning by dodge rolling, similar to water. Older burns extinguish in one roll; fresh or heavy burns take more.");
+            StopDropAndRollOldBurnSeconds = Config.Bind("12_StopDropAndRoll", "OldBurnThresholdSeconds", 3.0f, "Seconds after last catching fire when a single dodge roll always smothers the remaining flames.");
+            StopDropAndRollFreshFraction = Config.Bind("12_StopDropAndRoll", "FreshBurnSmotherFraction", 0.35f, "Base fraction of fire damage smothered by one roll immediately after catching fire (scales linearly to 1.0 at OldBurnThresholdSeconds).");
+            StopDropAndRollHeavyDamageRef = Config.Bind("12_StopDropAndRoll", "HeavyBurnDamageReference", 20.0f, "Remaining fire damage considered a heavy burn (reduces fresh-roll smother effectiveness slightly).");
+            StopDropAndRollVariability = Config.Bind("12_StopDropAndRoll", "Variability", 0.10f, "Random +/- variation applied to partial smother rolls.");
+            StopDropAndRollShowMessages = Config.Bind("12_StopDropAndRoll", "ShowMessages", true, "Show a brief top-left message when smothering or extinguishing fire with a dodge roll.");
+
             _harmony = new Harmony(PluginGuid);
             _harmony.PatchAll(typeof(ForsakenInventoryPatches));
             _harmony.PatchAll(typeof(GuardianPowerPatches));
@@ -145,6 +160,7 @@ namespace GameplayAndCombatQoL
             _harmony.PatchAll(typeof(RetrievableArrowsPatches));
             _harmony.PatchAll(typeof(BowOutOfStaminaFirePatches));
             _harmony.PatchAll(typeof(AutoEquipShieldPatches));
+            _harmony.PatchAll(typeof(StopDropAndRollPatches));
 
             Logger.LogInfo($"{PluginName} v{PluginVersion} loaded.");
         }
@@ -153,6 +169,8 @@ namespace GameplayAndCombatQoL
         {
             if (AutoReequipSwimEnabled.Value)
                 SwimReequipTracker.Update();
+            if (StopDropAndRollEnabled.Value)
+                StopDropAndRollPatches.UpdateLocalPlayer(Player.m_localPlayer);
         }
 
         private void OnDestroy()
@@ -1720,6 +1738,137 @@ namespace GameplayAndCombatQoL
             }
 
             return preferred ?? best;
+        }
+    }
+    #endregion
+
+    #region 12. Stop, Drop, and Roll
+    internal static class StopDropAndRollPatches
+    {
+        private static readonly FieldInfo CharacterField = AccessTools.Field(typeof(StatusEffect), "m_character");
+        private static readonly FieldInfo TimeField = AccessTools.Field(typeof(StatusEffect), "m_time");
+        private static readonly FieldInfo FireDamageLeftField = AccessTools.Field(typeof(SE_Burning), "m_fireDamageLeft");
+        private static readonly FieldInfo FireDamagePerHitField = AccessTools.Field(typeof(SE_Burning), "m_fireDamagePerHit");
+        private static readonly FieldInfo SpiritDamageLeftField = AccessTools.Field(typeof(SE_Burning), "m_spiritDamageLeft");
+        private static readonly FieldInfo MinimumDamageTickField = AccessTools.Field(typeof(SE_Burning), "m_minimumDamageTick");
+
+        private static bool _wasInDodge;
+        private static float _lastIgniteTime = -1f;
+        private static Player _trackedPlayer;
+
+        [HarmonyPatch(typeof(SE_Burning), nameof(SE_Burning.AddFireDamage))]
+        [HarmonyPostfix]
+        private static void AddFireDamagePostfix(SE_Burning __instance, float damage)
+        {
+            if (!GameplayAndCombatQoLPlugin.StopDropAndRollEnabled.Value || __instance == null || damage <= 0f)
+                return;
+
+            Character owner = CharacterField?.GetValue(__instance) as Character;
+            if (owner != null && owner == Player.m_localPlayer)
+                _lastIgniteTime = Time.time;
+        }
+
+        internal static void UpdateLocalPlayer(Player player)
+        {
+            if (player == null || player != _trackedPlayer)
+            {
+                _trackedPlayer = player;
+                _wasInDodge = false;
+                _lastIgniteTime = -1f;
+            }
+
+            if (player == null || player.IsDead() || player.IsSwimming() || player.IsAttached())
+            {
+                _wasInDodge = false;
+                return;
+            }
+
+            bool inDodge = player.InDodge();
+            bool rollStarted = inDodge && !_wasInDodge;
+            _wasInDodge = inDodge;
+
+            if (!rollStarted)
+                return;
+
+            TrySmotherBurning(player);
+        }
+
+        internal static void TrySmotherBurning(Player player)
+        {
+            if (player == null || FireDamageLeftField == null || FireDamagePerHitField == null)
+                return;
+
+            SEMan seman = player.GetSEMan();
+            if (seman == null)
+                return;
+
+            SE_Burning burning = seman.GetStatusEffect(SEMan.s_statusEffectBurning) as SE_Burning;
+            if (burning == null)
+            {
+                _lastIgniteTime = -1f;
+                return;
+            }
+
+            float fireLeft = (float)FireDamageLeftField.GetValue(burning);
+            if (fireLeft <= 0f)
+                return;
+
+            float seTime = TimeField != null ? (float)TimeField.GetValue(burning) : 0f;
+            float age = _lastIgniteTime >= 0f ? Mathf.Max(0f, Time.time - _lastIgniteTime) : Mathf.Max(0f, seTime);
+            float oldBurnSeconds = Mathf.Max(0.5f, GameplayAndCombatQoLPlugin.StopDropAndRollOldBurnSeconds.Value);
+            float minTick = MinimumDamageTickField != null ? (float)MinimumDamageTickField.GetValue(burning) : 1f;
+            float extinguishFloor = Mathf.Max(1.0f, minTick);
+
+            if (age >= oldBurnSeconds)
+            {
+                ExtinguishFire(player, seman, burning);
+                return;
+            }
+
+            float ageT = Mathf.Clamp01(age / oldBurnSeconds);
+            float freshFraction = Mathf.Clamp(GameplayAndCombatQoLPlugin.StopDropAndRollFreshFraction.Value, 0.1f, 1.0f);
+            float baseFraction = Mathf.Lerp(freshFraction, 1.0f, ageT);
+
+            float dmgRef = Mathf.Max(1f, GameplayAndCombatQoLPlugin.StopDropAndRollHeavyDamageRef.Value);
+            float dmgRatio = Mathf.Clamp01(fireLeft / dmgRef);
+            float dmgFactor = Mathf.Lerp(1.15f, 0.75f, dmgRatio);
+
+            float variability = Mathf.Clamp(GameplayAndCombatQoLPlugin.StopDropAndRollVariability.Value, 0f, 0.35f);
+            float jitter = variability > 0f ? UnityEngine.Random.Range(-variability, variability) : 0f;
+
+            float smotherFraction = Mathf.Clamp(baseFraction * dmgFactor + jitter, 0.20f, 1.0f);
+            float newFireLeft = fireLeft * (1f - smotherFraction);
+
+            if (smotherFraction >= 0.99f || newFireLeft <= extinguishFloor)
+            {
+                ExtinguishFire(player, seman, burning);
+                return;
+            }
+
+            float perHit = (float)FireDamagePerHitField.GetValue(burning);
+            float scale = newFireLeft / fireLeft;
+            FireDamageLeftField.SetValue(burning, newFireLeft);
+            FireDamagePerHitField.SetValue(burning, Mathf.Max(0.1f, perHit * scale));
+
+            if (GameplayAndCombatQoLPlugin.StopDropAndRollShowMessages.Value)
+            {
+                int pctSmothered = Mathf.Clamp(Mathf.RoundToInt(smotherFraction * 100f), 1, 99);
+                player.Message(MessageHud.MessageType.TopLeft, $"Smothering fire ({pctSmothered}%)");
+            }
+        }
+
+        private static void ExtinguishFire(Player player, SEMan seman, SE_Burning burning)
+        {
+            FireDamageLeftField.SetValue(burning, 0f);
+            FireDamagePerHitField.SetValue(burning, 0f);
+            _lastIgniteTime = -1f;
+
+            float spiritLeft = SpiritDamageLeftField != null ? (float)SpiritDamageLeftField.GetValue(burning) : 0f;
+            if (spiritLeft <= 0f)
+                seman.RemoveStatusEffect(burning, false);
+
+            if (GameplayAndCombatQoLPlugin.StopDropAndRollShowMessages.Value)
+                player.Message(MessageHud.MessageType.TopLeft, "Fire smothered!");
         }
     }
     #endregion

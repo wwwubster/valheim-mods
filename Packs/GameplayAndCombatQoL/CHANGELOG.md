@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.38
+- Added **Stop, Drop, and Roll** (`12_StopDropAndRoll`, enabled by default): dodge rolling smothers player burning similarly to water.
+  - Variability scales with **when you were last lit on fire** and **remaining fire damage**: burns started a while ago (`>= 3.0s` default) extinguish in a **single roll**, while fresh or heavy burns take multiple rolls with slight random variation.
+  - Leaves non-fire `Spirit` damage untouched.
+
 ## 1.0.37
 - Improved **Dodge Roll Fall Avoidance**:
   - Added **`AirDodgeStartHeight`** (default `0.75m`) so a buffered dodge roll animation can start slightly off the ground as you land instead of waiting for full ground contact.
