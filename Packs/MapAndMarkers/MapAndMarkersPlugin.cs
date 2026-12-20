@@ -184,7 +184,10 @@ namespace MapAndMarkers
             if (minimap.m_largeRoot == null)
                 return;
 
-            var textModeBtn = CreateButton(minimap.m_largeRoot.transform, "TextModeBtn", 142f, 26f, new Color(0.10f, 0.10f, 0.12f, 0.92f), out _textModeLabel);
+            var textModeBtn = CreateButton(minimap.m_largeRoot.transform, "TextModeBtn", 210f, 26f, new Color(0.11f, 0.10f, 0.09f, 0.92f), out _textModeLabel);
+            var textModeOutline = textModeBtn.gameObject.AddComponent<Outline>();
+            textModeOutline.effectColor = new Color(0.72f, 0.58f, 0.30f, 0.65f);
+            textModeOutline.effectDistance = new Vector2(1f, -1f);
             var btnRt = textModeBtn.GetComponent<RectTransform>();
             btnRt.anchorMin = new Vector2(0f, 1f);
             btnRt.anchorMax = new Vector2(0f, 1f);

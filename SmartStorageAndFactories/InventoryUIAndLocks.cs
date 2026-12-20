@@ -1138,11 +1138,15 @@ namespace SmartStorageAndFactories
             ltxt.fontSize = 11f;
             ltxt.fontStyle = FontStyles.Bold;
             ltxt.alignment = TextAlignmentOptions.Top;
-            ltxt.color = new Color(0.98f, 0.90f, 0.68f, 1f);
+            ltxt.color = new Color(0.98f, 0.92f, 0.72f, 1f);
             ltxt.textWrappingMode = TextWrappingModes.NoWrap;
             ltxt.raycastTarget = false;
-            ltxt.outlineWidth = 0.2f;
-            ltxt.outlineColor = new Color32(0, 0, 0, 230);
+            var lblShadow = lblGo.AddComponent<Shadow>();
+            lblShadow.effectColor = new Color(0f, 0f, 0f, 0.92f);
+            lblShadow.effectDistance = new Vector2(1.2f, -1.2f);
+            var lblOutline = lblGo.AddComponent<Outline>();
+            lblOutline.effectColor = new Color(0f, 0f, 0f, 0.85f);
+            lblOutline.effectDistance = new Vector2(0.8f, -0.8f);
             lblGo.SetActive(SmartStoragePlugin.ShowToolbarButtonLabels.Value);
 
             return go.GetComponent<Image>();

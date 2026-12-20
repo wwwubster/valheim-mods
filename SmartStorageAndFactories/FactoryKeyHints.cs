@@ -63,52 +63,78 @@ namespace SmartStorageAndFactories
             {
                 KeyImageType = Image.Type.Sliced,
                 KeyPpu = 1f,
-                KeyBgColor = new Color(0.14f, 0.14f, 0.14f, 0.9f),
-                KeySize = new Vector2(36f, 36f),
-                KeyFontSize = 18f,
-                KeyTextColor = new Color(1f, 0.85f, 0.35f, 1f),
+                KeyBgColor = new Color(0.14f, 0.14f, 0.14f, 0.94f),
+                KeySize = new Vector2(30f, 28f),
+                KeyFontSize = 16f,
+                KeyTextColor = new Color(0.98f, 0.98f, 0.98f, 1f),
                 LabelFontSize = 18f,
-                LabelColor = new Color(0.95f, 0.95f, 0.95f, 1f)
+                LabelColor = new Color(0.97f, 0.96f, 0.93f, 1f)
             };
 
-            TextMeshProUGUI keyRef = hints.m_dodgeKey ?? hints.m_buildRotateKey ?? hints.m_buildMenuKey ?? hints.m_cycleSnapKey;
-            if (keyRef != null)
+            // Valheim's real compact keycap pills live inside m_combatHints / m_buildHints / m_dodgeKey.
+            // Walk candidates and prefer an Image with a sprite and compact height (20-40 px).
+            TextMeshProUGUI[] keyCandidates = new[]
             {
-                s.KeyFont = keyRef.font;
-                s.KeyMat = keyRef.fontSharedMaterial;
-                s.KeyFontSize = keyRef.fontSize > 0f ? keyRef.fontSize : 18f;
-                s.KeyTextColor = keyRef.color;
+                hints.m_dodgeKey,
+                hints.m_buildRotateKey,
+                hints.m_buildMenuKey,
+                hints.m_cycleSnapKey
+            };
 
-                // Grab the exact native keycap Image behind the key TMP text.
-                Transform p = keyRef.transform.parent;
+            TextMeshProUGUI bestKeyRef = null;
+            Image bestKeyImg = null;
+            foreach (var cand in keyCandidates)
+            {
+                if (cand == null) continue;
+                if (bestKeyRef == null) bestKeyRef = cand;
+
+                Transform p = cand.transform.parent;
                 if (p != null)
                 {
                     Image bg = p.GetComponent<Image>();
-                    if (bg != null && bg.sprite != null)
-                    {
-                        s.KeySprite = bg.sprite;
-                        s.KeyImageType = bg.type;
-                        s.KeyPpu = bg.pixelsPerUnitMultiplier;
-                        s.KeyBgColor = bg.color;
-                    }
                     var rt = p.GetComponent<RectTransform>();
-                    if (rt != null && rt.rect.width >= 20f && rt.rect.height >= 20f)
-                        s.KeySize = new Vector2(Mathf.Max(32f, rt.rect.width), Mathf.Max(32f, rt.rect.height));
-
-                    // Sibling TMP text in the same row gives us the exact native label font/material/color.
-                    Transform rowRoot = p.parent;
-                    if (rowRoot != null)
+                    if (bg != null && bg.sprite != null && rt != null)
                     {
-                        foreach (var tmp in rowRoot.GetComponentsInChildren<TextMeshProUGUI>(true))
+                        bestKeyRef = cand;
+                        bestKeyImg = bg;
+                        if (rt.rect.height >= 20f && rt.rect.height <= 40f)
+                            break;
+                    }
+                }
+            }
+
+            if (bestKeyRef != null)
+            {
+                s.KeyFont = bestKeyRef.font;
+                s.KeyMat = bestKeyRef.fontSharedMaterial;
+                s.KeyFontSize = bestKeyRef.fontSize > 0f ? Mathf.Clamp(bestKeyRef.fontSize, 13f, 18f) : 16f;
+                s.KeyTextColor = bestKeyRef.color;
+
+                if (bestKeyImg != null)
+                {
+                    s.KeySprite = bestKeyImg.sprite;
+                    s.KeyImageType = bestKeyImg.type;
+                    s.KeyPpu = bestKeyImg.pixelsPerUnitMultiplier;
+                    // Keep Valheim's dark charcoal keycap fill so solid white key text always pops sharply.
+                    s.KeyBgColor = new Color(0.14f, 0.14f, 0.14f, 0.94f);
+                }
+
+                // Always keep keycaps compact horizontal pills matching Valheim's Mouse-1 / Esc / Space hints.
+                s.KeySize = new Vector2(30f, 28f);
+
+                // Grab sibling label TMP font/material/color from the same hint row.
+                Transform rowRoot = bestKeyRef.transform.parent?.parent;
+                if (rowRoot != null)
+                {
+                    foreach (var tmp in rowRoot.GetComponentsInChildren<TextMeshProUGUI>(true))
+                    {
+                        if (tmp != bestKeyRef && tmp.font != null)
                         {
-                            if (tmp != keyRef && tmp.font != null)
-                            {
-                                s.LabelFont = tmp.font;
-                                s.LabelMat = tmp.fontSharedMaterial;
-                                s.LabelFontSize = tmp.fontSize > 0f ? tmp.fontSize : s.KeyFontSize;
-                                s.LabelColor = tmp.color;
-                                break;
-                            }
+                            s.LabelFont = tmp.font;
+                            s.LabelMat = tmp.fontSharedMaterial;
+                            s.LabelFontSize = tmp.fontSize > 0f ? Mathf.Clamp(tmp.fontSize, 15f, 20f) : 18f;
+                            s.LabelColor = tmp.color;
+                            break;
                         }
                     }
                 }
@@ -166,6 +192,9 @@ namespace SmartStorageAndFactories
             }
             keyImg.color = style.KeyBgColor;
             keyImg.raycastTarget = false;
+            var keyRim = keyGo.AddComponent<Outline>();
+            keyRim.effectColor = new Color(0.68f, 0.68f, 0.68f, 0.78f);
+            keyRim.effectDistance = new Vector2(1f, -1f);
 
             var keyLayout = keyGo.GetComponent<LayoutElement>();
             keyLayout.minWidth = style.KeySize.x;
@@ -254,9 +283,11 @@ namespace SmartStorageAndFactories
                 row.KeyText.text = keyText;
             if (row.KeyLayout != null)
             {
-                float width = keyText.Length >= 3 ? 56f : (keyText.Length == 2 ? 44f : 36f);
+                float width = keyText.Length >= 3 ? 54f : (keyText.Length == 2 ? 40f : 30f);
                 row.KeyLayout.minWidth = width;
                 row.KeyLayout.preferredWidth = width;
+                row.KeyLayout.minHeight = 28f;
+                row.KeyLayout.preferredHeight = 28f;
             }
             if (row.LabelText != null)
                 row.LabelText.text = labelText;

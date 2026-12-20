@@ -204,15 +204,18 @@ namespace MapAndMarkers
             if (minimap?.m_largeRoot == null)
                 return;
 
-            // Place cleanly below TextModeBtn (top-left of large map)
-            _toggleBtn = CreateBtn(minimap.m_largeRoot.transform, "QuickJumpToggle", 142f, 26f,
-                new Color(0.10f, 0.10f, 0.12f, 0.92f), out _toggleLabel);
+            // Place cleanly below TextModeBtn (top-left of large map) with unified 210px width
+            _toggleBtn = CreateBtn(minimap.m_largeRoot.transform, "QuickJumpToggle", 210f, 26f,
+                new Color(0.11f, 0.10f, 0.09f, 0.92f), out _toggleLabel);
+            var toggleOutline = _toggleBtn.gameObject.AddComponent<Outline>();
+            toggleOutline.effectColor = new Color(0.72f, 0.58f, 0.30f, 0.65f);
+            toggleOutline.effectDistance = new Vector2(1f, -1f);
             var trt = _toggleBtn.GetComponent<RectTransform>();
             trt.anchorMin = new Vector2(0f, 1f);
             trt.anchorMax = new Vector2(0f, 1f);
             trt.pivot = new Vector2(0f, 1f);
             trt.anchoredPosition = new Vector2(14f, -44f);
-            _toggleLabel.text = "Jump: \u25BE";
+            _toggleLabel.text = "Jump: v";
             _toggleBtn.onClick.AddListener(ToggleDrawer);
 
             _drawer = new GameObject("QuickJumpDrawer", typeof(RectTransform), typeof(Image), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
@@ -225,11 +228,14 @@ namespace MapAndMarkers
             drt.sizeDelta = new Vector2(210f, 20f);
 
             var bg = _drawer.GetComponent<Image>();
-            bg.color = new Color(0.08f, 0.08f, 0.10f, 0.90f);
+            bg.color = new Color(0.09f, 0.08f, 0.07f, 0.92f);
+            var drawerOutline = _drawer.AddComponent<Outline>();
+            drawerOutline.effectColor = new Color(0.72f, 0.58f, 0.30f, 0.65f);
+            drawerOutline.effectDistance = new Vector2(1f, -1f);
 
             var vlg = _drawer.GetComponent<VerticalLayoutGroup>();
-            vlg.padding = new RectOffset(6, 6, 6, 6);
-            vlg.spacing = 4f;
+            vlg.padding = new RectOffset(6, 6, 5, 8);
+            vlg.spacing = 2f;
             vlg.childControlWidth = true;
             vlg.childControlHeight = false;
             vlg.childForceExpandWidth = true;
@@ -261,7 +267,7 @@ namespace MapAndMarkers
             if (_drawer != null)
                 _drawer.SetActive(_open);
             if (_toggleLabel != null)
-                _toggleLabel.text = _open ? "Jump: \u25B4" : "Jump: \u25BE";
+                _toggleLabel.text = _open ? "Jump: ^" : "Jump: v";
             if (_open)
                 RebuildList();
         }
@@ -291,6 +297,8 @@ namespace MapAndMarkers
         {
             var go = new GameObject($"Hdr_{title}", typeof(RectTransform), typeof(TextMeshProUGUI), typeof(LayoutElement));
             go.transform.SetParent(_content, false);
+            var hrt = go.GetComponent<RectTransform>();
+            hrt.sizeDelta = new Vector2(198f, 18f);
             var tmp = go.GetComponent<TextMeshProUGUI>();
             if (_minimap?.m_biomeNameLarge != null)
                 tmp.font = _minimap.m_biomeNameLarge.font;
@@ -299,7 +307,8 @@ namespace MapAndMarkers
             tmp.fontStyle = FontStyles.Bold;
             tmp.color = new Color(0.92f, 0.78f, 0.42f, 1f);
             tmp.alignment = TextAlignmentOptions.MidlineLeft;
-            go.GetComponent<LayoutElement>().preferredHeight = 16f;
+            go.GetComponent<LayoutElement>().preferredHeight = 18f;
+            go.GetComponent<LayoutElement>().minHeight = 18f;
         }
 
         private void AddJumpButton(MapQuickJumpManager.JumpEntry entry, Color color)

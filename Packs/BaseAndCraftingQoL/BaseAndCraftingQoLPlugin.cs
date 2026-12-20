@@ -121,7 +121,7 @@ namespace BaseAndCraftingQoL
             FermenterTimerEnabled = Config.Bind("4_FermenterTimer", "Enabled", true, "Show remaining fermentation time on Fermenter hover text.");
             FermenterShowAsPercentage = Config.Bind("4_FermenterTimer", "ShowAsPercentage", false, "Show percentage instead of time remaining.");
 
-            SafeIdolUpgradeEnabled = Config.Bind("5_SafeIdolUpgrade", "Enabled", true, "At the Forge of Potential, failed idol upgrades only consume the idol.");
+            SafeIdolUpgradeEnabled = Config.Bind("5_SafeIdolUpgrade", "Enabled", false, "At the Forge of Potential, failed idol upgrades only consume the idol. Disabled by default.");
 
             FastTeleportEnabled = Config.Bind("7_FastTeleport", "Enabled", true, "Remove artificial 2s/8s portal teleport delays.");
             MinFadeDelay = Config.Bind("7_FastTeleport", "MinFadeDelay", 0.15f, "Initial delay (seconds) before moving to destination.");

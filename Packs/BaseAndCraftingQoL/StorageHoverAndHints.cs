@@ -189,49 +189,73 @@ namespace BaseAndCraftingQoL
             Sprite keySprite = null;
             Image.Type keyImgType = Image.Type.Sliced;
             float keyPpu = 1f;
-            Color keyBgColor = new Color(0.14f, 0.14f, 0.14f, 0.9f);
-            Vector2 keySize = new Vector2(36f, 36f);
+            Color keyBgColor = new Color(0.14f, 0.14f, 0.14f, 0.94f);
+            Vector2 keySize = new Vector2(30f, 28f);
             TMP_FontAsset keyFont = null, labelFont = null;
             Material keyMat = null, labelMat = null;
-            float keyFontSize = 18f, labelFontSize = 18f;
-            Color keyTextColor = new Color(1f, 0.85f, 0.35f, 1f);
-            Color labelColor = new Color(0.95f, 0.95f, 0.95f, 1f);
+            float keyFontSize = 16f, labelFontSize = 18f;
+            Color keyTextColor = new Color(0.98f, 0.98f, 0.98f, 1f);
+            Color labelColor = new Color(0.97f, 0.96f, 0.93f, 1f);
 
-            TextMeshProUGUI keyRef = hints.m_dodgeKey ?? hints.m_buildRotateKey ?? hints.m_buildMenuKey ?? hints.m_cycleSnapKey;
-            if (keyRef != null)
+            TextMeshProUGUI[] keyCandidates = new[]
             {
-                keyFont = keyRef.font;
-                keyMat = keyRef.fontSharedMaterial;
-                keyFontSize = keyRef.fontSize > 0f ? keyRef.fontSize : 18f;
-                keyTextColor = keyRef.color;
+                hints.m_dodgeKey,
+                hints.m_buildRotateKey,
+                hints.m_buildMenuKey,
+                hints.m_cycleSnapKey
+            };
 
-                Transform p = keyRef.transform.parent;
+            TextMeshProUGUI bestKeyRef = null;
+            Image bestKeyImg = null;
+            foreach (var cand in keyCandidates)
+            {
+                if (cand == null) continue;
+                if (bestKeyRef == null) bestKeyRef = cand;
+                Transform p = cand.transform.parent;
                 if (p != null)
                 {
                     Image bg = p.GetComponent<Image>();
-                    if (bg != null && bg.sprite != null)
-                    {
-                        keySprite = bg.sprite;
-                        keyImgType = bg.type;
-                        keyPpu = bg.pixelsPerUnitMultiplier;
-                        keyBgColor = bg.color;
-                    }
                     var prt = p.GetComponent<RectTransform>();
-                    if (prt != null && prt.rect.width >= 20f && prt.rect.height >= 20f)
-                        keySize = new Vector2(Mathf.Max(32f, prt.rect.width), Mathf.Max(32f, prt.rect.height));
-
-                    if (p.parent != null)
+                    if (bg != null && bg.sprite != null && prt != null)
                     {
-                        foreach (var tmp in p.parent.GetComponentsInChildren<TextMeshProUGUI>(true))
+                        bestKeyRef = cand;
+                        bestKeyImg = bg;
+                        if (prt.rect.height >= 20f && prt.rect.height <= 40f)
+                            break;
+                    }
+                }
+            }
+
+            if (bestKeyRef != null)
+            {
+                keyFont = bestKeyRef.font;
+                keyMat = bestKeyRef.fontSharedMaterial;
+                keyFontSize = bestKeyRef.fontSize > 0f ? Mathf.Clamp(bestKeyRef.fontSize, 13f, 18f) : 16f;
+                keyTextColor = bestKeyRef.color;
+
+                if (bestKeyImg != null)
+                {
+                    keySprite = bestKeyImg.sprite;
+                    keyImgType = bestKeyImg.type;
+                    keyPpu = bestKeyImg.pixelsPerUnitMultiplier;
+                    keyBgColor = new Color(0.14f, 0.14f, 0.14f, 0.94f);
+                }
+
+                // Always keep keycaps compact horizontal pills matching Valheim's Mouse-1 / Esc / Space hints.
+                keySize = new Vector2(30f, 28f);
+
+                Transform rowRoot = bestKeyRef.transform.parent?.parent;
+                if (rowRoot != null)
+                {
+                    foreach (var tmp in rowRoot.GetComponentsInChildren<TextMeshProUGUI>(true))
+                    {
+                        if (tmp != bestKeyRef && tmp.font != null)
                         {
-                            if (tmp != keyRef && tmp.font != null)
-                            {
-                                labelFont = tmp.font;
-                                labelMat = tmp.fontSharedMaterial;
-                                labelFontSize = tmp.fontSize > 0f ? tmp.fontSize : keyFontSize;
-                                labelColor = tmp.color;
-                                break;
-                            }
+                            labelFont = tmp.font;
+                            labelMat = tmp.fontSharedMaterial;
+                            labelFontSize = tmp.fontSize > 0f ? Mathf.Clamp(tmp.fontSize, 15f, 20f) : 18f;
+                            labelColor = tmp.color;
+                            break;
                         }
                     }
                 }
@@ -283,6 +307,9 @@ namespace BaseAndCraftingQoL
             }
             keyImg.color = keyBgColor;
             keyImg.raycastTarget = false;
+            var keyRim = keyGo.AddComponent<Outline>();
+            keyRim.effectColor = new Color(0.68f, 0.68f, 0.68f, 0.78f);
+            keyRim.effectDistance = new Vector2(1f, -1f);
 
             _keyLayout = keyGo.GetComponent<LayoutElement>();
             _keyLayout.minWidth = keySize.x;
@@ -377,9 +404,11 @@ namespace BaseAndCraftingQoL
                 _keyText.text = keyLabel;
             if (_keyLayout != null)
             {
-                float width = keyLabel.Length >= 3 ? 56f : (keyLabel.Length == 2 ? 44f : 36f);
+                float width = keyLabel.Length >= 3 ? 54f : (keyLabel.Length == 2 ? 40f : 30f);
                 _keyLayout.minWidth = width;
                 _keyLayout.preferredWidth = width;
+                _keyLayout.minHeight = 28f;
+                _keyLayout.preferredHeight = 28f;
             }
             if (_labelText != null)
                 _labelText.text = on ? "Contents: ON" : "Contents: OFF";

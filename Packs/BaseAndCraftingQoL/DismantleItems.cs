@@ -19,6 +19,8 @@ namespace BaseAndCraftingQoL
         private static Button _tabDismantle;
         private static InventoryGui _ownerGui;
         private static bool _inDismantleTab;
+        private static float _tabLeftEdge;
+        private static float _tabTotalWidth;
         private static readonly FieldInfo AvailableRecipesField = AccessTools.Field(typeof(InventoryGui), "m_availableRecipes");
         private static readonly FieldInfo SelectedRecipeField = AccessTools.Field(typeof(InventoryGui), "m_selectedRecipe");
         private static readonly FieldInfo RecipeListBaseSizeField = AccessTools.Field(typeof(InventoryGui), "m_recipeListBaseSize");
@@ -67,22 +69,17 @@ namespace BaseAndCraftingQoL
             if (craftRt == null || upgRt == null || parent == null)
                 return;
 
-            // Compute total horizontal span covered by Craft + Upgrade tabs so 3 tabs fit identically.
+            // Compute total horizontal span covered by Craft + Upgrade tabs so tabs fill cleanly.
             float leftEdge = Mathf.Min(craftRt.anchoredPosition.x - craftRt.rect.width * craftRt.pivot.x,
                                        upgRt.anchoredPosition.x - upgRt.rect.width * upgRt.pivot.x);
             float rightEdge = Mathf.Max(craftRt.anchoredPosition.x + craftRt.rect.width * (1f - craftRt.pivot.x),
                                         upgRt.anchoredPosition.x + upgRt.rect.width * (1f - upgRt.pivot.x));
-            float totalWidth = Mathf.Max(120f, rightEdge - leftEdge);
-            float gap = 4f;
-            float tabWidth = (totalWidth - gap * 2f) / 3f;
-
-            SetTabRect(craftRt, leftEdge + tabWidth * craftRt.pivot.x, tabWidth);
-            SetTabRect(upgRt, leftEdge + tabWidth + gap + tabWidth * upgRt.pivot.x, tabWidth);
+            _tabLeftEdge = leftEdge;
+            _tabTotalWidth = Mathf.Max(180f, rightEdge - leftEdge);
 
             GameObject clone = UnityEngine.Object.Instantiate(gui.m_tabUpgrade.gameObject, parent, false);
             clone.name = "Dismantle";
-            RectTransform disRt = clone.GetComponent<RectTransform>();
-            SetTabRect(disRt, leftEdge + (tabWidth + gap) * 2f + tabWidth * disRt.pivot.x, tabWidth);
+            clone.SetActive(true);
 
             _tabDismantle = clone.GetComponent<Button>();
             _tabDismantle.onClick = new Button.ButtonClickedEvent();
@@ -96,17 +93,56 @@ namespace BaseAndCraftingQoL
                 Localize loc = label.GetComponent<Localize>();
                 if (loc != null)
                     UnityEngine.Object.Destroy(loc);
-                label.text = "Dismantle";
+                label.text = "DISMANTLE";
+                label.margin = new Vector4(4f, 0f, 4f, 0f);
                 label.enableAutoSizing = true;
-                label.fontSizeMin = 9f;
-                label.fontSizeMax = 15f;
+                label.fontSizeMin = 8f;
+                label.fontSizeMax = 13f;
+                label.textWrappingMode = TextWrappingModes.NoWrap;
+                label.overflowMode = TextOverflowModes.Truncate;
             }
 
             // Enable auto-sizing gently on sibling tab labels so 3-tab width never truncates.
             TMP_Text craftLbl = gui.m_tabCraft.GetComponentInChildren<TMP_Text>(true);
-            if (craftLbl != null) { craftLbl.enableAutoSizing = true; craftLbl.fontSizeMin = 9f; craftLbl.fontSizeMax = 15f; }
+            if (craftLbl != null) { craftLbl.margin = new Vector4(4f, 0f, 4f, 0f); craftLbl.enableAutoSizing = true; craftLbl.fontSizeMin = 8f; craftLbl.fontSizeMax = 13f; }
             TMP_Text upgLbl = gui.m_tabUpgrade.GetComponentInChildren<TMP_Text>(true);
-            if (upgLbl != null) { upgLbl.enableAutoSizing = true; upgLbl.fontSizeMin = 9f; upgLbl.fontSizeMax = 15f; }
+            if (upgLbl != null) { upgLbl.margin = new Vector4(4f, 0f, 4f, 0f); upgLbl.enableAutoSizing = true; upgLbl.fontSizeMin = 8f; upgLbl.fontSizeMax = 13f; }
+
+            ReflowTabs(gui);
+        }
+
+        public static void ReflowTabs(InventoryGui gui)
+        {
+            if (gui == null || _tabDismantle == null || gui.m_tabCraft == null || gui.m_tabUpgrade == null)
+                return;
+            if (!BaseAndCraftingQoLPlugin.DismantleItemsEnabled.Value)
+            {
+                _tabDismantle.gameObject.SetActive(false);
+                return;
+            }
+
+            _tabDismantle.gameObject.SetActive(true);
+            RectTransform craftRt = gui.m_tabCraft.GetComponent<RectTransform>();
+            RectTransform upgRt = gui.m_tabUpgrade.GetComponent<RectTransform>();
+            RectTransform disRt = _tabDismantle.GetComponent<RectTransform>();
+            if (craftRt == null || upgRt == null || disRt == null)
+                return;
+
+            float gap = 0f;
+            if (gui.m_tabUpgrade.gameObject.activeSelf)
+            {
+                float tabWidth = (_tabTotalWidth - gap * 2f) / 3f;
+                SetTabRect(craftRt, _tabLeftEdge + tabWidth * craftRt.pivot.x, tabWidth);
+                SetTabRect(upgRt, _tabLeftEdge + tabWidth + gap + tabWidth * upgRt.pivot.x, tabWidth);
+                SetTabRect(disRt, _tabLeftEdge + (tabWidth + gap) * 2f + tabWidth * disRt.pivot.x, tabWidth);
+            }
+            else
+            {
+                // Hand-crafting hides Upgrade; span Craft + Dismantle cleanly with zero gap.
+                float tabWidth = (_tabTotalWidth - gap) / 2f;
+                SetTabRect(craftRt, _tabLeftEdge + tabWidth * craftRt.pivot.x, tabWidth);
+                SetTabRect(disRt, _tabLeftEdge + tabWidth + gap + tabWidth * disRt.pivot.x, tabWidth);
+            }
         }
 
         private static void SetTabRect(RectTransform rt, float anchoredX, float width)
@@ -124,11 +160,15 @@ namespace BaseAndCraftingQoL
             if (gui == null || !BaseAndCraftingQoLPlugin.DismantleItemsEnabled.Value)
                 return;
 
+            EnsureTab(gui);
             _inDismantleTab = true;
             gui.m_tabCraft.interactable = true;
             gui.m_tabUpgrade.interactable = true;
             if (_tabDismantle != null)
+            {
+                _tabDismantle.gameObject.SetActive(true);
                 _tabDismantle.interactable = false;
+            }
 
             UpdateCraftingPanelMethod?.Invoke(gui, new object[] { false });
         }
@@ -506,6 +546,15 @@ namespace BaseAndCraftingQoL
         private static void Postfix(InventoryGui __instance)
         {
             DismantleItemsManager.DeactivateDismantleTab(__instance);
+        }
+    }
+
+    [HarmonyPatch(typeof(InventoryGui), "UpdateCraftingPanel")]
+    internal static class DismantleUpdateCraftingPanelPatch
+    {
+        private static void Postfix(InventoryGui __instance)
+        {
+            DismantleItemsManager.ReflowTabs(__instance);
         }
     }
 

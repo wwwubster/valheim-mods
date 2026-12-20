@@ -1,7 +1,9 @@
 # Changelog
 
 ## 1.0.28
-- Added **Dismantle Items** (`15_DismantleItems`, disabled by default): adds a 3rd **`Dismantle`** tab to crafting station menus (and hand crafting) to break down unequipped items at their crafting/repair station and refund crafting + upgrade materials (`RefundRatio = 1.0` default). Drops overflow cleanly on the ground if inventory is full.
+- Added **Dismantle Items** (`15_DismantleItems`, disabled by default): adds a **`DISMANTLE`** tab to crafting station menus (3 tabs) and hand crafting (2 tabs, zero gap) to break down unequipped items at their crafting/repair station and refund crafting + upgrade materials (`RefundRatio = 1.0` default). Drops overflow cleanly on the ground if inventory is full.
+- Disabled **Safe Idol Upgrade** (`5_SafeIdolUpgrade`) by default.
+- Refined bottom-right `[H] Contents: ON/OFF` KeyHints keycap pill to Valheim's compact dark charcoal rimmed style (`30x28 px`, solid white text).
 
 ## 1.0.27
 - **Native default Valheim `KeyHints` visual style**: bottom-right storage hover `[H] Contents: ON/OFF` tooltip now uses Valheim's exact built-in keycap sprite, colors, font, and material (no custom borders or scrims).
