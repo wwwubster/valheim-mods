@@ -538,6 +538,58 @@ namespace BaseAndCraftingQoL
                 __instance.m_maxFuel = __state;
             return __exception;
         }
+
+        // Also allow overfilling fuel on all Fireplaces (campfires, hearths, bonfires, torches, braziers, hot tubs).
+        [HarmonyPatch(typeof(Fireplace), nameof(Fireplace.Interact))]
+        [HarmonyPrefix]
+        private static void FireplaceFuelPrefix(Fireplace __instance, bool hold, out float __state)
+        {
+            __state = -1f;
+            if (hold ||
+                !BaseAndCraftingQoLPlugin.SmelterOverfillEnabled.Value ||
+                !BaseAndCraftingQoLPlugin.AllowOverfillFuel.Value ||
+                __instance == null ||
+                __instance.m_maxFuel <= 0f)
+            {
+                return;
+            }
+            __state = __instance.m_maxFuel;
+            __instance.m_maxFuel = Math.Max(__state, 99999f);
+        }
+
+        [HarmonyPatch(typeof(Fireplace), nameof(Fireplace.Interact))]
+        [HarmonyFinalizer]
+        private static Exception FireplaceFuelFinalizer(Fireplace __instance, float __state, Exception __exception)
+        {
+            if (__instance != null && __state >= 0f)
+                __instance.m_maxFuel = __state;
+            return __exception;
+        }
+
+        [HarmonyPatch(typeof(Fireplace), nameof(Fireplace.UseItem))]
+        [HarmonyPrefix]
+        private static void FireplaceUseItemPrefix(Fireplace __instance, out float __state)
+        {
+            __state = -1f;
+            if (!BaseAndCraftingQoLPlugin.SmelterOverfillEnabled.Value ||
+                !BaseAndCraftingQoLPlugin.AllowOverfillFuel.Value ||
+                __instance == null ||
+                __instance.m_maxFuel <= 0f)
+            {
+                return;
+            }
+            __state = __instance.m_maxFuel;
+            __instance.m_maxFuel = Math.Max(__state, 99999f);
+        }
+
+        [HarmonyPatch(typeof(Fireplace), nameof(Fireplace.UseItem))]
+        [HarmonyFinalizer]
+        private static Exception FireplaceUseItemFinalizer(Fireplace __instance, float __state, Exception __exception)
+        {
+            if (__instance != null && __state >= 0f)
+                __instance.m_maxFuel = __state;
+            return __exception;
+        }
     }
     #endregion
 
@@ -1042,12 +1094,12 @@ namespace BaseAndCraftingQoL
 
         [HarmonyPatch(typeof(Bed), nameof(Bed.Interact))]
         [HarmonyPrefix]
-        private static bool InteractPrefix(Bed __instance, Humanoid user, bool repeat, ref bool __result)
+        private static bool InteractPrefix(Bed __instance, Humanoid human, bool repeat, ref bool __result)
         {
             if (!BaseAndCraftingQoLPlugin.DoubleDragonBedEnabled.Value || repeat || !IsDragonBed(__instance))
                 return true;
 
-            Player player = user as Player;
+            Player player = human as Player;
             if (player == null)
                 return true;
 

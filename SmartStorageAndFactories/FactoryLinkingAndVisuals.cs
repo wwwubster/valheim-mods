@@ -226,6 +226,8 @@ namespace SmartStorageAndFactories
             CleanupVisuals();
             if (!string.IsNullOrEmpty(message))
                 player?.Message(MessageHud.MessageType.Center, message);
+            else if (MessageHud.instance != null)
+                MessageHud.instance.ShowMessage(MessageHud.MessageType.Center, string.Empty);
         }
 
         public static LinkModeKind CurrentLinkMode => _linkMode;
@@ -526,6 +528,101 @@ namespace SmartStorageAndFactories
             return false;
         }
 
+        private static ZDOID _cachedCountChestId;
+        private static int _cachedFactoryLinkCount;
+        private static float _cachedFactoryLinkTime = -10f;
+
+        public static int CountFactoryLinksForChest(Container chest)
+        {
+            if (chest == null || chest.m_nview == null || !chest.m_nview.IsValid() || ZNetScene.instance == null)
+                return 0;
+            ZDOID chestId = chest.m_nview.GetZDO().m_uid;
+            if (chestId == _cachedCountChestId && Time.unscaledTime - _cachedFactoryLinkTime < 0.5f)
+                return _cachedFactoryLinkCount;
+
+            int count = 0;
+            var views = UnityEngine.Object.FindObjectsByType<ZNetView>(FindObjectsSortMode.None);
+            string token = $"{chestId.UserID}:{chestId.ID}";
+            for (int i = 0; i < views.Length; i++)
+            {
+                ZNetView nv = views[i];
+                if (nv == null || !nv.IsValid()) continue;
+                ZDO zdo = nv.GetZDO();
+                string linkIn = zdo.GetString(LinkInKey, string.Empty);
+                string linkOut = zdo.GetString(LinkOutKey, string.Empty);
+                if ((!string.IsNullOrEmpty(linkIn) && linkIn.Contains(token)) ||
+                    (!string.IsNullOrEmpty(linkOut) && linkOut.Contains(token)))
+                {
+                    count++;
+                }
+            }
+            _cachedCountChestId = chestId;
+            _cachedFactoryLinkCount = count;
+            _cachedFactoryLinkTime = Time.unscaledTime;
+            return count;
+        }
+
+        public static bool UnlinkAllFromChest(Container chest, Player player)
+        {
+            if (chest == null || chest.m_nview == null || !chest.m_nview.IsValid())
+                return false;
+
+            ZDOID chestId = chest.m_nview.GetZDO().m_uid;
+            int factoryRemoved = 0;
+            int animalRemoved = 0;
+
+            var animals = GetLinkedAnimalTypes(chest);
+            if (animals.Count > 0 && ContainerAccess.TryClaimWriteAccess(chest.m_nview))
+            {
+                animalRemoved = animals.Count;
+                chest.m_nview.GetZDO().Set(AnimalTypesKey, string.Empty);
+            }
+
+            var views = UnityEngine.Object.FindObjectsByType<ZNetView>(FindObjectsSortMode.None);
+            for (int i = 0; i < views.Length; i++)
+            {
+                ZNetView nv = views[i];
+                if (nv == null || !nv.IsValid()) continue;
+                bool touched = false;
+                if (RemoveChestIdFromKey(nv, chestId, true)) touched = true;
+                if (RemoveChestIdFromKey(nv, chestId, false)) touched = true;
+                if (touched)
+                {
+                    factoryRemoved++;
+                    if (_lastVisualFactory == nv)
+                        RefreshVisualsNow(nv);
+                }
+            }
+
+            if (factoryRemoved == 0 && animalRemoved == 0)
+            {
+                player?.Message(MessageHud.MessageType.Center, "Chest has no links");
+                return false;
+            }
+
+            var parts = new List<string>(2);
+            if (factoryRemoved > 0) parts.Add($"{factoryRemoved} factor{(factoryRemoved == 1 ? "y" : "ies")}");
+            if (animalRemoved > 0) parts.Add($"{animalRemoved} animal type{(animalRemoved == 1 ? "" : "s")}");
+            player?.Message(MessageHud.MessageType.Center, $"Unlinked chest from {string.Join(" & ", parts)}");
+            return true;
+        }
+
+        private static bool RemoveChestIdFromKey(ZNetView factoryNView, ZDOID chestId, bool input)
+        {
+            var ids = GetLinkedIds(factoryNView, input);
+            if (ids.Count == 0) return false;
+            int before = ids.Count;
+            ids.RemoveAll(id => id == chestId);
+            if (ids.Count == before) return false;
+            if (!ContainerAccess.TryClaimWriteAccess(factoryNView)) return false;
+
+            var serialized = new List<string>(ids.Count);
+            for (int i = 0; i < ids.Count; i++)
+                serialized.Add($"{ids[i].UserID}:{ids[i].ID}");
+            factoryNView.GetZDO().Set(input ? LinkInKey : LinkOutKey, string.Join(",", serialized));
+            return true;
+        }
+
         public static bool ToggleAnimalTypeLink(Container chest, Character animal, Player player)
         {
             if (chest == null || chest.m_nview == null || !chest.m_nview.IsValid() || animal == null)
@@ -631,6 +728,12 @@ namespace SmartStorageAndFactories
                     HandleLinkKey(player, hover, hoverFactory, LinkModeKind.Output);
                 else if (hoverFactory != null && Input.GetKeyDown(SmartStoragePlugin.ToggleAutoOutputKey.Value))
                     ToggleAutoOutput(hoverFactory, player);
+                else if (hover != null && Input.GetKeyDown(SmartStoragePlugin.UnlinkChestKey.Value))
+                {
+                    Container hoverChest = hover.GetComponentInParent<Container>();
+                    if (hoverChest != null)
+                        UnlinkAllFromChest(hoverChest, player);
+                }
                 else if (IsLinking && _quickSequenceMode && _linkMode == LinkModeKind.Output && _pendingInputChest != null && hover != null && ZInput.GetButtonDown("Use"))
                 {
                     Character hoverChar = hover.GetComponentInParent<Character>();
@@ -689,6 +792,8 @@ namespace SmartStorageAndFactories
             CleanupVisuals();
             if (!string.IsNullOrEmpty(message))
                 player?.Message(MessageHud.MessageType.Center, message);
+            else if (MessageHud.instance != null)
+                MessageHud.instance.ShowMessage(MessageHud.MessageType.Center, string.Empty);
         }
 
         public static bool TryHandleChestInteractInLinkMode(Container chest, Humanoid user)
@@ -1188,8 +1293,17 @@ namespace SmartStorageAndFactories
                     return;
 
                 var types = FactoryLinkingManager.GetLinkedAnimalTypes(__instance);
+                int factoryCount = FactoryLinkingManager.CountFactoryLinksForChest(__instance);
                 if (types.Count > 0)
                     __result += $"\n<color=#4CC9F0>Feed: {string.Join(", ", types)}</color>";
+                if (factoryCount > 0 || types.Count > 0)
+                {
+                    string unlinkKey = SmartStoragePlugin.UnlinkChestKey.Value.ToString().ToUpperInvariant();
+                    string label = factoryCount > 0
+                        ? $"Linked: {factoryCount} factor{(factoryCount == 1 ? "y" : "ies")}"
+                        : "Linked";
+                    __result += $"\n<color=#FFB703>{label}</color>  [<color=#FF7B7B>{unlinkKey}</color>] Unlink";
+                }
             }
         }
     }

@@ -4,6 +4,7 @@ using System.Reflection;
 using HarmonyLib;
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace BaseAndCraftingQoL
 {
@@ -97,7 +98,7 @@ namespace BaseAndCraftingQoL
             int take = Math.Min(maxItems, sorted.Count);
             var parts = new List<string>(take);
             for (int i = 0; i < take; i++)
-                parts.Add($"{sorted[i].Key} {sorted[i].Value}");
+                parts.Add($"{sorted[i].Key.Replace(' ', '\u00A0')}\u00A0{sorted[i].Value}");
 
             string line = string.Join(" \u2022 ", parts);
             int more = sorted.Count - take;
@@ -140,34 +141,13 @@ namespace BaseAndCraftingQoL
     internal static class StorageKeyHintsPatches
     {
         private static GameObject _panel;
+        private static LayoutElement _keyLayout;
         private static TextMeshProUGUI _keyText;
         private static TextMeshProUGUI _labelText;
         private static KeyHints _owner;
-        private static bool _initFailed;
+        private static TMP_FontAsset _cachedFont;
         private static readonly FieldInfo KeyHintsEnabledField = AccessTools.Field(typeof(KeyHints), "m_keyHintsEnabled");
         private static readonly MethodInfo DisableAllExceptMethod = AccessTools.Method(typeof(KeyHints), "DisableAllExcept", new[] { typeof(GameObject) });
-
-        private static Transform FindDirectChildOf(Transform target, Transform parent)
-        {
-            Transform cur = target;
-            while (cur != null && cur.parent != parent)
-                cur = cur.parent;
-            return cur;
-        }
-
-        private static string GetRelativePath(Transform root, Transform target)
-        {
-            if (root == null || target == null || root == target)
-                return string.Empty;
-            string path = target.name;
-            Transform cur = target.parent;
-            while (cur != null && cur != root)
-            {
-                path = cur.name + "/" + path;
-                cur = cur.parent;
-            }
-            return cur == root ? path : string.Empty;
-        }
 
         private static string FormatKey(KeyCode key)
         {
@@ -184,79 +164,128 @@ namespace BaseAndCraftingQoL
             }
         }
 
+        private static TMP_FontAsset ResolveFont(KeyHints hints)
+        {
+            if (_cachedFont != null) return _cachedFont;
+            if (hints != null)
+            {
+                var allFonts = Resources.FindObjectsOfTypeAll<TMP_FontAsset>();
+                for (int i = 0; i < allFonts.Length; i++)
+                {
+                    if (allFonts[i] != null && allFonts[i].name.IndexOf("AveriaSerifLibre", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        _cachedFont = allFonts[i];
+                        return _cachedFont;
+                    }
+                }
+                var any = hints.GetComponentInChildren<TextMeshProUGUI>(true);
+                if (any != null && any.font != null)
+                {
+                    _cachedFont = any.font;
+                    return _cachedFont;
+                }
+            }
+            return TMP_Settings.defaultFontAsset;
+        }
+
         private static bool EnsurePanel(KeyHints hints)
         {
             if (_owner != hints)
             {
                 DestroyPanel();
                 _owner = hints;
-                _initFailed = false;
             }
             if (_panel != null)
                 return true;
-            if (_initFailed || hints == null)
+            if (hints == null)
                 return false;
 
-            GameObject templateGroup = hints.m_buildHints != null ? hints.m_buildHints : hints.m_combatHints;
-            if (templateGroup == null)
-            {
-                _initFailed = true;
-                return false;
-            }
+            TMP_FontAsset font = ResolveFont(hints);
 
-            Transform rowTemplate = null;
-            TextMeshProUGUI keyRef = null;
-            TextMeshProUGUI[] candidates = { hints.m_buildRotateKey, hints.m_buildMenuKey, hints.m_cycleSnapKey, hints.m_dodgeKey };
-            for (int i = 0; i < candidates.Length; i++)
-            {
-                if (candidates[i] == null) continue;
-                Transform c = FindDirectChildOf(candidates[i].transform, templateGroup.transform);
-                if (c != null)
-                {
-                    rowTemplate = c;
-                    keyRef = candidates[i];
-                    break;
-                }
-            }
+            _panel = new GameObject("BCQ_StorageHints", typeof(RectTransform), typeof(Image), typeof(HorizontalLayoutGroup), typeof(ContentSizeFitter));
+            _panel.transform.SetParent(hints.transform, false);
 
-            if (rowTemplate == null || keyRef == null)
-            {
-                _initFailed = true;
-                return false;
-            }
+            var rt = _panel.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(1f, 0f);
+            rt.anchorMax = new Vector2(1f, 0f);
+            rt.pivot = new Vector2(1f, 0f);
+            rt.anchoredPosition = new Vector2(-28f, 24f);
 
-            _panel = UnityEngine.Object.Instantiate(templateGroup, hints.transform);
-            _panel.name = "BCQ_StorageHints";
+            var scrim = _panel.GetComponent<Image>();
+            scrim.color = new Color(0.05f, 0.05f, 0.06f, 0.62f);
+            scrim.raycastTarget = false;
+
+            var hlg = _panel.GetComponent<HorizontalLayoutGroup>();
+            hlg.childAlignment = TextAnchor.MiddleRight;
+            hlg.spacing = 10f;
+            hlg.padding = new RectOffset(12, 2, 2, 2);
+            hlg.childControlWidth = true;
+            hlg.childControlHeight = true;
+            hlg.childForceExpandWidth = false;
+            hlg.childForceExpandHeight = false;
+
+            var fitter = _panel.GetComponent<ContentSizeFitter>();
+            fitter.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+            fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+            var labelGo = new GameObject("Label", typeof(RectTransform), typeof(TextMeshProUGUI), typeof(LayoutElement));
+            labelGo.transform.SetParent(_panel.transform, false);
+            _labelText = labelGo.GetComponent<TextMeshProUGUI>();
+            if (font != null) _labelText.font = font;
+            _labelText.fontSize = 18f;
+            _labelText.fontStyle = FontStyles.Bold;
+            _labelText.color = new Color(0.96f, 0.94f, 0.88f, 1f);
+            _labelText.alignment = TextAlignmentOptions.MidlineRight;
+            _labelText.textWrappingMode = TextWrappingModes.NoWrap;
+            _labelText.overflowMode = TextOverflowModes.Overflow;
+            _labelText.richText = true;
+            _labelText.outlineWidth = 0.2f;
+            _labelText.outlineColor = new Color32(0, 0, 0, 245);
+            labelGo.GetComponent<LayoutElement>().preferredHeight = 34f;
+
+            var keyGo = new GameObject("KeyCap", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
+            keyGo.transform.SetParent(_panel.transform, false);
+            var keyBorder = keyGo.GetComponent<Image>();
+            keyBorder.color = new Color(0.84f, 0.70f, 0.42f, 0.98f);
+            keyBorder.raycastTarget = false;
+
+            _keyLayout = keyGo.GetComponent<LayoutElement>();
+            _keyLayout.minWidth = 36f;
+            _keyLayout.preferredWidth = 36f;
+            _keyLayout.minHeight = 34f;
+            _keyLayout.preferredHeight = 34f;
+
+            var innerGo = new GameObject("Inner", typeof(RectTransform), typeof(Image));
+            innerGo.transform.SetParent(keyGo.transform, false);
+            var irt = innerGo.GetComponent<RectTransform>();
+            irt.anchorMin = Vector2.zero;
+            irt.anchorMax = Vector2.one;
+            irt.offsetMin = new Vector2(2f, 2f);
+            irt.offsetMax = new Vector2(-2f, -2f);
+            var innerBg = innerGo.GetComponent<Image>();
+            innerBg.color = new Color(0.08f, 0.08f, 0.09f, 0.94f);
+            innerBg.raycastTarget = false;
+
+            var keyTextGo = new GameObject("KeyText", typeof(RectTransform), typeof(TextMeshProUGUI));
+            keyTextGo.transform.SetParent(innerGo.transform, false);
+            var krt = keyTextGo.GetComponent<RectTransform>();
+            krt.anchorMin = Vector2.zero;
+            krt.anchorMax = Vector2.one;
+            krt.offsetMin = new Vector2(2f, 0f);
+            krt.offsetMax = new Vector2(-2f, 0f);
+
+            _keyText = keyTextGo.GetComponent<TextMeshProUGUI>();
+            if (font != null) _keyText.font = font;
+            _keyText.fontSize = 18f;
+            _keyText.fontStyle = FontStyles.Bold;
+            _keyText.color = Color.white;
+            _keyText.alignment = TextAlignmentOptions.Center;
+            _keyText.textWrappingMode = TextWrappingModes.NoWrap;
+            _keyText.overflowMode = TextOverflowModes.Overflow;
+            _keyText.outlineWidth = 0.2f;
+            _keyText.outlineColor = new Color32(0, 0, 0, 245);
+
             _panel.SetActive(false);
-
-            int idx = rowTemplate.GetSiblingIndex();
-            Transform clonedRow = idx < _panel.transform.childCount ? _panel.transform.GetChild(idx) : _panel.transform.GetChild(0);
-            string keyPath = GetRelativePath(rowTemplate, keyRef.transform);
-
-            GameObject cleanRow = UnityEngine.Object.Instantiate(clonedRow.gameObject);
-            cleanRow.SetActive(false);
-            for (int i = _panel.transform.childCount - 1; i >= 0; i--)
-                UnityEngine.Object.DestroyImmediate(_panel.transform.GetChild(i).gameObject);
-
-            GameObject rowGo = UnityEngine.Object.Instantiate(cleanRow, _panel.transform);
-            rowGo.name = "BCQ_StorageHintRow";
-            rowGo.SetActive(true);
-            UnityEngine.Object.DestroyImmediate(cleanRow);
-
-            Transform keyTf = !string.IsNullOrEmpty(keyPath) ? rowGo.transform.Find(keyPath) : null;
-            _keyText = keyTf != null ? keyTf.GetComponent<TextMeshProUGUI>() : null;
-            _labelText = null;
-            var allTmps = rowGo.GetComponentsInChildren<TextMeshProUGUI>(true);
-            for (int i = 0; i < allTmps.Length; i++)
-            {
-                allTmps[i].richText = true;
-                if (_keyText == null) _keyText = allTmps[i];
-                else if (allTmps[i] != _keyText && _labelText == null) _labelText = allTmps[i];
-            }
-
-            foreach (var loc in rowGo.GetComponentsInChildren<Localize>(true))
-                UnityEngine.Object.Destroy(loc);
-
             return true;
         }
 
@@ -271,6 +300,7 @@ namespace BaseAndCraftingQoL
             if (_panel != null)
                 UnityEngine.Object.Destroy(_panel);
             _panel = null;
+            _keyLayout = null;
             _keyText = null;
             _labelText = null;
             _owner = null;
@@ -303,6 +333,14 @@ namespace BaseAndCraftingQoL
                 return;
             }
 
+            // Do not fight SmartStorageAndFactories' active Link-mode KeyHints if it is showing!
+            Transform ssfHints = __instance.transform.Find("SSF_FactoryHints");
+            if (ssfHints != null && ssfHints.gameObject.activeSelf)
+            {
+                Hide();
+                return;
+            }
+
             if (StorageHoverPatches.GetHoveredContainer(player) == null)
             {
                 Hide();
@@ -313,14 +351,21 @@ namespace BaseAndCraftingQoL
                 return;
 
             bool on = BaseAndCraftingQoLPlugin.ShowContainerHoverContents.Value;
+            string keyLabel = FormatKey(BaseAndCraftingQoLPlugin.ToggleStorageHoverKey.Value);
             if (_keyText != null)
             {
-                _keyText.text = FormatKey(BaseAndCraftingQoLPlugin.ToggleStorageHoverKey.Value);
+                _keyText.text = keyLabel;
                 _keyText.color = new Color(0.95f, 0.85f, 0.55f);
+            }
+            if (_keyLayout != null)
+            {
+                float width = keyLabel.Length >= 3 ? 58f : (keyLabel.Length == 2 ? 44f : 34f);
+                _keyLayout.minWidth = width;
+                _keyLayout.preferredWidth = width;
             }
             if (_labelText != null)
             {
-                string state = on ? "<color=#90EE90>ON</color>" : "<color=#FF6B6B>OFF</color>";
+                string state = on ? "<color=#FFD466>ON</color>" : "<color=#FF7B7B>OFF</color>";
                 _labelText.text = $"Contents: {state}";
             }
 

@@ -26,6 +26,7 @@ namespace SmartStorageAndFactories
         internal static ConfigEntry<KeyCode> LinkInputKey;
         internal static ConfigEntry<KeyCode> LinkOutputKey;
         internal static ConfigEntry<KeyCode> ToggleAutoOutputKey;
+        internal static ConfigEntry<KeyCode> UnlinkChestKey;
         internal static ConfigEntry<bool> ShowToolbarButtonLabels;
 
         // 3. Factory Automation
@@ -74,6 +75,8 @@ namespace SmartStorageAndFactories
                 "Press while looking at a factory to link/unlink Output chests.");
             ToggleAutoOutputKey = Config.Bind("2_Hotkeys", "ToggleAutoOutputKey", KeyCode.U,
                 "Press while looking at a factory to toggle Auto-Output ON/OFF for that factory.");
+            UnlinkChestKey = Config.Bind("2_Hotkeys", "UnlinkChestKey", KeyCode.X,
+                "Press while looking at a linked chest to unlink it from all factories and animal types.");
             ShowToolbarButtonLabels = Config.Bind("2_Hotkeys", "ShowToolbarButtonLabels", true,
                 "Show short text labels under the inventory toolbar icon buttons (Stock, Restock, Lock, Target, Link).");
 

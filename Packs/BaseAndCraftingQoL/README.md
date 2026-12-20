@@ -6,7 +6,7 @@
 
 - **Base Frametime Optimizer**: Zero-visual-loss base light shadow budget, flicker culling, `WearNTear` stagger, off-screen particle culling, and `ZNetScene` streaming limits (full vanilla smoke preserved).
 - **Dismantle Vehicles**: Dismantle boats and carts anywhere using the normal Hammer dismantle binding (flatscreen & VR) and collect parts into your inventory.
-- **Smelter Overfill**: Force more than 20 items/fuel into smelters, kilns, blast furnaces, and stone ovens.
+- **Smelter Overfill**: Force more than 20 items/fuel into smelters, kilns, blast furnaces, windmills, spinning wheels, eitr refineries, stone ovens, and all fireplaces/torches/braziers/hot tubs.
 - **Fermenter Timer**: Remaining time (or percentage) on Fermenter hover text.
 - **Safe Idol Upgrade**: At the Forge of Potential, failed idol upgrades only consume the idol.
 - **Fast Teleport**: Removes artificial 2s fade delay and 8s distant-teleport minimum wait.

@@ -10,6 +10,7 @@
 - **Fixed linking chests to Stone Oven wood/fuel input**: added missing Harmony patch on `CookingStation.OnAddFuelSwitch` (previously only `OnAddFoodSwitch` was patched).
 - **Hardened Oven/CookingStation auto-pull** (`FindCookable`): falls back to `conv.m_from.gameObject.name` when a chest item's `m_dropPrefab` is null, so `BreadDough` and other cookable items always pull when an Output chest is linked and has space.
 - **Hardened all factory input lookups**: applied the same `conv.m_from.gameObject.name` fallback when `m_dropPrefab` is null in `SmelterUpdatePatch` (Smelter, Blast Furnace, Charcoal Kiln, Windmill, Spinning Wheel, Eitr Refinery) and `FermenterUpdatePatch` (all mead bases).
+- **Clear chest unlink**: hovering any linked chest now shows its link count and **`[X] Unlink`** (`2_Hotkeys.UnlinkChestKey`); pressing **`X`** immediately unlinks that chest from all factories and animal types.
 - Moved **storage hover contents preview** out to **`BaseAndCraftingQoL 1.0.26`** (with a toggleable hotkey & bottom-right `KeyHints` tooltip).
 - Moved **Repair All** out of `SmartStorageAndFactories` into **`BaseAndCraftingQoL 1.0.26`** (with the new optional `AutoRepairOnStationOpen` setting).
 

@@ -1098,19 +1098,13 @@ namespace GameplayAndCombatQoL
         private static readonly FieldInfo QueuedDodgeTimerField = AccessTools.Field(typeof(Player), "m_queuedDodgeTimer");
         private static readonly FieldInfo QueuedDodgeDirField = AccessTools.Field(typeof(Player), "m_queuedDodgeDir");
         private static readonly FieldInfo MaxAirAltitudeField = AccessTools.Field(typeof(Character), "m_maxAirAltitude");
-        private static readonly FieldInfo GroundRayMaskField = AccessTools.Field(typeof(Character), "m_groundRayMask");
         private static bool _forceGroundedForDodge;
         private static int _groundMask;
 
         private static int GetGroundMask()
         {
             if (_groundMask == 0)
-            {
-                if (GroundRayMaskField != null)
-                    _groundMask = (int)GroundRayMaskField.GetValue(null);
-                if (_groundMask == 0)
-                    _groundMask = LayerMask.GetMask("Default", "static_solid", "Default_small", "piece", "terrain", "vehicle");
-            }
+                _groundMask = LayerMask.GetMask("Default", "static_solid", "Default_small", "piece", "terrain", "vehicle");
             return _groundMask;
         }
 

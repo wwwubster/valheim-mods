@@ -6,22 +6,25 @@ using UnityEngine.UI;
 namespace SmartStorageAndFactories
 {
     /// <summary>
-    /// Displays native Valheim bottom-right KeyHints (with the big key-cap icon)
-    /// when hovering a factory or actively linking Input/Output chests.
+    /// Displays a clean, standalone, native-styled Valheim bottom-right KeyHints stack
+    /// (with big bordered key-cap icons) when hovering a factory or actively linking chests.
+    /// Does NOT clone or mutate Valheim's m_buildHints bar.
     /// </summary>
     internal static class FactoryKeyHintsUI
     {
         private class HintRow
         {
             public GameObject Root;
+            public RectTransform KeyRect;
+            public LayoutElement KeyLayout;
             public TextMeshProUGUI KeyText;
             public TextMeshProUGUI LabelText;
         }
 
         private static GameObject _panel;
         private static HintRow[] _rows;
-        private static bool _initFailed;
         private static KeyHints _owner;
+        private static TMP_FontAsset _cachedFont;
 
         private static string FormatKey(KeyCode key)
         {
@@ -39,12 +42,137 @@ namespace SmartStorageAndFactories
             }
         }
 
-        private static Transform FindDirectChildOf(Transform target, Transform parent)
+        private static TMP_FontAsset ResolveFont(KeyHints hints)
         {
-            Transform cur = target;
-            while (cur != null && cur.parent != parent)
-                cur = cur.parent;
-            return cur;
+            if (_cachedFont != null) return _cachedFont;
+            if (hints != null)
+            {
+                var allFonts = Resources.FindObjectsOfTypeAll<TMP_FontAsset>();
+                for (int i = 0; i < allFonts.Length; i++)
+                {
+                    if (allFonts[i] != null && allFonts[i].name.IndexOf("AveriaSerifLibre", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        _cachedFont = allFonts[i];
+                        return _cachedFont;
+                    }
+                }
+                TextMeshProUGUI[] candidates =
+                {
+                    hints.m_dodgeKey,
+                    hints.m_buildRotateKey,
+                    hints.m_buildMenuKey,
+                    hints.m_cycleSnapKey
+                };
+                for (int i = 0; i < candidates.Length; i++)
+                {
+                    if (candidates[i] != null && candidates[i].font != null)
+                    {
+                        _cachedFont = candidates[i].font;
+                        return _cachedFont;
+                    }
+                }
+                var any = hints.GetComponentInChildren<TextMeshProUGUI>(true);
+                if (any != null && any.font != null)
+                {
+                    _cachedFont = any.font;
+                    return _cachedFont;
+                }
+            }
+            return TMP_Settings.defaultFontAsset;
+        }
+
+        private static HintRow CreateRow(Transform parent, TMP_FontAsset font, int index)
+        {
+            var rowGo = new GameObject($"SSF_HintRow_{index}", typeof(RectTransform), typeof(Image), typeof(HorizontalLayoutGroup), typeof(ContentSizeFitter));
+            rowGo.transform.SetParent(parent, false);
+
+            var scrim = rowGo.GetComponent<Image>();
+            scrim.color = new Color(0.05f, 0.05f, 0.06f, 0.62f);
+            scrim.raycastTarget = false;
+
+            var hlg = rowGo.GetComponent<HorizontalLayoutGroup>();
+            hlg.childAlignment = TextAnchor.MiddleRight;
+            hlg.spacing = 10f;
+            hlg.padding = new RectOffset(12, 2, 2, 2);
+            hlg.childControlWidth = true;
+            hlg.childControlHeight = true;
+            hlg.childForceExpandWidth = false;
+            hlg.childForceExpandHeight = false;
+
+            var fitter = rowGo.GetComponent<ContentSizeFitter>();
+            fitter.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+            fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+            // Label on left (right-aligned against the key cap)
+            var labelGo = new GameObject("Label", typeof(RectTransform), typeof(TextMeshProUGUI), typeof(LayoutElement));
+            labelGo.transform.SetParent(rowGo.transform, false);
+            var labelTmp = labelGo.GetComponent<TextMeshProUGUI>();
+            if (font != null) labelTmp.font = font;
+            labelTmp.fontSize = 18f;
+            labelTmp.fontStyle = FontStyles.Bold;
+            labelTmp.color = new Color(0.96f, 0.94f, 0.88f, 1f);
+            labelTmp.alignment = TextAlignmentOptions.MidlineRight;
+            labelTmp.textWrappingMode = TextWrappingModes.NoWrap;
+            labelTmp.overflowMode = TextOverflowModes.Overflow;
+            labelTmp.richText = true;
+            labelTmp.outlineWidth = 0.2f;
+            labelTmp.outlineColor = new Color32(0, 0, 0, 245);
+
+            var labelLayout = labelGo.GetComponent<LayoutElement>();
+            labelLayout.preferredHeight = 34f;
+
+            // Symmetrical 2px gold-bordered key-cap box (outer gold fill + inset dark fill)
+            var keyGo = new GameObject("KeyCap", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
+            keyGo.transform.SetParent(rowGo.transform, false);
+            var keyRect = keyGo.GetComponent<RectTransform>();
+            var keyBorder = keyGo.GetComponent<Image>();
+            keyBorder.color = new Color(0.84f, 0.70f, 0.42f, 0.98f);
+            keyBorder.raycastTarget = false;
+
+            var keyLayout = keyGo.GetComponent<LayoutElement>();
+            keyLayout.minWidth = 36f;
+            keyLayout.preferredWidth = 36f;
+            keyLayout.minHeight = 34f;
+            keyLayout.preferredHeight = 34f;
+
+            var innerGo = new GameObject("Inner", typeof(RectTransform), typeof(Image));
+            innerGo.transform.SetParent(keyGo.transform, false);
+            var innerRect = innerGo.GetComponent<RectTransform>();
+            innerRect.anchorMin = Vector2.zero;
+            innerRect.anchorMax = Vector2.one;
+            innerRect.offsetMin = new Vector2(2f, 2f);
+            innerRect.offsetMax = new Vector2(-2f, -2f);
+            var innerBg = innerGo.GetComponent<Image>();
+            innerBg.color = new Color(0.08f, 0.08f, 0.09f, 0.94f);
+            innerBg.raycastTarget = false;
+
+            var keyTextGo = new GameObject("KeyText", typeof(RectTransform), typeof(TextMeshProUGUI));
+            keyTextGo.transform.SetParent(innerGo.transform, false);
+            var keyTextRect = keyTextGo.GetComponent<RectTransform>();
+            keyTextRect.anchorMin = Vector2.zero;
+            keyTextRect.anchorMax = Vector2.one;
+            keyTextRect.offsetMin = new Vector2(2f, 0f);
+            keyTextRect.offsetMax = new Vector2(-2f, 0f);
+
+            var keyTmp = keyTextGo.GetComponent<TextMeshProUGUI>();
+            if (font != null) keyTmp.font = font;
+            keyTmp.fontSize = 18f;
+            keyTmp.fontStyle = FontStyles.Bold;
+            keyTmp.color = Color.white;
+            keyTmp.alignment = TextAlignmentOptions.Center;
+            keyTmp.textWrappingMode = TextWrappingModes.NoWrap;
+            keyTmp.overflowMode = TextOverflowModes.Overflow;
+            keyTmp.outlineWidth = 0.2f;
+            keyTmp.outlineColor = new Color32(0, 0, 0, 245);
+
+            return new HintRow
+            {
+                Root = rowGo,
+                KeyRect = keyRect,
+                KeyLayout = keyLayout,
+                KeyText = keyTmp,
+                LabelText = labelTmp
+            };
         }
 
         private static bool EnsurePanel(KeyHints hints)
@@ -53,150 +181,41 @@ namespace SmartStorageAndFactories
             {
                 DestroyPanel();
                 _owner = hints;
-                _initFailed = false;
             }
             if (_panel != null)
                 return true;
-            if (_initFailed || hints == null)
+            if (hints == null)
                 return false;
 
-            GameObject templateGroup = hints.m_buildHints != null ? hints.m_buildHints : hints.m_combatHints;
-            if (templateGroup == null)
-            {
-                _initFailed = true;
-                return false;
-            }
+            TMP_FontAsset font = ResolveFont(hints);
 
-            // Pick a known single-key row inside templateGroup so we get the authentic big key icon + label layout.
-            Transform rowTemplate = null;
-            TextMeshProUGUI keyRef = null;
-            TextMeshProUGUI[] candidateKeys = new[]
-            {
-                hints.m_buildRotateKey,
-                hints.m_buildMenuKey,
-                hints.m_cycleSnapKey,
-                hints.m_buildAlternativePlacingKey,
-                hints.m_dodgeKey
-            };
+            _panel = new GameObject("SSF_FactoryHints", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
+            _panel.transform.SetParent(hints.transform, false);
 
-            for (int i = 0; i < candidateKeys.Length; i++)
-            {
-                if (candidateKeys[i] == null) continue;
-                Transform candidate = FindDirectChildOf(candidateKeys[i].transform, templateGroup.transform);
-                if (candidate != null)
-                {
-                    rowTemplate = candidate;
-                    keyRef = candidateKeys[i];
-                    break;
-                }
-            }
+            var rt = _panel.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(1f, 0f);
+            rt.anchorMax = new Vector2(1f, 0f);
+            rt.pivot = new Vector2(1f, 0f);
+            rt.anchoredPosition = new Vector2(-28f, 24f);
 
-            // Fallback: find any child row with at least 2 TMP texts (one inside a key-cap Image, one label).
-            if (rowTemplate == null)
-            {
-                for (int i = 0; i < templateGroup.transform.childCount; i++)
-                {
-                    Transform child = templateGroup.transform.GetChild(i);
-                    var tmps = child.GetComponentsInChildren<TextMeshProUGUI>(true);
-                    if (tmps.Length >= 2)
-                    {
-                        rowTemplate = child;
-                        keyRef = tmps[0];
-                        break;
-                    }
-                }
-            }
+            var vlg = _panel.GetComponent<VerticalLayoutGroup>();
+            vlg.childAlignment = TextAnchor.LowerRight;
+            vlg.spacing = 8f;
+            vlg.childControlWidth = true;
+            vlg.childControlHeight = true;
+            vlg.childForceExpandWidth = false;
+            vlg.childForceExpandHeight = false;
 
-            if (rowTemplate == null || keyRef == null)
-            {
-                Debug.LogWarning("[SmartStorageAndFactories] Could not find Valheim KeyHints row template.");
-                _initFailed = true;
-                return false;
-            }
-
-            // Clone the group container so anchor, pivot, padding, spacing, and bottom-right alignment match Valheim exactly.
-            _panel = Object.Instantiate(templateGroup, hints.transform);
-            _panel.name = "SSF_FactoryHints";
-            _panel.SetActive(false);
-
-            // Capture the cloned row matching rowTemplate before clearing other rows.
-            int templateIndex = rowTemplate.GetSiblingIndex();
-            Transform clonedRow = templateIndex < _panel.transform.childCount
-                ? _panel.transform.GetChild(templateIndex)
-                : _panel.transform.GetChild(0);
-
-            string keyPath = GetRelativePath(rowTemplate, keyRef.transform);
-
-            // Detach our row template temporarily, remove all other cloned rows, then create 3 clean rows.
-            GameObject cleanRowPrefab = Object.Instantiate(clonedRow.gameObject);
-            cleanRowPrefab.name = "SSF_HintRowPrefab";
-            cleanRowPrefab.SetActive(false);
-
-            for (int i = _panel.transform.childCount - 1; i >= 0; i--)
-                Object.DestroyImmediate(_panel.transform.GetChild(i).gameObject);
+            var fitter = _panel.GetComponent<ContentSizeFitter>();
+            fitter.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+            fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
             _rows = new HintRow[3];
             for (int i = 0; i < 3; i++)
-            {
-                GameObject rowGo = Object.Instantiate(cleanRowPrefab, _panel.transform);
-                rowGo.name = $"SSF_HintRow_{i}";
-                rowGo.SetActive(true);
+                _rows[i] = CreateRow(_panel.transform, font, i);
 
-                // Find the key TMP text by relative path (or fallback to first TMP inside a smaller/key box).
-                Transform keyTf = !string.IsNullOrEmpty(keyPath) ? rowGo.transform.Find(keyPath) : null;
-                TextMeshProUGUI keyTmp = keyTf != null ? keyTf.GetComponent<TextMeshProUGUI>() : null;
-                TextMeshProUGUI labelTmp = null;
-
-                var allTmps = rowGo.GetComponentsInChildren<TextMeshProUGUI>(true);
-                for (int t = 0; t < allTmps.Length; t++)
-                {
-                    if (keyTmp == null)
-                    {
-                        keyTmp = allTmps[t];
-                    }
-                    else if (allTmps[t] != keyTmp && labelTmp == null)
-                    {
-                        labelTmp = allTmps[t];
-                    }
-                }
-
-                // Clear any leftover Localize component so Valheim doesn't overwrite our text.
-                foreach (var loc in rowGo.GetComponentsInChildren<Localize>(true))
-                    Object.Destroy(loc);
-                foreach (var loc in rowGo.GetComponentsInChildren<TextMeshProUGUI>(true))
-                {
-                    loc.richText = true;
-                }
-
-                // Ensure any button/gamepad-only icon siblings are hidden so only the keyboard key cap shows cleanly.
-                var layout = rowGo.GetComponent<LayoutElement>();
-                if (layout != null)
-                    layout.ignoreLayout = false;
-
-                _rows[i] = new HintRow
-                {
-                    Root = rowGo,
-                    KeyText = keyTmp,
-                    LabelText = labelTmp
-                };
-            }
-
-            Object.DestroyImmediate(cleanRowPrefab);
+            _panel.SetActive(false);
             return true;
-        }
-
-        private static string GetRelativePath(Transform root, Transform target)
-        {
-            if (root == null || target == null || root == target)
-                return string.Empty;
-            string path = target.name;
-            Transform cur = target.parent;
-            while (cur != null && cur != root)
-            {
-                path = cur.name + "/" + path;
-                cur = cur.parent;
-            }
-            return cur == root ? path : string.Empty;
         }
 
         private static void SetRow(int index, bool active, string keyText = "", string labelText = "", Color? keyColor = null)
@@ -206,13 +225,17 @@ namespace SmartStorageAndFactories
             if (row?.Root == null) return;
             row.Root.SetActive(active);
             if (!active) return;
+
             if (row.KeyText != null)
             {
                 row.KeyText.text = keyText;
-                if (keyColor.HasValue)
-                    row.KeyText.color = keyColor.Value;
-                else
-                    row.KeyText.color = Color.white;
+                row.KeyText.color = keyColor ?? Color.white;
+            }
+            if (row.KeyLayout != null)
+            {
+                float width = keyText.Length >= 3 ? 58f : (keyText.Length == 2 ? 44f : 34f);
+                row.KeyLayout.minWidth = width;
+                row.KeyLayout.preferredWidth = width;
             }
             if (row.LabelText != null)
                 row.LabelText.text = labelText;
@@ -248,7 +271,7 @@ namespace SmartStorageAndFactories
                 Menu.IsVisible() ||
                 TextInput.IsVisible() ||
                 StoreGui.IsVisible() ||
-                Chat.instance != null && Chat.instance.HasFocus())
+                (Chat.instance != null && Chat.instance.HasFocus()))
             {
                 Hide();
                 return;
@@ -277,7 +300,7 @@ namespace SmartStorageAndFactories
             else
             {
                 bool autoOut = FactoryLinkingManager.IsAutoOutputEnabled(hoverFactory);
-                string autoTxt = autoOut ? "<color=#90EE90>ON</color>" : "<color=#FF6B6B>OFF</color>";
+                string autoTxt = autoOut ? "<color=#FFD466>ON</color>" : "<color=#FF7B7B>OFF</color>";
                 SetRow(0, true, FormatKey(SmartStoragePlugin.LinkInputKey.Value), "Link In", new Color(0.30f, 0.79f, 0.94f));
                 SetRow(1, true, FormatKey(SmartStoragePlugin.LinkOutputKey.Value), "Link Out", new Color(1.00f, 0.72f, 0.01f));
                 SetRow(2, true, FormatKey(SmartStoragePlugin.ToggleAutoOutputKey.Value), $"Auto-Out: {autoTxt}", new Color(0.56f, 0.93f, 0.56f));
