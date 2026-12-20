@@ -13,7 +13,7 @@ namespace SleepTimeSkip
     {
         public const string PluginGuid = "com.wwwubster.sleeptimeskip";
         public const string PluginName = "Sleep Time Skip & Majority Sleep (Server-Side)";
-        public const string PluginVersion = "1.0.17";
+        public const string PluginVersion = "1.0.18";
 
         // 1. Sleep Time Skip
         internal static ConfigEntry<float> SleepTimeMultiplier;
@@ -129,6 +129,7 @@ namespace SleepTimeSkip
         private static float _partialSleepReadyAt = -1f;
         private static bool _countdownActive;
         private static bool _announcedCountdown;
+        private static readonly HashSet<long> _sleepingPeerUids = new HashSet<long>();
 
         internal static void TickServerCountdown()
         {
@@ -323,44 +324,64 @@ namespace SleepTimeSkip
 
         [HarmonyPatch(typeof(ZRoutedRpc), nameof(ZRoutedRpc.InvokeRoutedRPC), new[] { typeof(long), typeof(string), typeof(object[]) })]
         [HarmonyPrefix]
-        private static bool RouteSleepStartOnlyToInBedPlayers(ZRoutedRpc __instance, long targetPeerID, string methodName)
+        private static bool RouteSleepRpcsOnlyToInBedPlayers(ZRoutedRpc __instance, long targetPeerID, string methodName)
         {
             if (!SleepTimeSkipPlugin.OnlySleepInBedPlayers.Value ||
                 targetPeerID != ZRoutedRpc.Everybody ||
-                methodName != "SleepStart" ||
+                (methodName != "SleepStart" && methodName != "SleepStop") ||
                 ZNet.instance == null || !ZNet.instance.IsServer() || ZDOMan.instance == null)
             {
                 return true;
             }
 
-            // Host player: only trigger SleepStart if Host's local player is actually in bed
-            if (Player.m_localPlayer != null)
+            if (methodName == "SleepStart")
             {
-                ZDOID hostCharId = Player.m_localPlayer.GetZDOID();
-                if (!hostCharId.IsNone())
+                _sleepingPeerUids.Clear();
+
+                // Host player: only trigger SleepStart if Host's local player is actually in bed
+                if (Player.m_localPlayer != null)
                 {
-                    ZDO hostZdo = ZDOMan.instance.GetZDO(hostCharId);
-                    if (hostZdo != null && hostZdo.GetBool(ZDOVars.s_inBed, false))
-                        __instance.InvokeRoutedRPC(ZNet.GetUID(), "SleepStart");
+                    ZDOID hostCharId = Player.m_localPlayer.GetZDOID();
+                    if (!hostCharId.IsNone())
+                    {
+                        ZDO hostZdo = ZDOMan.instance.GetZDO(hostCharId);
+                        if (hostZdo != null && hostZdo.GetBool(ZDOVars.s_inBed, false))
+                        {
+                            long hostUid = ZNet.GetUID();
+                            _sleepingPeerUids.Add(hostUid);
+                            __instance.InvokeRoutedRPC(hostUid, "SleepStart");
+                        }
+                    }
                 }
+
+                // Remote peers: only trigger SleepStart for peers whose character ZDO is in bed
+                List<ZNetPeer> peers = ZNet.instance.GetPeers();
+                if (peers != null)
+                {
+                    for (int i = 0; i < peers.Count; i++)
+                    {
+                        ZNetPeer peer = peers[i];
+                        if (peer == null || !peer.IsReady() || peer.m_characterID.IsNone())
+                            continue;
+
+                        ZDO peerZdo = ZDOMan.instance.GetZDO(peer.m_characterID);
+                        if (peerZdo != null && peerZdo.GetBool(ZDOVars.s_inBed, false))
+                        {
+                            _sleepingPeerUids.Add(peer.m_uid);
+                            __instance.InvokeRoutedRPC(peer.m_uid, "SleepStart");
+                        }
+                    }
+                }
+
+                return false;
             }
 
-            // Remote peers: only trigger SleepStart for peers whose character ZDO is in bed
-            List<ZNetPeer> peers = ZNet.instance.GetPeers();
-            if (peers != null)
+            // SleepStop: only wake / grant Rested to players who actually went to bed!
+            foreach (long uid in _sleepingPeerUids)
             {
-                for (int i = 0; i < peers.Count; i++)
-                {
-                    ZNetPeer peer = peers[i];
-                    if (peer == null || !peer.IsReady() || peer.m_characterID.IsNone())
-                        continue;
-
-                    ZDO peerZdo = ZDOMan.instance.GetZDO(peer.m_characterID);
-                    if (peerZdo != null && peerZdo.GetBool(ZDOVars.s_inBed, false))
-                        __instance.InvokeRoutedRPC(peer.m_uid, "SleepStart");
-                }
+                __instance.InvokeRoutedRPC(uid, "SleepStop");
             }
-
+            _sleepingPeerUids.Clear();
             return false;
         }
 

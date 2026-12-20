@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.18
+- **Awake players no longer get `Rested` when night skips**: `RouteSleepRpcsOnlyToInBedPlayers` now tracks the exact peer UIDs who were in bed at `SleepStart` and routes `SleepStop` exclusively to those sleepers. Players who didn't go to bed never receive `SleepStart` or `SleepStop` (no black screen, no freeze, and no free `Rested` buff).
+
 ## 1.0.17
 - Added `OnlySleepInBedPlayers` (default `true`): only players actually in bed receive `SleepStart`, so awake players on the server (including unmodded clients) never get blinded or movement-locked while the night skips.
 - Added `ProtectSleepingPlayers` (default `true`): sleeping players take zero damage while asleep plus a `2s` wake-up grace window.

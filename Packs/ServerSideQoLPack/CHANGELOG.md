@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.12
+- Updated `wwwubster-ServerSleepTimeSkip` to `1.0.18` (awake players who didn't go to bed no longer receive `SleepStop` or get the `Rested` buff when night skips).
+
 ## 1.0.11
 - Updated `wwwubster-ServerSleepTimeSkip` to `1.0.17` (awake players no longer get blinded/frozen during majority sleep, and sleeping players are invulnerable to damage).
 
