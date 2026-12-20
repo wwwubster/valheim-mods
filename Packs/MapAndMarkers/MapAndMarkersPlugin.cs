@@ -22,7 +22,7 @@ namespace MapAndMarkers
     {
         public const string PluginGuid = "com.wwwubster.mapandmarkers";
         public const string PluginName = "Map And Markers QoL";
-        public const string PluginVersion = "1.0.21";
+        public const string PluginVersion = "1.0.22";
 
         // Map Text Toggle
         internal static ConfigEntry<bool> MapVisualsEnabled;
@@ -52,6 +52,11 @@ namespace MapAndMarkers
         internal static ConfigEntry<float> SightMappingMaxRange;
         internal static ConfigEntry<float> SightMappingFieldOfView;
         internal static ConfigEntry<int> SightMappingRayCount;
+
+        // Quick Jump (Players & Recent Locations)
+        internal static ConfigEntry<bool> QuickJumpEnabled;
+        internal static ConfigEntry<int> QuickJumpMaxRecent;
+        internal static ConfigEntry<float> QuickJumpMinDistance;
 
         private Harmony _harmony;
         private float _portalSyncTimer;
@@ -88,12 +93,19 @@ namespace MapAndMarkers
             SightMappingFieldOfView = Config.Bind("5_SightMapping", "FieldOfView", 100f, "Horizontal field-of-view cone (degrees) in front of the camera that gets mapped.");
             SightMappingRayCount = Config.Bind("5_SightMapping", "RayCount", 15, "Number of sight rays sampled across the forward field-of-view cone.");
 
+            // 6. Map Quick Jump
+            QuickJumpEnabled = Config.Bind("6_MapQuickJump", "Enabled", true, "Add a compact Jump menu on the large map to center instantly on players or recent locations.");
+            QuickJumpMaxRecent = Config.Bind("6_MapQuickJump", "MaxRecentLocations", 6, "Maximum number of recent locations remembered in the Jump menu.");
+            QuickJumpMinDistance = Config.Bind("6_MapQuickJump", "MinLocationDistance", 150f, "Minimum distance (m) between distinct recent locations.");
+
             _harmony = new Harmony(PluginGuid);
             _harmony.PatchAll(typeof(MapVisualsPatches));
             _harmony.PatchAll(typeof(CrossDeathPatches));
             _harmony.PatchAll(typeof(PortalPatches));
             _harmony.PatchAll(typeof(ShipPatches));
             _harmony.PatchAll(typeof(SightMappingPatches));
+            _harmony.PatchAll(typeof(MapQuickJumpInitPatch));
+            _harmony.PatchAll(typeof(MapQuickJumpTeleportPatch));
 
             Logger.LogInfo($"{PluginName} v{PluginVersion} loaded.");
         }
@@ -120,6 +132,8 @@ namespace MapAndMarkers
                     VehiclePinManager.SyncAllActiveVehicles();
                 }
             }
+
+            MapQuickJumpManager.TickRecord();
         }
 
         private void OnDestroy()

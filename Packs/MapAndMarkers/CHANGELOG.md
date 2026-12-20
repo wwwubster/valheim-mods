@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.22
+- Added **Map Quick Jump** (`6_MapQuickJump`, default `true`): compact **`Jump: ▾`** button under `TextModeBtn` on the large map to instantly pan/center the map onto **yourself**, **online players** (respects public position privacy), or **recent locations** (auto-recorded on travel & teleport).
+
 ## 1.0.21
 - Added **Sight-Based Mapping** (`5_SightMapping.Enabled`, `MaxRange = 400`, `FieldOfView = 100`, `RayCount = 15`): reveals terrain and ocean in your forward camera cone as far as you have clear line-of-sight (blocked by mountains/hills, cliffs, interiors, and dense fog/mist).
 - Added live **Cart Pins** (`CartPinsEnabled`, `CartPinIcon`) alongside Ship Pins: carts (`Vagon`) are automatically pinned on the map, updated live as you pull them, and removed when destroyed or dismantled.
