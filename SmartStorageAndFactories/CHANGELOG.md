@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.26
+- Fixed bottom-right factory `KeyHints` to clone Valheim's real **`CombatHints/Keyboard/PrimaryAttack`** row (`key_base` 9-slice sprite, native font/shadow, horizontal bar) anchored cleanly in the **bottom-right corner** clear of the HP/food HUD.
+
 ## 1.0.25
 - Added **`UnlinkKey`** (`2_Hotkeys.UnlinkKey`, default **`K`**) — press while looking at a factory or chest to unlink it, or anywhere else to toggle Unlink mode.
 - **Cloned Valheim's real built-in `KeyHints` row GameObject** (instead of recreating keycaps manually) so bottom-right factory hotkeys (`Link In`, `Link Out`, `Auto-Out`, `Unlink`, `Cancel`) use Valheim's exact native visual interface.

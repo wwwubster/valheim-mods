@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.26
+- Fixed **`PortalTagDropdown`** frame-0 layout clipping and added loaded `TeleportWorld` overlay so newly placed/renamed portals appear immediately.
+- Fixed **`PortalMapPreview`** to render with Valheim's real `Minimap.m_mapImageSmall.material` shader (authentic shaded biome terrain + fog-of-war instead of raw biome mask) and tightened preview zoom (~2.5x closer).
+
 ## 1.0.25
 - Added **Portal Tag Dropdown** (`7_PortalDropdown.Enabled`, default `true`): 100% client-side (not required for other players) clickable dropdown of existing world portal tags directly beneath the portal rename box, sorted with unpaired portals `(1)` first.
 - Added **Portal Map Preview** (`7_PortalDropdown.ShowMapPreview`, default `true`): hovering any portal tag row shows a compact mini-map window beside the dropdown centered on the destination portal (respects explored fog-of-war so unexplored areas stay hidden).

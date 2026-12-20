@@ -29,14 +29,24 @@ namespace BaseAndCraftingQoL
         private static readonly MethodInfo SetRecipeMethod = AccessTools.Method(typeof(InventoryGui), "SetRecipe", new[] { typeof(int), typeof(bool) });
 
         private static readonly Type RecipeDataPairType = typeof(InventoryGui).GetNestedType("RecipeDataPair", BindingFlags.NonPublic | BindingFlags.Public);
-        private static readonly ConstructorInfo RecipeDataPairCtor = RecipeDataPairType?.GetConstructor(new[] { typeof(Recipe), typeof(ItemDrop.ItemData), typeof(GameObject), typeof(bool) });
+        private static readonly FieldInfo PairRecipeField = RecipeDataPairType?.GetField("<Recipe>k__BackingField", BindingFlags.NonPublic | BindingFlags.Instance);
+        private static readonly FieldInfo PairItemField = RecipeDataPairType?.GetField("<ItemData>k__BackingField", BindingFlags.NonPublic | BindingFlags.Instance);
+        private static readonly FieldInfo PairElementField = RecipeDataPairType?.GetField("<InterfaceElement>k__BackingField", BindingFlags.NonPublic | BindingFlags.Instance);
+        private static readonly FieldInfo PairCanCraftField = RecipeDataPairType?.GetField("<CanCraft>k__BackingField", BindingFlags.NonPublic | BindingFlags.Instance);
         private static readonly PropertyInfo PairRecipeProp = RecipeDataPairType?.GetProperty("Recipe");
         private static readonly PropertyInfo PairItemProp = RecipeDataPairType?.GetProperty("ItemData");
         private static readonly PropertyInfo PairElementProp = RecipeDataPairType?.GetProperty("InterfaceElement");
 
         private static object CreatePair(Recipe recipe, ItemDrop.ItemData item, GameObject element, bool canCraft)
         {
-            return RecipeDataPairCtor?.Invoke(new object[] { recipe, item, element, canCraft });
+            if (RecipeDataPairType == null)
+                return null;
+            object pair = Activator.CreateInstance(RecipeDataPairType);
+            PairRecipeField?.SetValue(pair, recipe);
+            PairItemField?.SetValue(pair, item);
+            PairElementField?.SetValue(pair, element);
+            PairCanCraftField?.SetValue(pair, canCraft);
+            return pair;
         }
 
         private static (Recipe recipe, ItemDrop.ItemData item) ReadSelectedPair(InventoryGui gui)
@@ -245,7 +255,7 @@ namespace BaseAndCraftingQoL
                 bool stationMatches;
                 if (currentStation == null)
                 {
-                    stationMatches = r.m_craftingStation == null && r.m_repairStation == null;
+                    stationMatches = r.m_craftingStation == null;
                 }
                 else
                 {
@@ -277,7 +287,7 @@ namespace BaseAndCraftingQoL
                 return false;
 
             var avail = AvailableRecipesField?.GetValue(gui) as System.Collections.IList;
-            if (avail == null || RecipeDataPairCtor == null)
+            if (avail == null || RecipeDataPairType == null)
                 return true;
 
             // Destroy existing list elements cleanly
@@ -396,13 +406,18 @@ namespace BaseAndCraftingQoL
             {
                 if (gui.m_craftButton != null)
                     gui.m_craftButton.interactable = false;
+                if (btnLabel != null)
+                    btnLabel.color = new Color(0.55f, 0.52f, 0.46f, 1f);
                 HideRequirements(gui);
                 return;
             }
 
             List<RefundEntry> refunds = ComputeRefunds(recipe, item);
+            bool canDis = !item.m_equipped && refunds.Count > 0;
             if (gui.m_craftButton != null)
-                gui.m_craftButton.interactable = !item.m_equipped && refunds.Count > 0;
+                gui.m_craftButton.interactable = canDis;
+            if (btnLabel != null)
+                btnLabel.color = canDis ? new Color(1f, 0.78f, 0.25f, 1f) : new Color(0.55f, 0.52f, 0.46f, 1f);
 
             if (gui.m_recipeRequirementList == null)
                 return;

@@ -46,6 +46,27 @@ namespace MapAndMarkers
                 }
             }
 
+            // Overlay loaded TeleportWorld instances so newly placed or renamed portals appear immediately.
+            foreach (var tw in UnityEngine.Object.FindObjectsByType<TeleportWorld>(FindObjectsSortMode.None))
+            {
+                if (tw == null) continue;
+                string tag = tw.GetText();
+                if (string.IsNullOrEmpty(tag)) continue;
+                Vector3 pos = tw.transform.position;
+                if (!groups.TryGetValue(tag, out var positions))
+                {
+                    positions = new List<Vector3>(2);
+                    groups[tag] = positions;
+                }
+                bool alreadyListed = false;
+                for (int i = 0; i < positions.Count; i++)
+                {
+                    if ((positions[i] - pos).sqrMagnitude < 4f) { alreadyListed = true; break; }
+                }
+                if (!alreadyListed)
+                    positions.Add(pos);
+            }
+
             var list = new List<PortalTagEntry>(groups.Count);
             foreach (var kv in groups)
             {
@@ -102,7 +123,6 @@ namespace MapAndMarkers
         private TextInput _owner;
         private GameObject _panel;
         private RectTransform _content;
-        private LayoutElement _scrollLayout;
         private TMP_FontAsset _font;
 
         // Compact mini-map preview panel (shows where the hovered portal sits on the explored world map)
@@ -121,7 +141,7 @@ namespace MapAndMarkers
         private const float RowSpacing = 2f;
         private const float MaxScrollHeight = 200f;
         private const float PreviewSize = 148f;
-        private const float PreviewUvSpan = 0.09f;
+        private const float PreviewUvSpan = 0.035f;
 
         public static void ShowForPortal(TextInput input, TeleportWorld portal)
         {
@@ -193,40 +213,21 @@ namespace MapAndMarkers
             fitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
             fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
-            // Scroll viewport
-            var scrollGo = new GameObject("Scroll", typeof(RectTransform), typeof(ScrollRect), typeof(RectMask2D), typeof(LayoutElement));
-            scrollGo.transform.SetParent(_panel.transform, false);
-            _scrollLayout = scrollGo.GetComponent<LayoutElement>();
-            _scrollLayout.minHeight = RowHeight;
-            _scrollLayout.preferredHeight = RowHeight;
-
+            // Content container placed directly inside _panel so RectMask2D can never clip rows to 0px on frame 0
             var contentGo = new GameObject("Content", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
-            contentGo.transform.SetParent(scrollGo.transform, false);
+            contentGo.transform.SetParent(_panel.transform, false);
             _content = contentGo.GetComponent<RectTransform>();
-            _content.anchorMin = new Vector2(0f, 1f);
-            _content.anchorMax = new Vector2(1f, 1f);
-            _content.pivot = new Vector2(0.5f, 1f);
-            _content.anchoredPosition = Vector2.zero;
-            _content.sizeDelta = Vector2.zero;
 
             var cvlg = contentGo.GetComponent<VerticalLayoutGroup>();
             cvlg.spacing = RowSpacing;
             cvlg.childControlWidth = true;
-            cvlg.childControlHeight = false;
+            cvlg.childControlHeight = true;
             cvlg.childForceExpandWidth = true;
             cvlg.childForceExpandHeight = false;
 
             var cfitter = contentGo.GetComponent<ContentSizeFitter>();
             cfitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
             cfitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-
-            var sr = scrollGo.GetComponent<ScrollRect>();
-            sr.viewport = scrollGo.GetComponent<RectTransform>();
-            sr.content = _content;
-            sr.horizontal = false;
-            sr.vertical = true;
-            sr.movementType = ScrollRect.MovementType.Clamped;
-            sr.scrollSensitivity = 24f;
 
             // Mini-map preview card positioned immediately to the right of the dropdown
             BuildPreviewPanel(input.m_panel.transform, width);
@@ -340,19 +341,31 @@ namespace MapAndMarkers
             float ry = Mathf.Clamp(my - half, 0f, 1f - PreviewUvSpan);
             Rect uv = new Rect(rx, ry, PreviewUvSpan, PreviewUvSpan);
 
-            _previewMapImg.texture = mapTex;
-            _previewMapImg.uvRect = uv;
-
-            Texture fogTex = FogTexField?.GetValue(Minimap.instance) as Texture;
-            if (fogTex != null)
+            // Use Valheim's real rendered minimap material (combines biome, height, forest, and fog-of-war shaders).
+            RawImage smallMap = Minimap.instance.m_mapImageSmall;
+            if (smallMap != null && smallMap.material != null)
             {
-                _previewFogImg.texture = fogTex;
-                _previewFogImg.uvRect = uv;
-                _previewFogImg.gameObject.SetActive(true);
+                _previewMapImg.texture = smallMap.texture;
+                _previewMapImg.material = smallMap.material;
+                _previewMapImg.color = Color.white;
+                _previewMapImg.uvRect = uv;
+                _previewFogImg.gameObject.SetActive(false);
             }
             else
             {
-                _previewFogImg.gameObject.SetActive(false);
+                _previewMapImg.texture = mapTex;
+                _previewMapImg.uvRect = uv;
+                Texture fogTex = FogTexField?.GetValue(Minimap.instance) as Texture;
+                if (fogTex != null)
+                {
+                    _previewFogImg.texture = fogTex;
+                    _previewFogImg.uvRect = uv;
+                    _previewFogImg.gameObject.SetActive(true);
+                }
+                else
+                {
+                    _previewFogImg.gameObject.SetActive(false);
+                }
             }
 
             string biome = WorldGenerator.instance != null
@@ -388,11 +401,10 @@ namespace MapAndMarkers
                 AddTagRow(entry, string.Equals(entry.Tag, currentTag, StringComparison.Ordinal));
             }
 
-            float desiredHeight = tags.Count * RowHeight + Mathf.Max(0, tags.Count - 1) * RowSpacing;
-            if (_scrollLayout != null)
-                _scrollLayout.preferredHeight = Mathf.Min(MaxScrollHeight, desiredHeight);
-
             _panel.SetActive(true);
+            Canvas.ForceUpdateCanvases();
+            LayoutRebuilder.ForceRebuildLayoutImmediate(_content);
+            LayoutRebuilder.ForceRebuildLayoutImmediate(_panel.GetComponent<RectTransform>());
         }
 
         private void AddTagRow(PortalTagDropdownManager.PortalTagEntry entry, bool isCurrent)

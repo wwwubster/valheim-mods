@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.62
+- Updated `wwwubster-SmartStorageAndFactories` to `1.0.26`, `wwwubster-BaseAndCraftingQoL` to `1.0.30`, and `wwwubster-MapAndMarkers` to `1.0.26` (full-suite verified fixes: real cloned vanilla bottom-right `KeyHints` bars, fixed `DismantleItems` hand-crafting list + refunds, fixed `PortalTagDropdown` layout clipping, and real shaded terrain shader for `PortalMapPreview`).
+
 ## 1.0.61
 - Updated `wwwubster-SmartStorageAndFactories` to `1.0.25` (added `Unlink` hotkey `K` and cloned Valheim's real built-in `KeyHints` row UI).
 - Updated `wwwubster-BaseAndCraftingQoL` to `1.0.29` (cloned Valheim's real built-in `KeyHints` row UI for `[H] Contents: ON/OFF`).

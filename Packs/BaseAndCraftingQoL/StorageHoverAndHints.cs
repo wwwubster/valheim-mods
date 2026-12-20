@@ -186,113 +186,68 @@ namespace BaseAndCraftingQoL
             if (hints == null)
                 return false;
 
-            TextMeshProUGUI[] candidates = new[]
+            GameObject templateRow = null;
+            string[] paths = new[] { "Keyboard/PrimaryAttack", "Keyboard/Block", "Keyboard/Place", "Keyboard/Remove" };
+            foreach (var c in new[] { hints.m_combatHints, hints.m_buildHints })
             {
-                hints.m_buildRotateKey,
-                hints.m_buildMenuKey,
-                hints.m_cycleSnapKey,
-                hints.m_dodgeKey
-            };
-
-            GameObject rowTemplate = null;
-            TextMeshProUGUI keyRef = null;
-            TextMeshProUGUI labelRef = null;
-            foreach (var cand in candidates)
-            {
-                if (cand == null) continue;
-                Transform keyCap = cand.transform.parent;
-                if (keyCap == null) continue;
-                Transform row = keyCap.parent;
-                if (row == null || row == hints.transform || keyCap.GetComponent<Image>() == null) continue;
-                foreach (var t in row.GetComponentsInChildren<TextMeshProUGUI>(true))
+                if (c == null) continue;
+                foreach (var p in paths)
                 {
-                    if (t != cand)
+                    Transform t = c.transform.Find(p);
+                    if (t != null && t.Find("key_bkg/Key") != null && t.Find("Text") != null)
                     {
-                        labelRef = t;
+                        templateRow = t.gameObject;
                         break;
                     }
                 }
-                if (labelRef != null)
-                {
-                    rowTemplate = row.gameObject;
-                    keyRef = cand;
-                    break;
-                }
+                if (templateRow != null) break;
             }
-            if (rowTemplate == null)
+            GameObject nativeKb = hints.m_combatHints?.transform.Find("Keyboard")?.gameObject
+                ?? hints.m_buildHints?.transform.Find("Keyboard")?.gameObject;
+            if (templateRow == null || nativeKb == null)
                 return false;
 
-            GameObject nativeContainer = hints.m_buildHints ?? hints.m_combatHints;
-            _panel = new GameObject("BCQ_StorageHints", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
+            _panel = new GameObject("BCQ_StorageHints", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(ContentSizeFitter));
             _panel.transform.SetParent(hints.transform, false);
 
+            // Hard-anchor bottom-right matching Valheim's native right-side KeyHints corner (never bottom-left over HP/food).
             var rt = _panel.GetComponent<RectTransform>();
-            if (nativeContainer != null && nativeContainer.GetComponent<RectTransform>() is RectTransform nrt)
-            {
-                rt.anchorMin = nrt.anchorMin;
-                rt.anchorMax = nrt.anchorMax;
-                rt.pivot = nrt.pivot;
-                rt.anchoredPosition = nrt.anchoredPosition;
-            }
-            else
-            {
-                rt.anchorMin = new Vector2(1f, 0f);
-                rt.anchorMax = new Vector2(1f, 0f);
-                rt.pivot = new Vector2(1f, 0f);
-                rt.anchoredPosition = new Vector2(-28f, 24f);
-            }
+            rt.anchorMin = new Vector2(1f, 0f);
+            rt.anchorMax = new Vector2(1f, 0f);
+            rt.pivot = new Vector2(1f, 0f);
+            rt.anchoredPosition = new Vector2(-24f, 18f);
 
-            var vlg = _panel.GetComponent<VerticalLayoutGroup>();
-            vlg.childAlignment = TextAnchor.LowerRight;
-            vlg.childControlWidth = true;
-            vlg.childControlHeight = true;
-            vlg.childForceExpandWidth = false;
-            vlg.childForceExpandHeight = false;
+            var hlg = _panel.GetComponent<HorizontalLayoutGroup>();
+            var nhlg = nativeKb.GetComponent<HorizontalLayoutGroup>();
+            hlg.childAlignment = TextAnchor.MiddleRight;
+            hlg.spacing = nhlg != null ? nhlg.spacing : 40f;
+            hlg.childControlWidth = true;
+            hlg.childControlHeight = true;
+            hlg.childForceExpandWidth = false;
+            hlg.childForceExpandHeight = false;
 
             var fitter = _panel.GetComponent<ContentSizeFitter>();
             fitter.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
             fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
-            GameObject clone = UnityEngine.Object.Instantiate(rowTemplate, _panel.transform, false);
+            GameObject clone = UnityEngine.Object.Instantiate(templateRow, _panel.transform, false);
             clone.name = "BCQ_VanillaStorageRow";
             clone.SetActive(true);
             foreach (var loc in clone.GetComponentsInChildren<Localize>(true))
                 UnityEngine.Object.Destroy(loc);
 
-            var allTmps = clone.GetComponentsInChildren<TextMeshProUGUI>(true);
-            foreach (var t in allTmps)
-            {
-                if (t == null) continue;
-                if (keyRef != null && t.gameObject.name == keyRef.gameObject.name && t.transform.parent?.name == keyRef.transform.parent?.name)
-                    _keyText = t;
-                else if (labelRef != null && t.gameObject.name == labelRef.gameObject.name)
-                    _labelText = t;
-            }
-            if (_keyText == null && allTmps.Length > 0) _keyText = allTmps[0];
-            if (_labelText == null && allTmps.Length > 1) _labelText = allTmps[1] != _keyText ? allTmps[1] : allTmps[0];
-
-            if (_keyText != null)
-            {
-                _keyText.gameObject.SetActive(true);
-                _keyText.transform.parent?.gameObject.SetActive(true);
-                _keyText.textWrappingMode = TextWrappingModes.NoWrap;
-                _keyText.overflowMode = TextOverflowModes.Overflow;
-                _keyLayout = _keyText.transform.parent.GetComponent<LayoutElement>()
-                    ?? _keyText.transform.parent.gameObject.AddComponent<LayoutElement>();
-            }
+            _labelText = clone.transform.Find("Text")?.GetComponent<TextMeshProUGUI>();
+            _keyText = clone.transform.Find("key_bkg/Key")?.GetComponent<TextMeshProUGUI>();
             if (_labelText != null)
             {
-                _labelText.gameObject.SetActive(true);
                 _labelText.textWrappingMode = TextWrappingModes.NoWrap;
                 _labelText.overflowMode = TextOverflowModes.Overflow;
             }
-
-            var hlg = clone.GetComponent<HorizontalLayoutGroup>();
-            if (hlg != null)
+            if (_keyText != null)
             {
-                hlg.childAlignment = TextAnchor.MiddleRight;
-                hlg.childForceExpandWidth = false;
-                hlg.childForceExpandHeight = false;
+                _keyText.textWrappingMode = TextWrappingModes.NoWrap;
+                _keyText.overflowMode = TextOverflowModes.Overflow;
+                _keyLayout = _keyText.transform.parent?.GetComponent<LayoutElement>();
             }
 
             _panel.SetActive(false);

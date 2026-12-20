@@ -6,17 +6,16 @@ using UnityEngine.UI;
 namespace SmartStorageAndFactories
 {
     /// <summary>
-    /// Displays bottom-right factory KeyHints by cloning Valheim's actual built-in KeyHints
-    /// keyboard row GameObject (exact native keycap sprite, bevel, font, material, shadow, and layout).
+    /// Displays factory hotkeys using Valheim's exact built-in CombatHints/Keyboard/PrimaryAttack
+    /// row prefab (literal key_base 9-slice sprite, font, material, padding, shadow, and horizontal bar layout).
     /// </summary>
     internal static class FactoryKeyHintsUI
     {
         private class HintRow
         {
             public GameObject Root;
-            public TextMeshProUGUI KeyText;
-            public TextMeshProUGUI LabelText;
-            public LayoutElement KeyLayout;
+            public TMP_Text KeyText;
+            public TMP_Text LabelText;
         }
 
         private static GameObject _panel;
@@ -40,116 +39,57 @@ namespace SmartStorageAndFactories
             }
         }
 
-        /// <summary>
-        /// Finds a genuine vanilla keyboard KeyHints row GameObject (containing a keycap TMP inside an Image
-        /// plus a sibling label TMP) so we clone Valheim's exact visual interface.
-        /// </summary>
-        private static bool FindVanillaRowTemplate(KeyHints hints, out GameObject rowTemplate, out TextMeshProUGUI keyRefInTemplate, out TextMeshProUGUI labelRefInTemplate)
+        private static GameObject FindVanillaKeyboardRow(KeyHints hints)
         {
-            rowTemplate = null;
-            keyRefInTemplate = null;
-            labelRefInTemplate = null;
-
-            TextMeshProUGUI[] candidates = new[]
+            if (hints == null) return null;
+            string[] paths = new[]
             {
-                hints.m_buildRotateKey,
-                hints.m_buildMenuKey,
-                hints.m_cycleSnapKey,
-                hints.m_dodgeKey
+                "Keyboard/PrimaryAttack",
+                "Keyboard/Block",
+                "Keyboard/Place",
+                "Keyboard/Remove"
             };
-
-            foreach (var keyTmp in candidates)
+            GameObject[] containers = new[] { hints.m_combatHints, hints.m_buildHints };
+            foreach (var c in containers)
             {
-                if (keyTmp == null) continue;
-                Transform keyCap = keyTmp.transform.parent;
-                if (keyCap == null) continue;
-                Transform row = keyCap.parent;
-                if (row == null || row == hints.transform) continue;
-                if (keyCap.GetComponent<Image>() == null) continue;
-
-                // Confirm row has a distinct sibling label TMP
-                TextMeshProUGUI labelTmp = null;
-                foreach (var t in row.GetComponentsInChildren<TextMeshProUGUI>(true))
+                if (c == null) continue;
+                foreach (var p in paths)
                 {
-                    if (t != keyTmp)
-                    {
-                        labelTmp = t;
-                        break;
-                    }
+                    Transform t = c.transform.Find(p);
+                    if (t != null && t.Find("key_bkg/Key") != null && t.Find("Text") != null)
+                        return t.gameObject;
                 }
-                if (labelTmp == null) continue;
-
-                rowTemplate = row.gameObject;
-                keyRefInTemplate = keyTmp;
-                labelRefInTemplate = labelTmp;
-                return true;
             }
-            return false;
+            return null;
         }
 
-        private static HintRow CloneVanillaRow(Transform parent, GameObject rowTemplate, TextMeshProUGUI keyRef, TextMeshProUGUI labelRef, int index)
+        private static HintRow CloneVanillaRow(Transform parent, GameObject templateRow, int index)
         {
-            GameObject clone = Object.Instantiate(rowTemplate, parent, false);
+            GameObject clone = Object.Instantiate(templateRow, parent, false);
             clone.name = $"SSF_VanillaHintRow_{index}";
             clone.SetActive(true);
 
-            // Destroy Localize components so Valheim never overwrites our text.
             foreach (var loc in clone.GetComponentsInChildren<Localize>(true))
                 Object.Destroy(loc);
 
-            // Match key & label TMP components inside the clone using relative names/hierarchy path.
-            TextMeshProUGUI keyTmp = null;
-            TextMeshProUGUI labelTmp = null;
-            var allTmps = clone.GetComponentsInChildren<TextMeshProUGUI>(true);
-            foreach (var t in allTmps)
-            {
-                if (t == null) continue;
-                if (keyRef != null && t.gameObject.name == keyRef.gameObject.name && t.transform.parent?.name == keyRef.transform.parent?.name)
-                    keyTmp = t;
-                else if (labelRef != null && t.gameObject.name == labelRef.gameObject.name)
-                    labelTmp = t;
-            }
-            if (keyTmp == null && allTmps.Length > 0) keyTmp = allTmps[0];
-            if (labelTmp == null && allTmps.Length > 1) labelTmp = allTmps[1] != keyTmp ? allTmps[1] : allTmps[0];
-
-            // Ensure the keyboard branch is visible and hide any gamepad-only child icons.
-            if (keyTmp != null)
-            {
-                keyTmp.gameObject.SetActive(true);
-                keyTmp.transform.parent?.gameObject.SetActive(true);
-                keyTmp.textWrappingMode = TextWrappingModes.NoWrap;
-                keyTmp.overflowMode = TextOverflowModes.Overflow;
-            }
+            TMP_Text labelTmp = clone.transform.Find("Text")?.GetComponent<TMP_Text>();
+            TMP_Text keyTmp = clone.transform.Find("key_bkg/Key")?.GetComponent<TMP_Text>();
             if (labelTmp != null)
             {
-                labelTmp.gameObject.SetActive(true);
                 labelTmp.textWrappingMode = TextWrappingModes.NoWrap;
                 labelTmp.overflowMode = TextOverflowModes.Overflow;
             }
-
-            LayoutElement keyLayout = null;
-            if (keyTmp?.transform.parent != null)
+            if (keyTmp != null)
             {
-                keyLayout = keyTmp.transform.parent.GetComponent<LayoutElement>();
-                if (keyLayout == null)
-                    keyLayout = keyTmp.transform.parent.gameObject.AddComponent<LayoutElement>();
-            }
-
-            // Keep native LayoutGroup clean and predictable for variable row widths.
-            var hlg = clone.GetComponent<HorizontalLayoutGroup>();
-            if (hlg != null)
-            {
-                hlg.childAlignment = TextAnchor.MiddleRight;
-                hlg.childForceExpandWidth = false;
-                hlg.childForceExpandHeight = false;
+                keyTmp.textWrappingMode = TextWrappingModes.NoWrap;
+                keyTmp.overflowMode = TextOverflowModes.Overflow;
             }
 
             return new HintRow
             {
                 Root = clone,
                 KeyText = keyTmp,
-                LabelText = labelTmp,
-                KeyLayout = keyLayout
+                LabelText = labelTmp
             };
         }
 
@@ -162,41 +102,32 @@ namespace SmartStorageAndFactories
             }
             if (_panel != null)
                 return true;
-            if (hints == null)
+
+            GameObject templateRow = FindVanillaKeyboardRow(hints);
+            GameObject nativeKb = hints?.m_combatHints?.transform.Find("Keyboard")?.gameObject
+                ?? hints?.m_buildHints?.transform.Find("Keyboard")?.gameObject;
+            if (templateRow == null || nativeKb == null)
                 return false;
 
-            if (!FindVanillaRowTemplate(hints, out GameObject rowTemplate, out TextMeshProUGUI keyRef, out TextMeshProUGUI labelRef))
-                return false;
-
-            // Mirror the exact anchor/pivot/position of Valheim's built-in m_buildHints / m_combatHints container.
-            GameObject nativeContainer = hints.m_buildHints ?? hints.m_combatHints;
-            _panel = new GameObject("SSF_FactoryHints", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
+            // Match Valheim's exact bottom-right horizontal Keyboard hint bar layout.
+            _panel = new GameObject("SSF_FactoryHints", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(ContentSizeFitter));
             _panel.transform.SetParent(hints.transform, false);
 
+            // Hard-anchor bottom-right matching Valheim's native right-side KeyHints corner (never bottom-left over HP/food).
             var rt = _panel.GetComponent<RectTransform>();
-            if (nativeContainer != null && nativeContainer.GetComponent<RectTransform>() is RectTransform nrt)
-            {
-                rt.anchorMin = nrt.anchorMin;
-                rt.anchorMax = nrt.anchorMax;
-                rt.pivot = nrt.pivot;
-                rt.anchoredPosition = nrt.anchoredPosition;
-            }
-            else
-            {
-                rt.anchorMin = new Vector2(1f, 0f);
-                rt.anchorMax = new Vector2(1f, 0f);
-                rt.pivot = new Vector2(1f, 0f);
-                rt.anchoredPosition = new Vector2(-28f, 24f);
-            }
+            rt.anchorMin = new Vector2(1f, 0f);
+            rt.anchorMax = new Vector2(1f, 0f);
+            rt.pivot = new Vector2(1f, 0f);
+            rt.anchoredPosition = new Vector2(-24f, 18f);
 
-            var vlg = _panel.GetComponent<VerticalLayoutGroup>();
-            var nativeVlg = nativeContainer != null ? nativeContainer.GetComponent<VerticalLayoutGroup>() : null;
-            vlg.childAlignment = TextAnchor.LowerRight;
-            vlg.spacing = nativeVlg != null ? nativeVlg.spacing : 6f;
-            vlg.childControlWidth = true;
-            vlg.childControlHeight = true;
-            vlg.childForceExpandWidth = false;
-            vlg.childForceExpandHeight = false;
+            var hlg = _panel.GetComponent<HorizontalLayoutGroup>();
+            var nhlg = nativeKb.GetComponent<HorizontalLayoutGroup>();
+            hlg.childAlignment = TextAnchor.MiddleRight;
+            hlg.spacing = nhlg != null ? nhlg.spacing : 40f;
+            hlg.childControlWidth = true;
+            hlg.childControlHeight = true;
+            hlg.childForceExpandWidth = false;
+            hlg.childForceExpandHeight = false;
 
             var fitter = _panel.GetComponent<ContentSizeFitter>();
             fitter.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
@@ -204,7 +135,7 @@ namespace SmartStorageAndFactories
 
             _rows = new HintRow[MaxRows];
             for (int i = 0; i < MaxRows; i++)
-                _rows[i] = CloneVanillaRow(_panel.transform, rowTemplate, keyRef, labelRef, i);
+                _rows[i] = CloneVanillaRow(_panel.transform, templateRow, i);
 
             _panel.SetActive(false);
             return true;
@@ -220,12 +151,6 @@ namespace SmartStorageAndFactories
 
             if (row.KeyText != null)
                 row.KeyText.text = keyText;
-            if (row.KeyLayout != null)
-            {
-                float width = keyText.Length >= 3 ? 56f : (keyText.Length == 2 ? 42f : 32f);
-                row.KeyLayout.minWidth = width;
-                row.KeyLayout.preferredWidth = width;
-            }
             if (row.LabelText != null)
                 row.LabelText.text = labelText;
         }
