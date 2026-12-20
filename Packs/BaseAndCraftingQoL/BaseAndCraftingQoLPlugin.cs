@@ -512,6 +512,32 @@ namespace BaseAndCraftingQoL
             }
             return codes;
         }
+
+        // Also allow overfilling fuel (wood) on Stone Ovens / CookingStations that use fuel.
+        [HarmonyPatch(typeof(CookingStation), "OnAddFuelSwitch")]
+        [HarmonyPrefix]
+        private static void CookingFuelPrefix(CookingStation __instance, out int __state)
+        {
+            __state = -1;
+            if (!BaseAndCraftingQoLPlugin.SmelterOverfillEnabled.Value ||
+                !BaseAndCraftingQoLPlugin.AllowOverfillFuel.Value ||
+                __instance == null ||
+                __instance.m_maxFuel <= 0)
+            {
+                return;
+            }
+            __state = __instance.m_maxFuel;
+            __instance.m_maxFuel = Math.Max(__state, 99999);
+        }
+
+        [HarmonyPatch(typeof(CookingStation), "OnAddFuelSwitch")]
+        [HarmonyFinalizer]
+        private static Exception CookingFuelFinalizer(CookingStation __instance, int __state, Exception __exception)
+        {
+            if (__instance != null && __state >= 0)
+                __instance.m_maxFuel = __state;
+            return __exception;
+        }
     }
     #endregion
 

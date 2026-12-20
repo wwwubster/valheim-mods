@@ -8,6 +8,7 @@
 - Added **Universal Snap Points** (`12_UniversalSnap`): adds cached local-bounds snap points to chests (bottom & top corners + center for flush rows and stacking) and other build pieces with fewer than 4 snap points.
 - Added **Ghost Blueprints** (`13_Blueprints`, toggle with **`F8`**): capture nearby structures into saved blueprints, preview & rotate a cyan ghost, place individual buildable ghosts, and **left-click each ghost to "repair"/build it in** (`Shift+Right-Click` removes a ghost, `Undo` / `Clear Ghosts` in menu). Optional `InstantPlaceAll` setting (default `false`).
 - Moved **Storage Hover Contents** (`14_StorageHoverContents`) here from `SmartStorageAndFactories`: shows up to top 4 items on hover for chests, boat holds, and carts (ZDO-cached as `BCQ_Summary`), plus a toggleable **`H`** hotkey & native bottom-right Valheim **`KeyHints`** tooltip (`ShowKeyHint`).
+- Fixed **Smelter Overfill** not working on **Stone Ovens**: extended fuel overfill to `CookingStation.OnAddFuelSwitch`.
 
 ## 1.0.25
 - Added `Friendly Animal Safe Builds` demo GIF to `README.md` and tagged package with `AI Generated` on Thunderstore.
