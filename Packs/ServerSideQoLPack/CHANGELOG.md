@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.13
+- Updated Thunderstore description, README (matching current versions and default timers), and bumped dependencies (`ServerSleepTimeSkip 1.0.19`, `ServerTreeRegrowth 1.0.4`).
+
 ## 1.0.12
 - Updated `wwwubster-ServerSleepTimeSkip` to `1.0.18` (awake players who didn't go to bed no longer receive `SleepStop` or get the `Rested` buff when night skips).
 

@@ -22,7 +22,7 @@ namespace MapAndMarkers
     {
         public const string PluginGuid = "com.wwwubster.mapandmarkers";
         public const string PluginName = "Map And Markers QoL";
-        public const string PluginVersion = "1.0.26";
+        public const string PluginVersion = "1.0.27";
 
         // Map Text Toggle
         internal static ConfigEntry<bool> MapVisualsEnabled;

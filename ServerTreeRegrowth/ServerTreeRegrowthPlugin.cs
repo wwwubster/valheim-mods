@@ -16,7 +16,7 @@ namespace ServerTreeRegrowth
     {
         public const string PluginGuid = "com.wwwubster.servertreeregrowth";
         public const string PluginName = "Server Tree Regrowth (Server-Side)";
-        public const string PluginVersion = "1.0.3";
+        public const string PluginVersion = "1.0.4";
 
         internal static ManualLogSource Log;
 

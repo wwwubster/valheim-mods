@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.63
+- Updated Thunderstore description, README (replacing outdated `SmartCraftStorage` reference with `SmartStorageAndFactories` and refreshing all feature lists/GIFs), and bumped bundled mod versions (`SmartStorageAndFactories 1.0.27`, `BaseAndCraftingQoL 1.0.31`, `GameplayAndCombatQoL 1.0.42`, `MapAndMarkers 1.0.27`).
+
 ## 1.0.62
 - Updated `wwwubster-SmartStorageAndFactories` to `1.0.26`, `wwwubster-BaseAndCraftingQoL` to `1.0.30`, and `wwwubster-MapAndMarkers` to `1.0.26` (full-suite verified fixes: real cloned vanilla bottom-right `KeyHints` bars, fixed `DismantleItems` hand-crafting list + refunds, fixed `PortalTagDropdown` layout clipping, and real shaded terrain shader for `PortalMapPreview`).
 

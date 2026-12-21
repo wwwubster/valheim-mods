@@ -4,8 +4,8 @@ schemaVersion = "0.0.1"
 [package]
 namespace = "wwwubster"
 name = "ServerSleepTimeSkip"
-versionNumber = "1.0.18"
-description = "100% server-side mod: majority/percentage sleep voting with countdown, plus 1:1 overnight progression for taming and optional multiplier for fermenters, crops, bees, and breeding."
+versionNumber = "1.0.19"
+description = "100% server-side majority/percentage sleep voting with countdown, awake-player protection (non-sleepers keep movement & do not get Rested), sleeping invulnerability, and 1:1 overnight progression for taming, cooldowns & timers."
 websiteUrl = "https://github.com/wwwubster/valheim-mods"
 containsNsfwContent = false
 

@@ -1,78 +1,61 @@
 # wwwubster's Client-Side QoL Pack
 
-A curated 100% client-side Valheim quality-of-life modpack combining `wwwubster`'s QoL packs with popular community QoL mods. Safe to use on vanilla or lightly modded servers without requiring other players to install it.
+A curated 100% client-side Valheim quality-of-life modpack combining `wwwubster`'s QoL mods with popular community QoL mods. Safe to use on vanilla or lightly modded servers without requiring other players to install it. Press **`F1`** in-game to edit any mod setting live via `ConfigurationManager`.
 
 ## Included Mods
 
-### wwwubster QoL Packs
-- **BaseAndCraftingQoL** (`1.0.25`): Zero-visual-loss base frametime optimizer, dismantle boats/carts anywhere, smelter overfill, fermenter timer, safe idol upgrades, fast teleports, precision pickaxe, and friendly-animal safe builds/crops/vehicles.
-- **GameplayAndCombatQoL** (`1.0.32`): Inventory Forsaken Power selector (no spoilers, overnight cooldown progression on sleep), sleep damage protection, attack animation cancel, auto re-equip after swim, status DoT survival (`1 HP` floor, Freezing death enabled), `3x` skill recovery with peak display, floating dropped items, dodge roll fall avoidance, staged crossbow reloads, retrievable arrows/bolts, and bow out-of-stamina auto-fire.
-- **MapAndMarkers** (`1.0.21`): Compact top-left marker text toggle (`Vanilla` / `Always Show` / `Hidden`), auto-cross & grey out past death markers, anti-clutter portal pins, live ship & cart location pins, and sight-based map reveal.
+### wwwubster QoL Mods
+- **SmartStorageAndFactories** (`1.0.27`): Craft & build from nearby chests (`40m`), fast Quick Stack (`Shift+E`) & Restock (`Ctrl+E`), unified item Lock & VR-friendly `SET TARGET COUNT` slider, ZDO-synced Input/Output chest linking for all factory types (including Stone Oven away-harvest, Wisp Fountains, Birds' Nests, and tamed animal species), `Unlink` (`K`), `Auto-Out` (`U`), and native bottom-right `KeyHints`.
+- **BaseAndCraftingQoL** (`1.0.31`): Base frametime optimizer, dismantle boats/carts anywhere, smelter/oven/fireplace overfill, fermenter timer, fast teleports, precision pickaxe, friendly-animal safe builds/crops/vehicles, 1-click Repair All (optional auto-repair on open), Double Dragon Bed, universal snap points (chests & build pieces), `F8` ghost blueprints, storage hover contents (`H` + native `KeyHints`), plus optional Safe Idol Upgrade & `DISMANTLE` crafting tab (both off by default).
+- **GameplayAndCombatQoL** (`1.0.42`): Inventory Forsaken Power selector (no spoilers, overnight cooldown progression on sleep), attack animation cancel, auto re-equip after swim, status DoT survival (`1 HP` floor, Freezing death enabled), `3x` skill recovery with peak display, floating dropped items, dodge roll fall avoidance (air-start + downhill slope-hugging), staged crossbow reloads (keep loaded on holster), retrievable arrows/bolts, bow out-of-stamina auto-fire, VR-safe auto-equip shield, stop-drop-and-roll fire smothering, wind & movement blown capes, and realistic projectile physics (arrows, bolts, grappling hooks).
+- **MapAndMarkers** (`1.0.27`): Compact top-left marker text toggle (`Vanilla` / `Always Show` / `Hidden`), auto-cross & grey out past death markers, world-wide ZDO auto portal pins with hub clustering, live ship & cart location pins, sight-based map reveal, large-map Quick Jump (`Jump: v` to players & recent locations + live teleport pin sync), and 100% client-side Portal Tag Dropdown with fog-of-war-safe hover mini-map preview.
 
 ### Community QoL Mods
 - **PlantEverything** (`Advize-PlantEverything`)
 - **PlantEasily** (`Advize-PlantEasily`)
 - **QuietPortals** (`Neobotics-QuietPortals`)
-- **SmartCraftStorage** (`Zellds-SmartCraftStorage`)
 - **EquipmentAndQuickSlots** (`RandyKnapp-EquipmentAndQuickSlots`)
-- **ConfigurationManager** (`shudnal-ConfigurationManager`, press `F1` to edit mod configs in-game)
+- **ConfigurationManager** (`shudnal-ConfigurationManager`, press `F1` to configure mods in-game)
 - **Dependencies**: `BepInExPack_Valheim`, `Jotunn`, `YamlDotNet`
 
 ## Demos
 
-### Map Visuals & Markers
+### Smart Storage & Factories
+![Craft From Chests](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/ssf_craft_from_chests.gif)
+![Quick Stack & Restock](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/ssf_quickstack_restock.gif)
+![Custom Target Stack Count](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/ssf_custom_lock_count.gif)
+![Factory Linking](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/ssf_factory_linking.gif)
+![Beehives & Animal Feeding](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/ssf_beehive_sap_animal.gif)
+![Unlink & KeyHints](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/ssf_unlink_keyhints.gif)
+
+### Map & Markers
 ![Map And Markers](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/map_and_markers.gif)
-
-### Sight-Based Mapping
 ![Sight-Based Mapping](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/sight_mapping.gif)
+![Map Quick Jump](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/map_quick_jump.gif)
+![Portal Tag Dropdown & Map Preview](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/map_portal_dropdown.gif)
 
-### Dismantle Vehicles
+### Base & Crafting QoL
 ![Dismantle Vehicles](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/dismantle_vehicles.gif)
-
-### Smelter Overfill
 ![Smelter Overfill](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/smelter_overfill.gif)
-
-### Fermenter Timer
 ![Fermenter Timer](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/fermenter_timer.gif)
-
-### Safe Idol Upgrade
 ![Safe Idol Upgrade](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/safe_idol_upgrade.gif)
-
-### Fast Teleport
 ![Fast Teleport](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/fast_teleport.gif)
-
-### Precision Pickaxe
 ![Precision Pickaxe](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/precision_pickaxe.gif)
-
-### Friendly Animal Safe Builds
 ![Friendly Animal Safe Builds](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/friendly_animal_safe_builds.gif)
+![Storage Hover Contents](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/bcq_storage_hover.gif)
+![Dismantle Items](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/bcq_dismantle_items.gif)
 
-### Forsaken Power Selector
+### Gameplay & Combat QoL
 ![Forsaken Power Selector](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/forsaken_power_selector.gif)
-
-### Attack Animation Cancel
 ![Attack Animation Cancel](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/attack_cancel.gif)
-
-### Auto Re-equip After Swim
 ![Auto Re-equip After Swim](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/auto_reequip_swim.gif)
-
-### Status DoT Survival
 ![Status DoT Survival](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/status_dot_survival.gif)
-
-### Skill Recovery & Peak
 ![Skill Recovery and Peak](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/skill_recovery_peak.gif)
-
-### Floating Items
 ![Floating Items](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/floating_items.gif)
-
-### Dodge Roll Fall Avoidance
 ![Dodge Roll Fall Avoidance](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/dodge_roll_fall.gif)
-
-### Staged Crossbow Reload
 ![Staged Crossbow Reload](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/staged_crossbow_reload.gif)
-
-### Retrievable Arrows
 ![Retrievable Arrows](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/retrievable_arrows.gif)
-
-### Bow Out-of-Stamina Auto-Fire
 ![Bow Out-of-Stamina Auto-Fire](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/bow_out_of_stamina_fire.gif)
+![Auto-Equip Shield](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/auto_equip_shield.gif)
+![Stop, Drop, and Roll](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/gcq_stop_drop_roll.gif)
+![Wind-Blown Capes](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/gcq_wind_blown_capes.gif)

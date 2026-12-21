@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.27
+- Updated Thunderstore package description and README to reflect current features (unified single-dot Lock + Target slider, 6-button toolbar with Unlink `K`, 40m radius, Wisp Fountain/Birds' Nest/animal-type linking, native vanilla KeyHints, and updated demo GIFs).
+
 ## 1.0.26
 - Fixed bottom-right factory `KeyHints` to clone Valheim's real **`CombatHints/Keyboard/PrimaryAttack`** row (`key_base` 9-slice sprite, native font/shadow, horizontal bar) anchored cleanly in the **bottom-right corner** clear of the HP/food HUD.
 

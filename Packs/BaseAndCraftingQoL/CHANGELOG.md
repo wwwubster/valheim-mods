@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.31
+- Updated Thunderstore package description and README to accurately reflect all 14 current modules (including optional Safe Idol Upgrade and Dismantle Items disabled by default) and latest feature demo GIFs.
+
 ## 1.0.30
 - Fixed bottom-right `[H] Contents: ON/OFF` `KeyHints` to clone Valheim's real **`CombatHints/Keyboard/PrimaryAttack`** row anchored cleanly in the **bottom-right corner**.
 - Fixed **`DismantleItems`** empty list in hand-crafting mode (removed `m_repairStation == null` filter that excluded `Club`/`AxeStone`/`Torch`, fixed `RecipeDataPair` reflection instantiation, and styled `Dismantle` button text gold when active / muted grey when disabled).

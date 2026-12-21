@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.27
+- Updated Thunderstore package description and README to reflect all 7 current modules and added Map Quick Jump + Portal Tag Dropdown demo GIFs.
+
 ## 1.0.26
 - Fixed **`PortalTagDropdown`** frame-0 layout clipping and added loaded `TeleportWorld` overlay so newly placed/renamed portals appear immediately.
 - Fixed **`PortalMapPreview`** to render with Valheim's real `Minimap.m_mapImageSmall.material` shader (authentic shaded biome terrain + fog-of-war instead of raw biome mask) and tightened preview zoom (~2.5x closer).

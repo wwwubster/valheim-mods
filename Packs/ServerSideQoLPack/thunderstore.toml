@@ -4,15 +4,15 @@ schemaVersion = "0.0.1"
 [package]
 namespace = "wwwubster"
 name = "wwwubsters_Server_Side_QoL_Pack"
-versionNumber = "1.0.12"
-description = "wwwubster's Server-Side QoL Pack: 100% server-side Valheim QoL modpack (clients do not need to install anything)."
+versionNumber = "1.0.13"
+description = "100% server-side Valheim QoL modpack combining ServerSleepTimeSkip (majority sleep, awake-player protection, overnight timers) and ServerTreeRegrowth (automatic stump/sapling regrowth). Clients need nothing."
 websiteUrl = "https://github.com/wwwubster/valheim-mods"
 containsNsfwContent = false
 
 [package.dependencies]
 denikson-BepInExPack_Valheim = "5.4.2360"
-wwwubster-ServerSleepTimeSkip = "1.0.18"
-wwwubster-ServerTreeRegrowth = "1.0.3"
+wwwubster-ServerSleepTimeSkip = "1.0.19"
+wwwubster-ServerTreeRegrowth = "1.0.4"
 
 [build]
 icon = "./icon.png"

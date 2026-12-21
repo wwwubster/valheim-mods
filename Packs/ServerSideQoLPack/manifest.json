@@ -1,11 +1,11 @@
 {
   "name": "wwwubsters_Server_Side_QoL_Pack",
-  "version_number": "1.0.12",
+  "version_number": "1.0.13",
   "website_url": "https://github.com/wwwubster/valheim-mods",
-  "description": "wwwubster's Server-Side QoL Pack: 100% server-side Valheim QoL modpack (clients do not need to install anything).",
+  "description": "100% server-side Valheim QoL modpack combining ServerSleepTimeSkip (majority sleep, awake-player protection, overnight timers) and ServerTreeRegrowth (automatic stump/sapling regrowth). Clients need nothing.",
   "dependencies": [
     "denikson-BepInExPack_Valheim-5.4.2360",
-    "wwwubster-ServerSleepTimeSkip-1.0.18",
-    "wwwubster-ServerTreeRegrowth-1.0.3"
+    "wwwubster-ServerSleepTimeSkip-1.0.19",
+    "wwwubster-ServerTreeRegrowth-1.0.4"
   ]
 }

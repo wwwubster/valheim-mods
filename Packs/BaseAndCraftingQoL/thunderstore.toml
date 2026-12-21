@@ -4,8 +4,8 @@ schemaVersion = "0.0.1"
 [package]
 namespace = "wwwubster"
 name = "BaseAndCraftingQoL"
-versionNumber = "1.0.30"
-description = "Client-side base & crafting QoL: base frametime optimizer, dismantle boats/carts anywhere, smelter overfill, fermenter timer, safe idol upgrades, and fast teleports."
+versionNumber = "1.0.31"
+description = "Client-side base & crafting QoL: base optimizer, vehicle dismantle, smelter/oven/fireplace overfill, fermenter timer, fast teleports, precision pickaxe, safe pet builds, repair all, double dragon bed, universal snap, ghost blueprints & chest hover."
 websiteUrl = "https://github.com/wwwubster/valheim-mods"
 containsNsfwContent = false
 

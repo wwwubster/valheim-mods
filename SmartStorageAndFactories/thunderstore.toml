@@ -4,8 +4,8 @@ schemaVersion = "0.0.1"
 [package]
 namespace = "wwwubster"
 name = "SmartStorageAndFactories"
-versionNumber = "1.0.26"
-description = "Robust crafting from chests, in-inventory Stock/Restock/Lock buttons with lock & restock-lock dots, and direct ZDO-persisted Input/Output chest linking with crafting-upgrade-style dot visuals & Auto-Output toggle for all factory types."
+versionNumber = "1.0.27"
+description = "Craft/build from chests (40m), fast Quick Stack/Restock, unified item Lock & target-count slider, ZDO-synced Input/Output chest linking for all factories & tamed animals, Unlink (K), Auto-Out (U), and native KeyHints. Full VR + flatscreen support."
 websiteUrl = "https://github.com/wwwubster/valheim-mods"
 containsNsfwContent = false
 

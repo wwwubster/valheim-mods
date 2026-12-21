@@ -4,8 +4,8 @@ schemaVersion = "0.0.1"
 [package]
 namespace = "wwwubster"
 name = "ServerTreeRegrowth"
-versionNumber = "1.0.3"
-description = "100% server-side automatic tree regrowth: auto-removes leftover stumps when trees are knocked down and replants vanilla saplings (or schedules timed regrowth for sapling-less trees)—clients do not need this mod."
+versionNumber = "1.0.4"
+description = "100% server-side automatic tree regrowth: auto-removes leftover stumps (1.5s), replants vanilla saplings (2.5s), schedules 50m world-clock regrowth for sapling-less trees, and skips player base areas. Clients need nothing."
 websiteUrl = "https://github.com/wwwubster/valheim-mods"
 containsNsfwContent = false
 

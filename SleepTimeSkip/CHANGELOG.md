@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.19
+- Updated Thunderstore package description and README to document that non-sleeping players do not receive a free Rested buff alongside awake-player protection and overnight timer progression.
+
 ## 1.0.18
 - **Awake players no longer get `Rested` when night skips**: `RouteSleepRpcsOnlyToInBedPlayers` now tracks the exact peer UIDs who were in bed at `SleepStart` and routes `SleepStop` exclusively to those sleepers. Players who didn't go to bed never receive `SleepStart` or `SleepStop` (no black screen, no freeze, and no free `Rested` buff).
 

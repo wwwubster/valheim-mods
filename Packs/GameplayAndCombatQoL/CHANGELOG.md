@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.42
+- Updated Thunderstore package description and README to reflect all 14 current modules and added Stop, Drop, and Roll + Wind-Blown Capes demo GIFs.
+
 ## 1.0.41
 - Added **Realistic Projectile Physics** (`14_ProjectilePhysics`, enabled by default):
   - Arrows, crossbow bolts, and grappling hooks launch faster initially (`1.45x` / `1.55x` / `1.50x`) and decelerate naturally with gravity and quadratic air friction (`v^2` drag).
