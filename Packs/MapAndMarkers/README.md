@@ -19,3 +19,9 @@
 
 ### Sight-Based Mapping
 ![Sight-Based Mapping](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/sight_mapping.gif)
+
+### Map Quick Jump
+![Map Quick Jump](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/map_quick_jump.gif)
+
+### Portal Tag Dropdown & Map Preview
+![Portal Tag Dropdown & Map Preview](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/map_portal_dropdown.gif)

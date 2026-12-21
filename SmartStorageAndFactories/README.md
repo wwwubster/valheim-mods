@@ -50,3 +50,6 @@ Inspired by **Zellds' SmartCraft-Storage**, **Smart Storage And Factories** is a
 
 ### Beehives, Sap Extractors & Tamed Animal Feeding
 ![Beehives & Animal Feeding](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/ssf_beehive_sap_animal.gif)
+
+### Unlink Hotkey & Native Vanilla KeyHints
+![Unlink & KeyHints](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/ssf_unlink_keyhints.gif)

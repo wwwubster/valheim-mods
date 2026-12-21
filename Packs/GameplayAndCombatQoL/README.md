@@ -53,3 +53,9 @@
 
 ### Auto-Equip Shield (VR-Safe)
 ![Auto-Equip Shield](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/auto_equip_shield.gif)
+
+### Stop, Drop, and Roll
+![Stop, Drop, and Roll](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/gcq_stop_drop_roll.gif)
+
+### Wind-Blown Capes
+![Wind-Blown Capes](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/gcq_wind_blown_capes.gif)

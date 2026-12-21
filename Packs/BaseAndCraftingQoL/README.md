@@ -40,3 +40,9 @@
 
 ### Friendly Animal Safe Builds
 ![Friendly Animal Safe Builds](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/friendly_animal_safe_builds.gif)
+
+### Storage Hover Contents (`H`)
+![Storage Hover Contents](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/bcq_storage_hover.gif)
+
+### Dismantle Items (`DISMANTLE` Tab, Disabled by Default)
+![Dismantle Items](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/bcq_dismantle_items.gif)
