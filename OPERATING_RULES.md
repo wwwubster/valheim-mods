@@ -21,8 +21,12 @@ Derived from project history so every feature ships cleanly end-to-end without s
      - Never leave the active player, world, resolution, UI scale, or game settings changed after testing.
    - Always remove temporary test plugins in `finally`.
 
-3. **In-Game Testing Required**
+3. **In-Game Testing Required (Use `LiveModReloader` — Don't Relaunch Between Iterations!)**
    - Every new feature or behavior fix must be verified inside real Valheim with explicit pass/fail checks before shipping.
+   - **Use `LiveModReloader` (`BepInEx/plugins/wwwubster-LiveModReloader/LiveModReloader.dll`) + `BepInEx/scripts/`** when iterating on mods, testing fixes, and shooting/re-shooting/improving GIFs:
+     - Launch `TestViking` on `TestWorld` (`-savedir C:\Users\Eric\ValheimMods\test_save`) **once** with the mod(s) under test and `ModTestRunner.dll` staged in `BepInEx/scripts/` (temporarily disabling any duplicate `BepInEx/plugins/` copy of the mod under test for that session, and restoring it in `finally`).
+     - After each code or GIF-framing tweak, run `.\hotreload.ps1 -Mod <ModName>[,ModTestRunner]` to rebuild, copy to `BepInEx/scripts/` (never locked on disk), trigger `.reload`, and re-run tests/GIF capture in ~2–3 seconds **without closing or relaunching Valheim**.
+     - Always remove temporary `BepInEx/scripts/*.dll` test files and restore any parked `plugins/` copy in `finally` when the test session ends.
 
 4. **GIFs & Visual Verification**
    - **Mandatory GIF coverage for every possible mod & feature**: Every mod and every visually demonstrable feature (where a GIF is feasible) MUST have a relevant in-game GIF in `docs/screenshots/` linked from that mod's `README.md` (and Thunderstore page). Whenever auditing or releasing, check every mod README for missing feature GIFs and close the gaps.
