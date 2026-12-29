@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.28
+- Fixed remote player icons glitching/flickering between source and destination portals after teleporting:
+  - Stopped reading stale out-of-zone `ZDOMan.GetZDO(characterID)` positions (which freeze at the departure portal once a remote player leaves your ZDO interest area) and instead snap `m_playerPins` directly to `ZNet.PlayerInfo.m_position` on `>50m` jumps while setting `m_pinUpdateRequired = true`.
+  - Updated `ResolveLivePlayerPosition` (used by Map Quick Jump) to only use loaded nearby `Player` transforms when they agree with `info.m_position`, otherwise falling back to `info.m_position`.
+
 ## 1.0.27
 - Updated Thunderstore package description and README to reflect all 7 current modules and added Map Quick Jump + Portal Tag Dropdown demo GIFs.
 

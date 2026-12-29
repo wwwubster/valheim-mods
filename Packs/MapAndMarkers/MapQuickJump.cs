@@ -22,20 +22,35 @@ namespace MapAndMarkers
         private static readonly FieldInfo LargeZoomField = AccessTools.Field(typeof(Minimap), "m_largeZoom");
         private static readonly FieldInfo TempPlayerInfoField = AccessTools.Field(typeof(Minimap), "m_tempPlayerInfo");
         private static readonly FieldInfo PlayerPinsField = AccessTools.Field(typeof(Minimap), "m_playerPins");
+        private static readonly FieldInfo PinUpdateRequiredField = AccessTools.Field(typeof(Minimap), "m_pinUpdateRequired");
         private static readonly MethodInfo WorldToMapPointMethod = AccessTools.Method(typeof(Minimap), "WorldToMapPoint",
             new[] { typeof(Vector3), typeof(float).MakeByRefType(), typeof(float).MakeByRefType() });
         private static float _sampleTimer;
 
+        private static bool IsValidWorldPos(Vector3 pos)
+        {
+            return !float.IsNaN(pos.x) && !float.IsNaN(pos.y) && !float.IsNaN(pos.z)
+                && pos.y > -1000f && pos.y < 10000f;
+        }
+
         internal static Vector3 ResolveLivePlayerPosition(ZNet.PlayerInfo info)
         {
-            if (info.m_publicPosition && info.m_characterID != ZDOID.None && ZDOMan.instance != null)
+            // Never read ZDOMan.GetZDO(info.m_characterID) for remote players: once a player teleports
+            // outside our local ZDO interest zones, their cached ZDO freezes at the old portal while
+            // info.m_position (synced globally via ZNet) is already at the destination.
+            // Only prefer a live transform if the player is actively loaded nearby and agrees with info.m_position.
+            if (info.m_publicPosition && info.m_characterID != ZDOID.None)
             {
-                ZDO zdo = ZDOMan.instance.GetZDO(info.m_characterID);
-                if (zdo != null)
+                var loaded = Player.GetAllPlayers();
+                for (int i = 0; i < loaded.Count; i++)
                 {
-                    Vector3 zdoPos = zdo.GetPosition();
-                    if (!float.IsNaN(zdoPos.x) && !float.IsNaN(zdoPos.z) && zdoPos.y > -1000f && zdoPos.y < 10000f)
-                        return zdoPos;
+                    Player p = loaded[i];
+                    if (p == null || p.IsTeleporting() || p.GetZDOID() != info.m_characterID)
+                        continue;
+                    Vector3 live = p.transform.position;
+                    if (IsValidWorldPos(live) && (live - info.m_position).sqrMagnitude <= 2500f)
+                        return live;
+                    break;
                 }
             }
             return info.m_position;
@@ -43,7 +58,7 @@ namespace MapAndMarkers
 
         internal static void SyncLivePlayerPins(Minimap minimap)
         {
-            if (minimap == null || TempPlayerInfoField == null || PlayerPinsField == null || ZDOMan.instance == null)
+            if (minimap == null || TempPlayerInfoField == null || PlayerPinsField == null)
                 return;
 
             var infos = TempPlayerInfoField.GetValue(minimap) as List<ZNet.PlayerInfo>;
@@ -52,6 +67,7 @@ namespace MapAndMarkers
                 return;
 
             int count = Mathf.Min(infos.Count, pins.Count);
+            bool snappedAny = false;
             for (int i = 0; i < count; i++)
             {
                 ZNet.PlayerInfo info = infos[i];
@@ -59,10 +75,21 @@ namespace MapAndMarkers
                 if (pin == null || !info.m_publicPosition || info.m_characterID == ZDOID.None)
                     continue;
 
-                Vector3 livePos = ResolveLivePlayerPosition(info);
-                if ((livePos - pin.m_pos).sqrMagnitude > 2500f) // > 50m drift (e.g. long teleport)
-                    pin.m_pos = livePos;
+                Vector3 targetPos = info.m_position;
+                if (!IsValidWorldPos(targetPos))
+                    continue;
+
+                // Vanilla UpdatePlayerPins moves pins at 200 m/s, causing long portal jumps to slowly slide
+                // across the map for 15-30s. Snap directly to ZNet's authoritative info.m_position on >50m jumps.
+                if ((targetPos - pin.m_pos).sqrMagnitude > 2500f)
+                {
+                    pin.m_pos = targetPos;
+                    snappedAny = true;
+                }
             }
+
+            if (snappedAny && PinUpdateRequiredField != null)
+                PinUpdateRequiredField.SetValue(minimap, true);
         }
 
         public static void TickRecord()

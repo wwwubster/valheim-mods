@@ -1,6 +1,6 @@
 {
   "name": "MapAndMarkers",
-  "version_number": "1.0.27",
+  "version_number": "1.0.28",
   "website_url": "https://github.com/wwwubster/valheim-mods",
   "description": "Client-side map QoL: marker text toggle, auto-cross & grey death pins, world-wide auto portal pins, live ship & cart pins, sight-based map reveal, large-map quick jump, and client-side portal tag dropdown with fog-safe mini-map preview.",
   "dependencies": [

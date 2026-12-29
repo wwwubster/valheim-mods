@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.68
+- Updated `wwwubster-MapAndMarkers` to `1.0.28` (fixed remote player map icons glitching/flickering between source and destination portals after teleporting by snapping to `ZNet.PlayerInfo.m_position` instead of stale out-of-zone ZDOs).
+
 ## 1.0.67
 - Updated `wwwubster-SmartStorageAndFactories` to `1.0.28` (fixed VR inventory click/interaction bug: stripped cloned `UIGamePad`/`UIInputHandler`/child raycasters from toolbar buttons, set `UI` layer recursively for VHVR's `_guiCamera`, fixed duplicate toolbar leak and width clipping, and hardened click prefixes).
 

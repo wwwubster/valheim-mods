@@ -4,7 +4,7 @@ schemaVersion = "0.0.1"
 [package]
 namespace = "wwwubster"
 name = "MapAndMarkers"
-versionNumber = "1.0.27"
+versionNumber = "1.0.28"
 description = "Client-side map QoL: marker text toggle, auto-cross & grey death pins, world-wide auto portal pins, live ship & cart pins, sight-based map reveal, large-map quick jump, and client-side portal tag dropdown with fog-safe mini-map preview."
 websiteUrl = "https://github.com/wwwubster/valheim-mods"
 containsNsfwContent = false
