@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.67
+- Updated `wwwubster-SmartStorageAndFactories` to `1.0.28` (fixed VR inventory click/interaction bug: stripped cloned `UIGamePad`/`UIInputHandler`/child raycasters from toolbar buttons, set `UI` layer recursively for VHVR's `_guiCamera`, fixed duplicate toolbar leak and width clipping, and hardened click prefixes).
+
 ## 1.0.66
 - Updated `wwwubster-GameplayAndCombatQoL` to `1.0.45` (progressive fire fade across dodge rolls, higher shoulder-level cape flex, restrained natural cape wind/movement boost, and refreshed demo GIFs).
 

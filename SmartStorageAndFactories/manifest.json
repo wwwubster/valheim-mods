@@ -1,6 +1,6 @@
 {
   "name": "SmartStorageAndFactories",
-  "version_number": "1.0.27",
+  "version_number": "1.0.28",
   "website_url": "https://github.com/wwwubster/valheim-mods",
   "description": "Craft/build from chests (40m), fast Quick Stack/Restock, unified item Lock & target-count slider, ZDO-synced Input/Output chest linking for all factories & tamed animals, Unlink (K), Auto-Out (U), and native KeyHints. Full VR + flatscreen support.",
   "dependencies": [

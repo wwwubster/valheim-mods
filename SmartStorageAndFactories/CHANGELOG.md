@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.28
+- **VR Inventory Interaction Fix (`VHVR_Fork`):**
+  - Stripped cloned `UIGamePad`, `UIInputHandler`, `Canvas`, `GraphicRaycaster`, `LayoutElement`, and child raycast elements from toolbar buttons cloned off `m_tabCraft` and disabled button navigation (`Navigation.Mode.None`) so VR controller inputs can never accidentally trigger `Lock`/`Target` brush modes or steal inventory focus.
+  - Set `UI` layer recursively on `SSF_Toolbar`, button icons, labels, `SSF_LockDot`, `SSF_TargetText`, and `SSF_FactoryPopup` so VHVR's `_guiCamera` renders all Smart Storage UI cleanly in VR instead of blank invisible buttons.
+  - Fixed duplicate `SSF_Toolbar` spawning when reopening a container, fixed `RefreshToolbarLabels()` clipping the 6th `Unlink` button width (`276 -> 328`), stopped `UpdateTargetText` from dirtying Canvas hierarchy every frame, and wrapped `OnLeftDown`/`OnRightDown` prefixes defensively so normal item clicks/drags can never be blocked.
+
 ## 1.0.27
 - Updated Thunderstore package description and README to reflect current features (unified single-dot Lock + Target slider, 6-button toolbar with Unlink `K`, 40m radius, Wisp Fountain/Birds' Nest/animal-type linking, native vanilla KeyHints, and updated demo GIFs).
 

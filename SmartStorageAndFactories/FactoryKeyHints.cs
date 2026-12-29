@@ -111,6 +111,7 @@ namespace SmartStorageAndFactories
 
             // Match Valheim's exact bottom-right horizontal Keyboard hint bar layout.
             _panel = new GameObject("SSF_FactoryHints", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(ContentSizeFitter));
+            _panel.layer = hints.gameObject.layer;
             _panel.transform.SetParent(hints.transform, false);
 
             // Hard-anchor bottom-right matching Valheim's native right-side KeyHints corner (never bottom-left over HP/food).

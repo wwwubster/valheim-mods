@@ -931,6 +931,41 @@ namespace SmartStorageAndFactories
                 _targetBtnBg.color = _brushMode == 3 ? new Color(1.00f, 0.78f, 0.30f, 1f) : Color.white;
         }
 
+        private static void SetLayerRecursive(GameObject go, int layer)
+        {
+            if (go == null)
+                return;
+            go.layer = layer;
+            Transform t = go.transform;
+            for (int i = 0; i < t.childCount; i++)
+                SetLayerRecursive(t.GetChild(i).gameObject, layer);
+        }
+
+        private static void StripClonedInteractiveComponents(GameObject go, bool destroyTooltipIfNoPrefab, bool destroyAllTooltips)
+        {
+            if (go == null)
+                return;
+
+            foreach (var c in go.GetComponentsInChildren<LayoutElement>(true))
+                UnityEngine.Object.DestroyImmediate(c);
+            foreach (var c in go.GetComponentsInChildren<UIGamePad>(true))
+                UnityEngine.Object.DestroyImmediate(c);
+            foreach (var c in go.GetComponentsInChildren<UIInputHandler>(true))
+                UnityEngine.Object.DestroyImmediate(c);
+            foreach (var c in go.GetComponentsInChildren<UIDragHandler>(true))
+                UnityEngine.Object.DestroyImmediate(c);
+            foreach (var c in go.GetComponentsInChildren<GraphicRaycaster>(true))
+                UnityEngine.Object.DestroyImmediate(c);
+            foreach (var c in go.GetComponentsInChildren<Canvas>(true))
+                UnityEngine.Object.DestroyImmediate(c);
+
+            foreach (var tip in go.GetComponentsInChildren<UITooltip>(true))
+            {
+                if (destroyAllTooltips || (destroyTooltipIfNoPrefab && tip.m_tooltipPrefab == null))
+                    UnityEngine.Object.DestroyImmediate(tip);
+            }
+        }
+
         private static void RefreshToolbarLabels()
         {
             if (_toolbar == null)
@@ -944,15 +979,27 @@ namespace SmartStorageAndFactories
             }
             var barRt = _toolbar.GetComponent<RectTransform>();
             if (barRt != null)
-                barRt.sizeDelta = new Vector2(276f, show ? 70f : 56f);
+                barRt.sizeDelta = new Vector2(328f, show ? 70f : 56f);
         }
 
         private static void EnsureButtons(InventoryGui gui)
         {
-            if (gui.m_player.Find("SSF_Toolbar") != null)
+            if (gui == null || gui.m_player == null)
+                return;
+            if (_toolbar != null)
                 return;
 
+            Transform existing = gui.m_player.Find("SSF_Toolbar")
+                ?? (gui.m_container != null ? gui.m_container.Find("SSF_Toolbar") : null);
+            if (existing != null)
+            {
+                _toolbar = existing.gameObject;
+                return;
+            }
+
+            int uiLayer = gui.m_player.gameObject.layer;
             var bar = new GameObject("SSF_Toolbar", typeof(RectTransform));
+            bar.layer = uiLayer;
             _toolbar = bar;
             bar.transform.SetParent(gui.m_player, false);
 
@@ -972,31 +1019,31 @@ namespace SmartStorageAndFactories
             GameObject templateBtn = gui.m_tabCraft != null ? gui.m_tabCraft.gameObject : null;
             Sprite[] icons = GetButtonIcons();
 
-            CreateIconButton(bar.transform, templateBtn, "StockBtn", icons[0], "Stock", "Quick Stack (Shift+E)", new Vector2(10f, -6f), () =>
+            CreateIconButton(bar.transform, templateBtn, font, "StockBtn", icons[0], "Stock", "Quick Stack (Shift+E)", new Vector2(10f, -6f), () =>
             {
                 Player p = Player.m_localPlayer;
                 if (p != null) QuickStackService.Execute(p);
             });
 
-            CreateIconButton(bar.transform, templateBtn, "RestockBtn", icons[1], "Restock", "Restock (Ctrl+E)", new Vector2(62f, -6f), () =>
+            CreateIconButton(bar.transform, templateBtn, font, "RestockBtn", icons[1], "Restock", "Restock (Ctrl+E)", new Vector2(62f, -6f), () =>
             {
                 Player p = Player.m_localPlayer;
                 if (p != null) RestockService.Execute(p);
             });
 
-            _lockBtnBg = CreateIconButton(bar.transform, templateBtn, "LockBtn", icons[2], "Lock", "Lock / Restock-Lock Brush (click cycles: Lock -> Restock-Lock -> Unlock; Alt+Click)", new Vector2(114f, -6f), () =>
+            _lockBtnBg = CreateIconButton(bar.transform, templateBtn, font, "LockBtn", icons[2], "Lock", "Lock / Restock-Lock Brush (click cycles: Lock -> Restock-Lock -> Unlock; Alt+Click)", new Vector2(114f, -6f), () =>
             {
                 _brushMode = _brushMode == 1 ? 0 : 1;
                 UpdateBrushLabels();
             });
 
-            _targetBtnBg = CreateIconButton(bar.transform, templateBtn, "TargetBtn", icons[5], "Target", "Set Target Count Slider (click item to adjust; VR-friendly)", new Vector2(166f, -6f), () =>
+            _targetBtnBg = CreateIconButton(bar.transform, templateBtn, font, "TargetBtn", icons[5], "Target", "Set Target Count Slider (click item to adjust; VR-friendly)", new Vector2(166f, -6f), () =>
             {
                 _brushMode = _brushMode == 3 ? 0 : 3;
                 UpdateBrushLabels();
             });
 
-            CreateIconButton(bar.transform, templateBtn, "LinkBtn", icons[4], "Link", "Link Input -> Output (Chest -> Factory or Factory -> Chest; click again or RMB to cancel)", new Vector2(218f, -6f), () =>
+            CreateIconButton(bar.transform, templateBtn, font, "LinkBtn", icons[4], "Link", "Link Input -> Output (Chest -> Factory or Factory -> Chest; click again or RMB to cancel)", new Vector2(218f, -6f), () =>
             {
                 Player p = Player.m_localPlayer;
                 if (p == null) return;
@@ -1007,7 +1054,7 @@ namespace SmartStorageAndFactories
                     FactoryLinkingManager.StartQuickLinkSequence(p);
             });
 
-            CreateIconButton(bar.transform, templateBtn, "UnlinkBtn", icons[6], "Unlink", "Unlink a chest or factory ([E] Chest or Factory; click again or RMB to cancel)", new Vector2(270f, -6f), () =>
+            CreateIconButton(bar.transform, templateBtn, font, "UnlinkBtn", icons[6], "Unlink", "Unlink a chest or factory ([E] Chest or Factory; click again or RMB to cancel)", new Vector2(270f, -6f), () =>
             {
                 Player p = Player.m_localPlayer;
                 if (p == null) return;
@@ -1017,6 +1064,7 @@ namespace SmartStorageAndFactories
                 else
                     FactoryLinkingManager.StartUnlinkMode(p);
             });
+            SetLayerRecursive(bar, uiLayer);
             RefreshToolbarLabels();
         }
 
@@ -1040,7 +1088,9 @@ namespace SmartStorageAndFactories
 
             if (_factoryPopup == null)
             {
+                int uiLayer = gui.m_player.gameObject.layer;
                 _factoryPopup = new GameObject("SSF_FactoryPopup", typeof(RectTransform), typeof(Image));
+                _factoryPopup.layer = uiLayer;
                 _factoryPopup.transform.SetParent(gui.m_player, false);
                 var rt = _factoryPopup.GetComponent<RectTransform>();
                 rt.anchorMin = new Vector2(1f, 0f);
@@ -1077,18 +1127,28 @@ namespace SmartStorageAndFactories
             _factoryPopup.SetActive(true);
         }
 
-        private static Image CreateIconButton(Transform parent, GameObject templateBtn, string name, Sprite iconSprite, string shortLabel, string tooltip, Vector2 pos, Action onClick)
+        private static Image CreateIconButton(Transform parent, GameObject templateBtn, TMP_FontAsset font, string name, Sprite iconSprite, string shortLabel, string tooltip, Vector2 pos, Action onClick)
         {
+            int uiLayer = parent != null ? parent.gameObject.layer : 5;
             GameObject go;
             if (templateBtn != null)
             {
                 go = UnityEngine.Object.Instantiate(templateBtn, parent);
                 go.name = name;
                 go.SetActive(true);
-                var le = go.GetComponent<LayoutElement>();
-                if (le != null) UnityEngine.Object.Destroy(le);
+                StripClonedInteractiveComponents(go, destroyTooltipIfNoPrefab: true, destroyAllTooltips: false);
                 var tip = go.GetComponent<UITooltip>();
                 if (tip != null) tip.m_text = tooltip;
+
+                // Deactivate any pre-existing cloned child objects (Text, Selected, gamepad hints, etc.)
+                // and disable raycastTarget on their Graphics so they cannot intercept VR/mouse pointer hits.
+                for (int i = 0; i < go.transform.childCount; i++)
+                {
+                    Transform child = go.transform.GetChild(i);
+                    child.gameObject.SetActive(false);
+                    foreach (var g in child.GetComponentsInChildren<Graphic>(true))
+                        g.raycastTarget = false;
+                }
             }
             else
             {
@@ -1106,13 +1166,12 @@ namespace SmartStorageAndFactories
 
             var btn = go.GetComponent<Button>();
             btn.interactable = true;
+            btn.navigation = new Navigation { mode = Navigation.Mode.None };
             btn.onClick = new Button.ButtonClickedEvent();
             btn.onClick.AddListener(() => onClick());
 
-            TMP_Text tmp = go.GetComponentInChildren<TMP_Text>(true);
-            if (tmp != null) tmp.gameObject.SetActive(false);
-
             var iconGo = new GameObject("Icon", typeof(RectTransform), typeof(Image));
+            iconGo.layer = uiLayer;
             iconGo.transform.SetParent(go.transform, false);
             var irt = iconGo.GetComponent<RectTransform>();
             irt.anchorMin = Vector2.zero;
@@ -1124,6 +1183,7 @@ namespace SmartStorageAndFactories
             iconImg.raycastTarget = false;
 
             var lblGo = new GameObject("SSF_BtnLabel", typeof(RectTransform), typeof(TextMeshProUGUI));
+            lblGo.layer = uiLayer;
             lblGo.transform.SetParent(go.transform, false);
             var lrt = lblGo.GetComponent<RectTransform>();
             lrt.anchorMin = new Vector2(0.5f, 0f);
@@ -1132,7 +1192,7 @@ namespace SmartStorageAndFactories
             lrt.anchoredPosition = new Vector2(0f, -1f);
             lrt.sizeDelta = new Vector2(54f, 16f);
             var ltxt = lblGo.GetComponent<TextMeshProUGUI>();
-            TMP_FontAsset resolvedLblFont = ResolveFont();
+            TMP_FontAsset resolvedLblFont = font ?? ResolveFont();
             if (resolvedLblFont != null) ltxt.font = resolvedLblFont;
             ltxt.text = shortLabel;
             ltxt.fontSize = 11f;
@@ -1141,29 +1201,24 @@ namespace SmartStorageAndFactories
             ltxt.color = new Color(0.98f, 0.92f, 0.72f, 1f);
             ltxt.textWrappingMode = TextWrappingModes.NoWrap;
             ltxt.raycastTarget = false;
-            var lblShadow = lblGo.AddComponent<Shadow>();
-            lblShadow.effectColor = new Color(0f, 0f, 0f, 0.92f);
-            lblShadow.effectDistance = new Vector2(1.2f, -1.2f);
-            var lblOutline = lblGo.AddComponent<Outline>();
-            lblOutline.effectColor = new Color(0f, 0f, 0f, 0.85f);
-            lblOutline.effectDistance = new Vector2(0.8f, -0.8f);
+            ltxt.outlineWidth = 0.25f;
+            ltxt.outlineColor = new Color32(0, 0, 0, 235);
             lblGo.SetActive(SmartStoragePlugin.ShowToolbarButtonLabels.Value);
 
+            SetLayerRecursive(go, uiLayer);
             return go.GetComponent<Image>();
         }
 
         private static TMP_Text CreateTextButton(Transform parent, GameObject templateBtn, string name, string label, Vector2 pos, float width, TMP_FontAsset font, Action onClick)
         {
+            int uiLayer = parent != null ? parent.gameObject.layer : 5;
             GameObject go;
             if (templateBtn != null)
             {
                 go = UnityEngine.Object.Instantiate(templateBtn, parent);
                 go.name = name;
                 go.SetActive(true);
-                var le = go.GetComponent<LayoutElement>();
-                if (le != null) UnityEngine.Object.Destroy(le);
-                var tip = go.GetComponent<UITooltip>();
-                if (tip != null) UnityEngine.Object.Destroy(tip);
+                StripClonedInteractiveComponents(go, destroyTooltipIfNoPrefab: true, destroyAllTooltips: true);
             }
             else
             {
@@ -1181,6 +1236,7 @@ namespace SmartStorageAndFactories
 
             var btn = go.GetComponent<Button>();
             btn.interactable = true;
+            btn.navigation = new Navigation { mode = Navigation.Mode.None };
             btn.onClick = new Button.ButtonClickedEvent();
             btn.onClick.AddListener(() => onClick());
 
@@ -1188,6 +1244,7 @@ namespace SmartStorageAndFactories
             if (tmp == null)
             {
                 var txtGo = new GameObject("Text", typeof(RectTransform), typeof(TextMeshProUGUI));
+                txtGo.layer = uiLayer;
                 txtGo.transform.SetParent(go.transform, false);
                 var txtRt = txtGo.GetComponent<RectTransform>();
                 txtRt.anchorMin = Vector2.zero;
@@ -1202,6 +1259,7 @@ namespace SmartStorageAndFactories
             tmp.alignment = TextAlignmentOptions.Center;
             tmp.color = new Color(0.95f, 0.85f, 0.60f, 1f);
             tmp.raycastTarget = false;
+            SetLayerRecursive(go, uiLayer);
             return tmp;
         }
 
@@ -1210,85 +1268,99 @@ namespace SmartStorageAndFactories
         {
             private static bool Prefix(InventoryGrid __instance, UIInputHandler clickHandler)
             {
-                if (__instance == null || clickHandler == null)
-                    return true;
-
-                bool restockMarkHeld = AreAllKeysHeld(SmartStoragePlugin.RestockMarkClickShortcut.Value);
-                bool lockHeld = AreAllKeysHeld(SmartStoragePlugin.LockClickShortcut.Value);
-                if (!restockMarkHeld && !lockHeld && _brushMode == 0)
-                    return true;
-
-                Inventory inv = __instance.GetInventory();
-                Player player = Player.m_localPlayer;
-                if (inv == null || player == null)
-                    return true;
-
-                Vector2i pos = __instance.GetButtonPos(clickHandler.gameObject);
-                ItemDrop.ItemData item = inv.GetItemAt(pos.x, pos.y);
-                if (item == null)
-                    return true;
-
-                if (_brushMode == 3)
+                try
                 {
-                    if (item.m_shared.m_maxStackSize <= 1)
+                    if (__instance == null || clickHandler == null)
+                        return true;
+
+                    bool restockMarkHeld = AreAllKeysHeld(SmartStoragePlugin.RestockMarkClickShortcut.Value);
+                    bool lockHeld = AreAllKeysHeld(SmartStoragePlugin.LockClickShortcut.Value);
+                    if (!restockMarkHeld && !lockHeld && _brushMode == 0)
+                        return true;
+
+                    Inventory inv = __instance.GetInventory();
+                    Player player = Player.m_localPlayer;
+                    if (inv == null || player == null)
+                        return true;
+
+                    Vector2i pos = __instance.GetButtonPos(clickHandler.gameObject);
+                    ItemDrop.ItemData item = inv.GetItemAt(pos.x, pos.y);
+                    if (item == null)
+                        return true;
+
+                    if (_brushMode == 3)
                     {
-                        player.Message(MessageHud.MessageType.Center, "Stackable items only");
+                        if (item.m_shared.m_maxStackSize <= 1)
+                        {
+                            player.Message(MessageHud.MessageType.Center, "Stackable items only");
+                            return false;
+                        }
+                        bool locked = ItemFlags.IsLocked(item) || RestockList.Contains(player, item.m_shared.m_name);
+                        if (!locked)
+                        {
+                            ItemFlags.SetLocked(item, true);
+                            RestockList.Set(player, item.m_shared.m_name, true, 0);
+                        }
+                        OpenTargetCountDialog(item, inv, true);
                         return false;
                     }
-                    bool locked = ItemFlags.IsLocked(item) || RestockList.Contains(player, item.m_shared.m_name);
-                    if (!locked)
-                    {
-                        ItemFlags.SetLocked(item, true);
-                        RestockList.Set(player, item.m_shared.m_name, true, 0);
-                    }
-                    OpenTargetCountDialog(item, inv, true);
-                    return false;
-                }
 
-                if (restockMarkHeld)
-                {
-                    bool newLocked = !(ItemFlags.IsLocked(item) || RestockList.Contains(player, item.m_shared.m_name));
-                    RestockList.Set(player, item.m_shared.m_name, newLocked, 0);
-                    ItemFlags.SetLocked(item, newLocked);
-                    inv.Changed();
-                    ChestCountCache.Invalidate();
-                    player.Message(MessageHud.MessageType.Center, newLocked ? "Locked" : "Unlocked");
-                }
-                else
-                {
-                    // Single unified toggle: Lock === Restock-Lock (no specific count unless set via Target slider)
-                    bool isLocked = ItemFlags.IsLocked(item) || RestockList.Contains(player, item.m_shared.m_name);
-                    if (!isLocked)
+                    if (restockMarkHeld)
                     {
-                        ItemFlags.SetLocked(item, true);
-                        ItemFlags.SetTargetCount(item, 0);
-                        RestockList.Set(player, item.m_shared.m_name, true, 0);
-                        player.Message(MessageHud.MessageType.Center, "Locked");
+                        bool newLocked = !(ItemFlags.IsLocked(item) || RestockList.Contains(player, item.m_shared.m_name));
+                        RestockList.Set(player, item.m_shared.m_name, newLocked, 0);
+                        ItemFlags.SetLocked(item, newLocked);
+                        inv.Changed();
+                        ChestCountCache.Invalidate();
+                        player.Message(MessageHud.MessageType.Center, newLocked ? "Locked" : "Unlocked");
                     }
                     else
                     {
-                        RestockList.Set(player, item.m_shared.m_name, false);
-                        ItemFlags.SetLocked(item, false);
-                        player.Message(MessageHud.MessageType.Center, "Unlocked");
+                        // Single unified toggle: Lock === Restock-Lock (no specific count unless set via Target slider)
+                        bool isLocked = ItemFlags.IsLocked(item) || RestockList.Contains(player, item.m_shared.m_name);
+                        if (!isLocked)
+                        {
+                            ItemFlags.SetLocked(item, true);
+                            ItemFlags.SetTargetCount(item, 0);
+                            RestockList.Set(player, item.m_shared.m_name, true, 0);
+                            player.Message(MessageHud.MessageType.Center, "Locked");
+                        }
+                        else
+                        {
+                            RestockList.Set(player, item.m_shared.m_name, false);
+                            ItemFlags.SetLocked(item, false);
+                            player.Message(MessageHud.MessageType.Center, "Unlocked");
+                        }
+
+                        inv.Changed();
+                        ChestCountCache.Invalidate();
                     }
 
-                    inv.Changed();
-                    ChestCountCache.Invalidate();
+                    return false;
                 }
-
-                return false;
+                catch
+                {
+                    return true;
+                }
             }
 
             internal static bool AreAllKeysHeld(BepInEx.Configuration.KeyboardShortcut shortcut)
             {
-                if (shortcut.MainKey == KeyCode.None || !ZInput.GetKey(shortcut.MainKey))
-                    return false;
-                foreach (KeyCode mod in shortcut.Modifiers)
+                try
                 {
-                    if (!ZInput.GetKey(mod))
+                    if (shortcut.MainKey == KeyCode.None || !ZInput.GetKey(shortcut.MainKey))
                         return false;
+                    foreach (KeyCode mod in shortcut.Modifiers)
+                    {
+                        if (!ZInput.GetKey(mod))
+                            return false;
+                    }
+                    return true;
                 }
-                return true;
+                catch
+                {
+                    return false;
+                }
             }
         }
 
@@ -1297,26 +1369,33 @@ namespace SmartStorageAndFactories
         {
             private static bool Prefix(InventoryGrid __instance, UIInputHandler element)
             {
-                if (__instance == null || element == null)
-                    return true;
+                try
+                {
+                    if (__instance == null || element == null)
+                        return true;
 
-                bool restockMarkHeld = GridClickLockPatch.AreAllKeysHeld(SmartStoragePlugin.RestockMarkClickShortcut.Value);
-                bool lockHeld = GridClickLockPatch.AreAllKeysHeld(SmartStoragePlugin.LockClickShortcut.Value);
-                if (!restockMarkHeld && !lockHeld && _brushMode == 0)
-                    return true;
+                    bool restockMarkHeld = GridClickLockPatch.AreAllKeysHeld(SmartStoragePlugin.RestockMarkClickShortcut.Value);
+                    bool lockHeld = GridClickLockPatch.AreAllKeysHeld(SmartStoragePlugin.LockClickShortcut.Value);
+                    if (!restockMarkHeld && !lockHeld && _brushMode == 0)
+                        return true;
 
-                Inventory inv = __instance.GetInventory();
-                Player player = Player.m_localPlayer;
-                if (inv == null || player == null)
-                    return true;
+                    Inventory inv = __instance.GetInventory();
+                    Player player = Player.m_localPlayer;
+                    if (inv == null || player == null)
+                        return true;
 
-                Vector2i pos = __instance.GetButtonPos(element.gameObject);
-                ItemDrop.ItemData item = inv.GetItemAt(pos.x, pos.y);
-                if (item == null || item.m_shared.m_maxStackSize <= 1)
-                    return true;
+                    Vector2i pos = __instance.GetButtonPos(element.gameObject);
+                    ItemDrop.ItemData item = inv.GetItemAt(pos.x, pos.y);
+                    if (item == null || item.m_shared.m_maxStackSize <= 1)
+                        return true;
 
-                bool setRestock = _brushMode == 2 || restockMarkHeld || RestockList.Contains(player, item.m_shared.m_name);
-                return !OpenTargetCountDialog(item, inv, setRestock);
+                    bool setRestock = _brushMode == 2 || restockMarkHeld || RestockList.Contains(player, item.m_shared.m_name);
+                    return !OpenTargetCountDialog(item, inv, setRestock);
+                }
+                catch
+                {
+                    return true;
+                }
             }
         }
 
@@ -1389,14 +1468,17 @@ namespace SmartStorageAndFactories
                 Transform existing = slotTf.Find("SSF_TargetText");
                 if (targetCount <= 0)
                 {
-                    if (existing != null) existing.gameObject.SetActive(false);
+                    if (existing != null && existing.gameObject.activeSelf)
+                        existing.gameObject.SetActive(false);
                     return;
                 }
 
+                int uiLayer = slotTf.gameObject.layer;
                 TMP_Text txt;
                 if (existing == null)
                 {
                     var go = new GameObject("SSF_TargetText", typeof(RectTransform), typeof(TextMeshProUGUI));
+                    go.layer = uiLayer;
                     go.transform.SetParent(slotTf, false);
                     var rt = go.GetComponent<RectTransform>();
                     rt.anchorMin = new Vector2(0f, 1f);
@@ -1413,17 +1495,22 @@ namespace SmartStorageAndFactories
                     txt.raycastTarget = false;
                     txt.outlineWidth = 0.25f;
                     txt.outlineColor = new Color32(0, 0, 0, 235);
+                    go.transform.SetAsLastSibling();
                 }
                 else
                 {
-                    existing.gameObject.SetActive(true);
-                    existing.GetComponent<RectTransform>().anchoredPosition = pos;
+                    if (existing.gameObject.layer != uiLayer)
+                        existing.gameObject.layer = uiLayer;
+                    if (!existing.gameObject.activeSelf)
+                        existing.gameObject.SetActive(true);
                     txt = existing.GetComponent<TMP_Text>();
                     if (txt.font == null && slotFont != null) txt.font = slotFont;
                 }
-                txt.transform.SetAsLastSibling();
-                txt.text = targetCount.ToString();
-                txt.color = color;
+                string newText = targetCount.ToString();
+                if (txt.text != newText)
+                    txt.text = newText;
+                if (txt.color != color)
+                    txt.color = color;
             }
 
             private static void UpdateDot(Transform slotTf, string dotName, bool active, Vector2 pos, Color color)
@@ -1431,14 +1518,17 @@ namespace SmartStorageAndFactories
                 Transform existing = slotTf.Find(dotName);
                 if (!active)
                 {
-                    if (existing != null) existing.gameObject.SetActive(false);
+                    if (existing != null && existing.gameObject.activeSelf)
+                        existing.gameObject.SetActive(false);
                     return;
                 }
 
+                int uiLayer = slotTf.gameObject.layer;
                 Image img;
                 if (existing == null)
                 {
                     var go = new GameObject(dotName, typeof(RectTransform), typeof(Image));
+                    go.layer = uiLayer;
                     go.transform.SetParent(slotTf, false);
                     var rt = go.GetComponent<RectTransform>();
                     rt.anchorMin = new Vector2(0f, 1f);
@@ -1452,10 +1542,14 @@ namespace SmartStorageAndFactories
                 }
                 else
                 {
-                    existing.gameObject.SetActive(true);
+                    if (existing.gameObject.layer != uiLayer)
+                        existing.gameObject.layer = uiLayer;
+                    if (!existing.gameObject.activeSelf)
+                        existing.gameObject.SetActive(true);
                     img = existing.GetComponent<Image>();
                 }
-                img.color = color;
+                if (img.color != color)
+                    img.color = color;
             }
         }
     }
