@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.66
+- Updated `wwwubster-GameplayAndCombatQoL` to `1.0.45` (progressive fire fade across dodge rolls, higher shoulder-level cape flex, restrained natural cape wind/movement boost, and refreshed demo GIFs).
+
 ## 1.0.65
 - Updated `wwwubster-GameplayAndCombatQoL` to `1.0.44` (removed Stop-Drop-and-Roll toast text and updated Boosted Cape Wind & Movement wording to clarify it amplifies vanilla cape physics).
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.45
+- **Stop, Drop, and Roll**: fire now progressively decreases over the duration of the dodge roll (smoothly scaling down `SE_Burning` flame particle size, emission rate, lifetime, light intensity, remaining fire damage, and Burning timer across the roll instead of snapping out immediately; fresh partial rolls visibly shrink the flames until extinguished).
+- **Boosted Cape Wind & Movement**:
+  - Unlocked mid-back `Fixed` cloth vertices during `MagicaCloth2` `ClothProcess.Init()` (keeping only the top ~12% shoulder/collar band pinned) so capes move naturally from the shoulders instead of hinging low near the waist.
+  - Dialed back wind & movement multipliers (`1.15x` defaults, weighty `1.25x` gravity, tapered additive breeze, capped `wind.influence`) so capes hang with natural weight and billow gently instead of feeling over-boosted.
+- Updated `gcq_stop_drop_roll.gif` and `gcq_wind_blown_capes.gif` (`640x360`, sunny Meadows).
+
 ## 1.0.44
 - Removed top-left toast text notifications from **Stop, Drop, and Roll** (flames and the vanilla Burning status icon show extinguish state cleanly).
 - Updated **Boosted Cape Wind & Movement** config and mod descriptions to clarify that it amplifies Valheim's built-in cape cloth physics rather than adding cape physics from scratch.

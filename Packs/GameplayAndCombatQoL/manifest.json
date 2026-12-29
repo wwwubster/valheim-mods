@@ -1,6 +1,6 @@
 {
   "name": "GameplayAndCombatQoL",
-  "version_number": "1.0.44",
+  "version_number": "1.0.45",
   "website_url": "https://github.com/wwwubster/valheim-mods",
   "description": "Client-side combat & gameplay QoL: Forsaken Power selector, attack cancel, swim re-equip, DoT survival, 3x skill recovery, floating items, fall/slope dodge roll, staged crossbow, arrow recovery, VR shield, stop-drop-roll, boosted cape wind, physics.",
   "dependencies": [

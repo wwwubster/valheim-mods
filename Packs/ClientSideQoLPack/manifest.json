@@ -1,12 +1,12 @@
 {
   "name": "wwwubsters_Client_Side_QoL_Pack",
-  "version_number": "1.0.65",
+  "version_number": "1.0.66",
   "website_url": "https://github.com/wwwubster/valheim-mods",
   "description": "Curated 100% client-side Valheim QoL modpack: SmartStorageAndFactories, BaseAndCraftingQoL, GameplayAndCombatQoL, MapAndMarkers, PlantEverything, PlantEasily, QuietPortals, EquipmentAndQuickSlots, and ConfigurationManager (F1).",
   "dependencies": [
     "denikson-BepInExPack_Valheim-5.4.2360",
     "wwwubster-BaseAndCraftingQoL-1.0.31",
-    "wwwubster-GameplayAndCombatQoL-1.0.44",
+    "wwwubster-GameplayAndCombatQoL-1.0.45",
     "wwwubster-MapAndMarkers-1.0.27",
     "Advize-PlantEverything-1.21.4",
     "Advize-PlantEasily-2.3.1",

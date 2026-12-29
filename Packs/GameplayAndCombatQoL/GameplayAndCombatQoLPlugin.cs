@@ -18,7 +18,7 @@ namespace GameplayAndCombatQoL
     {
         public const string PluginGuid = "com.wwwubster.gameplayandcombatqol";
         public const string PluginName = "Gameplay And Combat QoL";
-        public const string PluginVersion = "1.0.44";
+        public const string PluginVersion = "1.0.45";
 
         // 1. Forsaken Power Selector
         internal static ConfigEntry<bool> ForsakenEnabled;
@@ -173,8 +173,8 @@ namespace GameplayAndCombatQoL
             CapeWindStrength = Config.Bind("13_WindBlownCapes", "WindStrength", 18.0f, "Additional wind acceleration boost applied to Unity Cloth capes at full storm intensity.");
             CapeTurbulenceStrength = Config.Bind("13_WindBlownCapes", "TurbulenceStrength", 4.0f, "Additional billow/flutter turbulence boost applied to Unity Cloth capes at full wind intensity.");
             CapeShelterWindFactor = Config.Bind("13_WindBlownCapes", "ShelterWindFactor", 0.15f, "Multiplier for boosted ambient cape wind while sheltered (0 = calm indoors, 1 = ignore shelter).");
-            CapeMagicaWindMultiplier = Config.Bind("13_WindBlownCapes", "MagicaWindMultiplier", 1.8f, "Boost multiplier for MagicaClothV2 cape wind response.");
-            CapeMovementWindMultiplier = Config.Bind("13_WindBlownCapes", "MovementWindMultiplier", 1.6f, "Boost multiplier for how strongly player movement (running, sprinting, jumping, falling) trails the cape.");
+            CapeMagicaWindMultiplier = Config.Bind("13_WindBlownCapes", "MagicaWindMultiplier", 1.15f, "Boost multiplier for MagicaClothV2 cape wind response.");
+            CapeMovementWindMultiplier = Config.Bind("13_WindBlownCapes", "MovementWindMultiplier", 1.15f, "Boost multiplier for how strongly player movement (running, sprinting, jumping, falling) trails the cape.");
 
             ProjectilePhysicsEnabled = Config.Bind("14_ProjectilePhysics", "Enabled", true, "Faster initial launch speed with realistic gravity and quadratic air-friction deceleration for arrows, bolts, and grappling hooks.");
             ArrowSpeedMultiplier = Config.Bind("14_ProjectilePhysics", "ArrowSpeedMultiplier", 1.45f, "Initial velocity multiplier for bow arrows.");
@@ -204,6 +204,7 @@ namespace GameplayAndCombatQoL
             _harmony.PatchAll(typeof(AutoEquipShieldPatches));
             _harmony.PatchAll(typeof(StopDropAndRollPatches));
             _harmony.PatchAll(typeof(WindBlownCapesPatches));
+            WindBlownCapesPatches.PatchMagicaBuildIfAvailable(_harmony);
             _harmony.PatchAll(typeof(RealisticProjectilePhysicsPatches));
 
             Logger.LogInfo($"{PluginName} v{PluginVersion} loaded.");
@@ -1792,14 +1793,36 @@ namespace GameplayAndCombatQoL
     {
         private static readonly FieldInfo CharacterField = AccessTools.Field(typeof(StatusEffect), "m_character");
         private static readonly FieldInfo TimeField = AccessTools.Field(typeof(StatusEffect), "m_time");
+        private static readonly FieldInfo StartEffectInstancesField = AccessTools.Field(typeof(StatusEffect), "m_startEffectInstances");
+        private static readonly FieldInfo TimerField = AccessTools.Field(typeof(SE_Burning), "m_timer");
         private static readonly FieldInfo FireDamageLeftField = AccessTools.Field(typeof(SE_Burning), "m_fireDamageLeft");
         private static readonly FieldInfo FireDamagePerHitField = AccessTools.Field(typeof(SE_Burning), "m_fireDamagePerHit");
         private static readonly FieldInfo SpiritDamageLeftField = AccessTools.Field(typeof(SE_Burning), "m_spiritDamageLeft");
         private static readonly FieldInfo MinimumDamageTickField = AccessTools.Field(typeof(SE_Burning), "m_minimumDamageTick");
 
+        private sealed class BurnVisualState
+        {
+            public float VisualScale = 1f;
+            public readonly Dictionary<ParticleSystem, (float rate, float size, float life)> PsBaselines = new();
+            public readonly Dictionary<Light, float> LightBaselines = new();
+            public readonly Dictionary<Transform, Vector3> ScaleBaselines = new();
+        }
+
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<SE_Burning, BurnVisualState> VisualStates = new();
+
         private static bool _wasInDodge;
-        private static bool _smotheredThisRoll;
+        private static bool _activeRollSmother;
         private static float _rollStartTime = -1f;
+        private static float _rollDuration = 0.58f;
+        private static SE_Burning _rollTargetBurn;
+        private static float _rollStartFireLeft;
+        private static float _rollStartFirePerHit;
+        private static float _rollTargetFireLeft;
+        private static float _rollStartVisual;
+        private static float _rollTargetVisual;
+        private static float _rollStartSeTime;
+        private static float _rollTargetSeTime;
+        private static bool _rollWillExtinguish;
         private static float _lastIgniteTime = -1f;
         private static Player _trackedPlayer;
 
@@ -1812,7 +1835,12 @@ namespace GameplayAndCombatQoL
 
             Character owner = CharacterField?.GetValue(__instance) as Character;
             if (owner != null && owner == Player.m_localPlayer)
+            {
                 _lastIgniteTime = Time.time;
+                if (_rollTargetBurn == __instance)
+                    _activeRollSmother = false;
+                ApplyBurnVisualIntensity(__instance, 1f);
+            }
         }
 
         internal static void UpdateLocalPlayer(Player player)
@@ -1821,7 +1849,8 @@ namespace GameplayAndCombatQoL
             {
                 _trackedPlayer = player;
                 _wasInDodge = false;
-                _smotheredThisRoll = false;
+                _activeRollSmother = false;
+                _rollTargetBurn = null;
                 _rollStartTime = -1f;
                 _lastIgniteTime = -1f;
             }
@@ -1829,35 +1858,26 @@ namespace GameplayAndCombatQoL
             if (player == null || player.IsDead() || player.IsSwimming() || player.IsAttached())
             {
                 _wasInDodge = false;
-                _smotheredThisRoll = false;
+                _activeRollSmother = false;
+                _rollTargetBurn = null;
                 return;
             }
 
             bool inDodge = player.InDodge();
             if (inDodge && !_wasInDodge)
-            {
-                _rollStartTime = Time.time;
-                _smotheredThisRoll = false;
-            }
+                BeginRollSmother(player);
 
-            // Trigger fire smothering ~0.16s into the dodge roll (on ground contact/tumble),
-            // or immediately if the roll ends early so no roll is ever missed.
-            if (inDodge && !_smotheredThisRoll && (Time.time - _rollStartTime) >= 0.16f)
-            {
-                _smotheredThisRoll = true;
-                TrySmotherBurning(player);
-            }
-            else if (!inDodge && _wasInDodge && !_smotheredThisRoll)
-            {
-                _smotheredThisRoll = true;
-                TrySmotherBurning(player);
-            }
+            if (_activeRollSmother)
+                StepRollSmother(player, inDodge);
 
             _wasInDodge = inDodge;
         }
 
-        internal static void TrySmotherBurning(Player player)
+        private static void BeginRollSmother(Player player)
         {
+            _activeRollSmother = false;
+            _rollTargetBurn = null;
+
             if (player == null || FireDamageLeftField == null || FireDamagePerHitField == null)
                 return;
 
@@ -1882,39 +1902,166 @@ namespace GameplayAndCombatQoL
             float minTick = MinimumDamageTickField != null ? (float)MinimumDamageTickField.GetValue(burning) : 1f;
             float extinguishFloor = Mathf.Max(1.0f, minTick);
 
+            float smotherFraction;
+            bool willExtinguish;
             if (age >= oldBurnSeconds)
             {
-                ExtinguishFire(player, seman, burning);
-                return;
+                smotherFraction = 1f;
+                willExtinguish = true;
             }
-
-            float ageT = Mathf.Clamp01(age / oldBurnSeconds);
-            float freshFraction = Mathf.Clamp(GameplayAndCombatQoLPlugin.StopDropAndRollFreshFraction.Value, 0.1f, 1.0f);
-            float baseFraction = Mathf.Lerp(freshFraction, 1.0f, ageT);
-
-            float dmgRef = Mathf.Max(1f, GameplayAndCombatQoLPlugin.StopDropAndRollHeavyDamageRef.Value);
-            float dmgRatio = Mathf.Clamp01(fireLeft / dmgRef);
-            float dmgFactor = Mathf.Lerp(1.15f, 0.75f, dmgRatio);
-
-            float variability = Mathf.Clamp(GameplayAndCombatQoLPlugin.StopDropAndRollVariability.Value, 0f, 0.35f);
-            float jitter = variability > 0f ? UnityEngine.Random.Range(-variability, variability) : 0f;
-
-            float smotherFraction = Mathf.Clamp(baseFraction * dmgFactor + jitter, 0.20f, 1.0f);
-            float newFireLeft = fireLeft * (1f - smotherFraction);
-
-            if (smotherFraction >= 0.99f || newFireLeft <= extinguishFloor)
+            else
             {
-                ExtinguishFire(player, seman, burning);
-                return;
+                float ageT = Mathf.Clamp01(age / oldBurnSeconds);
+                float freshFraction = Mathf.Clamp(GameplayAndCombatQoLPlugin.StopDropAndRollFreshFraction.Value, 0.1f, 1.0f);
+                float baseFraction = Mathf.Lerp(freshFraction, 1.0f, ageT);
+
+                float dmgRef = Mathf.Max(1f, GameplayAndCombatQoLPlugin.StopDropAndRollHeavyDamageRef.Value);
+                float dmgRatio = Mathf.Clamp01(fireLeft / dmgRef);
+                float dmgFactor = Mathf.Lerp(1.15f, 0.75f, dmgRatio);
+
+                float variability = Mathf.Clamp(GameplayAndCombatQoLPlugin.StopDropAndRollVariability.Value, 0f, 0.35f);
+                float jitter = variability > 0f ? UnityEngine.Random.Range(-variability, variability) : 0f;
+
+                smotherFraction = Mathf.Clamp(baseFraction * dmgFactor + jitter, 0.20f, 1.0f);
+                float projectedLeft = fireLeft * (1f - smotherFraction);
+                willExtinguish = smotherFraction >= 0.99f || projectedLeft <= extinguishFloor;
             }
 
-            float perHit = (float)FireDamagePerHitField.GetValue(burning);
-            float scale = newFireLeft / fireLeft;
-            FireDamageLeftField.SetValue(burning, newFireLeft);
-            FireDamagePerHitField.SetValue(burning, Mathf.Max(0.1f, perHit * scale));
+            BurnVisualState vis = VisualStates.GetOrCreateValue(burning);
+            _rollTargetBurn = burning;
+            _rollStartTime = Time.time;
+            _rollDuration = 0.58f;
+            _rollStartFireLeft = fireLeft;
+            _rollStartFirePerHit = (float)FireDamagePerHitField.GetValue(burning);
+            _rollTargetFireLeft = willExtinguish ? 0f : fireLeft * (1f - smotherFraction);
+            _rollStartVisual = Mathf.Clamp01(vis.VisualScale);
+            _rollTargetVisual = willExtinguish ? 0f : Mathf.Clamp(_rollStartVisual * (1f - smotherFraction * 0.85f), 0.22f, 1f);
+            _rollStartSeTime = seTime;
+            float ttl = burning.m_ttl > 0.1f ? burning.m_ttl : 5f;
+            _rollTargetSeTime = willExtinguish
+                ? Mathf.Max(seTime, ttl * 0.96f)
+                : Mathf.Min(ttl * 0.92f, seTime + (ttl - seTime) * smotherFraction * 0.65f);
+            _rollWillExtinguish = willExtinguish;
+            _activeRollSmother = true;
         }
 
-        private static void ExtinguishFire(Player player, SEMan seman, SE_Burning burning)
+        private static void StepRollSmother(Player player, bool inDodge)
+        {
+            SEMan seman = player.GetSEMan();
+            SE_Burning burning = _rollTargetBurn;
+            if (seman == null || burning == null || seman.GetStatusEffect(SEMan.s_statusEffectBurning) != burning)
+            {
+                _activeRollSmother = false;
+                _rollTargetBurn = null;
+                return;
+            }
+
+            float elapsed = Mathf.Max(0f, Time.time - _rollStartTime);
+            float t = Mathf.Clamp01(elapsed / _rollDuration);
+            bool finished = t >= 1f || (!inDodge && elapsed >= 0.22f);
+            float progress = finished ? 1f : (t * t * (3f - 2f * t));
+
+            // Keep an extinguishing burn from ticking extra damage while actively rolling it out
+            if (_rollWillExtinguish && !finished && TimerField != null)
+            {
+                float curTimer = (float)TimerField.GetValue(burning);
+                if (curTimer < 0.25f)
+                    TimerField.SetValue(burning, 0.25f);
+            }
+
+            float curVisual = Mathf.Lerp(_rollStartVisual, _rollTargetVisual, progress);
+            ApplyBurnVisualIntensity(burning, curVisual);
+
+            if (TimeField != null)
+                TimeField.SetValue(burning, Mathf.Lerp(_rollStartSeTime, _rollTargetSeTime, progress));
+
+            if (!finished)
+            {
+                float curLeft = Mathf.Lerp(_rollStartFireLeft, _rollTargetFireLeft, progress);
+                float ratio = _rollStartFireLeft > 0.001f ? curLeft / _rollStartFireLeft : 0f;
+                FireDamageLeftField.SetValue(burning, Mathf.Max(0f, curLeft));
+                FireDamagePerHitField.SetValue(burning, Mathf.Max(0.1f, _rollStartFirePerHit * ratio));
+                return;
+            }
+
+            // Finalize end of roll
+            _activeRollSmother = false;
+            _rollTargetBurn = null;
+
+            if (_rollWillExtinguish)
+            {
+                ExtinguishFire(seman, burning);
+            }
+            else
+            {
+                float ratio = _rollStartFireLeft > 0.001f ? _rollTargetFireLeft / _rollStartFireLeft : 0f;
+                FireDamageLeftField.SetValue(burning, Mathf.Max(0f, _rollTargetFireLeft));
+                FireDamagePerHitField.SetValue(burning, Mathf.Max(0.1f, _rollStartFirePerHit * ratio));
+            }
+        }
+
+        private static void ApplyBurnVisualIntensity(SE_Burning burning, float intensity01)
+        {
+            if (burning == null || StartEffectInstancesField == null)
+                return;
+
+            float k = Mathf.Clamp01(intensity01);
+            BurnVisualState vis = VisualStates.GetOrCreateValue(burning);
+            vis.VisualScale = k;
+
+            GameObject[] instances = StartEffectInstancesField.GetValue(burning) as GameObject[];
+            if (instances == null)
+                return;
+
+            for (int i = 0; i < instances.Length; i++)
+            {
+                GameObject go = instances[i];
+                if (go == null)
+                    continue;
+
+                Transform tr = go.transform;
+                if (!vis.ScaleBaselines.TryGetValue(tr, out Vector3 baseScale))
+                {
+                    baseScale = tr.localScale;
+                    vis.ScaleBaselines[tr] = baseScale;
+                }
+                tr.localScale = baseScale * Mathf.Lerp(0.25f, 1.0f, k);
+
+                ParticleSystem[] systems = go.GetComponentsInChildren<ParticleSystem>(true);
+                for (int j = 0; j < systems.Length; j++)
+                {
+                    ParticleSystem ps = systems[j];
+                    if (ps == null) continue;
+                    var main = ps.main;
+                    var emission = ps.emission;
+
+                    if (!vis.PsBaselines.TryGetValue(ps, out var b))
+                    {
+                        b = (emission.rateOverTimeMultiplier, main.startSizeMultiplier, main.startLifetimeMultiplier);
+                        vis.PsBaselines[ps] = b;
+                    }
+
+                    emission.rateOverTimeMultiplier = k > 0.02f ? b.rate * Mathf.Lerp(0.18f, 1.0f, k) : 0f;
+                    main.startSizeMultiplier = b.size * Mathf.Lerp(0.30f, 1.0f, k);
+                    main.startLifetimeMultiplier = b.life * Mathf.Lerp(0.42f, 1.0f, k);
+                }
+
+                Light[] lights = go.GetComponentsInChildren<Light>(true);
+                for (int j = 0; j < lights.Length; j++)
+                {
+                    Light l = lights[j];
+                    if (l == null) continue;
+                    if (!vis.LightBaselines.TryGetValue(l, out float baseIntensity))
+                    {
+                        baseIntensity = l.intensity;
+                        vis.LightBaselines[l] = baseIntensity;
+                    }
+                    l.intensity = baseIntensity * k;
+                }
+            }
+        }
+
+        private static void ExtinguishFire(SEMan seman, SE_Burning burning)
         {
             FireDamageLeftField.SetValue(burning, 0f);
             FireDamagePerHitField.SetValue(burning, 0f);
@@ -1955,9 +2102,15 @@ namespace GameplayAndCombatQoL
         private static FieldInfo _magicaTurbulenceField;
         private static FieldInfo _magicaBlendField;
         private static FieldInfo _magicaSyncField;
+        private static FieldInfo _magicaDepthWeightField;
         private static FieldInfo _magicaMovingWindField;
         private static FieldInfo _magicaGravityField;
         private static FieldInfo _magicaGravityDirField;
+        private static FieldInfo _magicaGravityFalloffField;
+        private static FieldInfo _magicaAngleRestField;
+        private static FieldInfo _magicaAngleLimitField;
+        private static FieldInfo _magicaMotionField;
+        private static FieldInfo _magicaInertiaField;
         private static ConstructorInfo _float3Ctor;
         private static MethodInfo _magicaSetParamChangeMethod;
         private static MethodInfo _magicaAddForceMethod;
@@ -1985,7 +2138,10 @@ namespace GameplayAndCombatQoL
         private class MagicaRuntimeState
         {
             public bool HasBaseline;
+            public bool UpperFlexApplied;
             public float BaseGravity = 5f;
+            public float BaseGravityFalloff;
+            public float BaseDepthWeight;
             public Vector3 BaseGravityDir = Vector3.down;
             public float LastInfluence = -1f;
             public float LastTurbulence = -1f;
@@ -2010,6 +2166,11 @@ namespace GameplayAndCombatQoL
             _magicaWindField = sdType?.GetField("wind", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
             _magicaGravityField = sdType?.GetField("gravity", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
             _magicaGravityDirField = sdType?.GetField("gravityDirection", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+            _magicaGravityFalloffField = sdType?.GetField("gravityFalloff", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+            _magicaAngleRestField = sdType?.GetField("angleRestorationConstraint", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+            _magicaAngleLimitField = sdType?.GetField("angleLimitConstraint", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+            _magicaMotionField = sdType?.GetField("motionConstraint", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+            _magicaInertiaField = sdType?.GetField("inertiaConstraint", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
             if (_magicaGravityDirField != null)
                 _float3Ctor = _magicaGravityDirField.FieldType.GetConstructor(new[] { typeof(float), typeof(float), typeof(float) });
 
@@ -2019,6 +2180,7 @@ namespace GameplayAndCombatQoL
             _magicaTurbulenceField = windType?.GetField("turbulence", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
             _magicaBlendField = windType?.GetField("blend", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
             _magicaSyncField = windType?.GetField("synchronization", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+            _magicaDepthWeightField = windType?.GetField("depthWeight", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
             _magicaMovingWindField = windType?.GetField("movingWind", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
             _magicaSetParamChangeMethod = mcType.GetMethod("SetParameterChange", BindingFlags.Public | BindingFlags.Instance, null, Type.EmptyTypes, null);
 
@@ -2041,6 +2203,158 @@ namespace GameplayAndCombatQoL
                 Type modeType = _magicaWindZoneType.GetNestedType("Mode", BindingFlags.Public);
                 if (modeType != null)
                     try { _wzModeGlobalDir = Enum.Parse(modeType, "GlobalDirection"); } catch { }
+            }
+        }
+
+        private static MethodInfo _clothProcessInitMethod;
+        private static PropertyInfo _clothProcessClothProp;
+        private static MethodInfo _magicaGetSerializeData2Method;
+        private static bool _magicaBuildPatched;
+
+        internal static void PatchMagicaBuildIfAvailable(Harmony harmony)
+        {
+            if (_magicaBuildPatched || harmony == null)
+                return;
+            EnsureMagicaReflection(null);
+            if (_magicaClothType == null)
+                return;
+
+            _magicaGetSerializeData2Method = _magicaClothType.GetMethod("GetSerializeData2", BindingFlags.Public | BindingFlags.Instance, null, Type.EmptyTypes, null);
+            Type procType = AccessTools.TypeByName("MagicaCloth2.ClothProcess");
+            if (procType != null)
+            {
+                _clothProcessInitMethod = procType.GetMethod("Init", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance, null, Type.EmptyTypes, null);
+                _clothProcessClothProp = procType.GetProperty("cloth", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+                if (_clothProcessInitMethod != null && _clothProcessClothProp != null)
+                {
+                    MethodInfo prefix = AccessTools.Method(typeof(WindBlownCapesPatches), nameof(ClothProcessInitPrefix));
+                    harmony.Patch(_clothProcessInitMethod, prefix: new HarmonyMethod(prefix));
+                    _magicaBuildPatched = true;
+                }
+            }
+        }
+
+        private static void ClothProcessInitPrefix(object __instance)
+        {
+            if (!GameplayAndCombatQoLPlugin.WindBlownCapesEnabled.Value || __instance == null || _clothProcessClothProp == null)
+                return;
+
+            if (_clothProcessClothProp.GetValue(__instance, null) is not Component comp)
+                return;
+
+            // Only adjust player cape cloth (Init may run in Awake before VisEquipment reparents the cape,
+            // so also check PlayerClothWindShelter or cape prefab naming)
+            bool isCape = comp.GetComponent<PlayerClothWindShelter>() != null ||
+                          comp.GetComponentInParent<PlayerClothWindShelter>() != null ||
+                          comp.GetComponentInParent<VisEquipment>() != null ||
+                          comp.name.IndexOf("cape", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                          (comp.transform.root != null && comp.transform.root.name.IndexOf("cape", StringComparison.OrdinalIgnoreCase) >= 0);
+            if (!isCape)
+                return;
+
+            try
+            {
+                object sd2 = _magicaGetSerializeData2Method?.Invoke(comp, null);
+                if (sd2 == null)
+                    return;
+
+                FieldInfo selField = sd2.GetType().GetField("selectionData", BindingFlags.Public | BindingFlags.Instance);
+                object sel = selField?.GetValue(sd2);
+                if (sel == null)
+                    return;
+
+                Array positions = sel.GetType().GetField("positions", BindingFlags.Public | BindingFlags.Instance)?.GetValue(sel) as Array;
+                Array attributes = sel.GetType().GetField("attributes", BindingFlags.Public | BindingFlags.Instance)?.GetValue(sel) as Array;
+                if (positions == null || attributes == null || positions.Length < 6 || positions.Length != attributes.Length)
+                    return;
+
+                Type attrType = attributes.GetType().GetElementType();
+                FieldInfo valField = attrType?.GetField("Value", BindingFlags.Public | BindingFlags.Instance);
+                Type posType = positions.GetType().GetElementType();
+                FieldInfo posXField = posType?.GetField("x", BindingFlags.Public | BindingFlags.Instance);
+                FieldInfo posYField = posType?.GetField("y", BindingFlags.Public | BindingFlags.Instance);
+                FieldInfo posZField = posType?.GetField("z", BindingFlags.Public | BindingFlags.Instance);
+                if (valField == null || posXField == null || posYField == null || posZField == null)
+                    return;
+
+                // Compute coordinate-system-independent downward drape axis from Fixed centroid to Move centroid
+                Vector3 fixedSum = Vector3.zero;
+                Vector3 moveSum = Vector3.zero;
+                int fixedCount = 0;
+                int moveCount = 0;
+                Vector3[] pts = new Vector3[positions.Length];
+                byte[] vals = new byte[positions.Length];
+
+                for (int i = 0; i < positions.Length; i++)
+                {
+                    object pObj = positions.GetValue(i);
+                    pts[i] = new Vector3(
+                        (float)posXField.GetValue(pObj),
+                        (float)posYField.GetValue(pObj),
+                        (float)posZField.GetValue(pObj));
+                    vals[i] = (byte)valField.GetValue(attributes.GetValue(i));
+
+                    if ((vals[i] & 1) != 0) { fixedSum += pts[i]; fixedCount++; }
+                    else if ((vals[i] & 2) != 0) { moveSum += pts[i]; moveCount++; }
+                }
+
+                if (fixedCount <= 3 || moveCount == 0)
+                    return;
+
+                Vector3 downAxis = (moveSum / moveCount) - (fixedSum / fixedCount);
+                if (downAxis.sqrMagnitude < 1e-8f)
+                    return;
+                downAxis.Normalize();
+
+                float minProj = float.MaxValue;
+                float maxProj = float.MinValue;
+                var fixedIndices = new List<(int idx, float proj)>(fixedCount);
+                for (int i = 0; i < pts.Length; i++)
+                {
+                    if ((vals[i] & 3) == 0)
+                        continue;
+                    float proj = Vector3.Dot(pts[i], downAxis);
+                    if (proj < minProj) minProj = proj;
+                    if (proj > maxProj) maxProj = proj;
+                    if ((vals[i] & 1) != 0)
+                        fixedIndices.Add((i, proj));
+                }
+
+                float span = maxProj - minProj;
+                if (span < 0.0005f)
+                    return;
+
+                // Sort Fixed vertices from highest (collar) to lowest (mid-back).
+                // Keep only the top collar band (~12% of cape length, minimum 3 shoulder vertices) Fixed;
+                // unlock lower Fixed mid-back rows so movement starts high near the shoulders!
+                fixedIndices.Sort((a, b) => a.proj.CompareTo(b.proj));
+                float collarCutoff = minProj + (span * 0.12f);
+                int unlocked = 0;
+                for (int k = 3; k < fixedIndices.Count; k++)
+                {
+                    if (fixedIndices[k].proj > collarCutoff)
+                    {
+                        int idx = fixedIndices[k].idx;
+                        object attrObj = attributes.GetValue(idx);
+                        byte newVal = (byte)((vals[idx] & ~1) | 2); // clear Flag_Fixed (1), set Flag_Move (2)
+                        valField.SetValue(attrObj, newVal);
+                        attributes.SetValue(attrObj, idx);
+                        unlocked++;
+                    }
+                }
+
+                if (unlocked > 0)
+                {
+                    FieldInfo pbField = sd2.GetType().GetField("preBuildData", BindingFlags.Public | BindingFlags.Instance);
+                    object pb = pbField?.GetValue(sd2);
+                    FieldInfo pbEnabled = pb?.GetType().GetField("enabled", BindingFlags.Public | BindingFlags.Instance);
+                    if (pb != null && pbEnabled != null && (bool)pbEnabled.GetValue(pb))
+                        pbEnabled.SetValue(pb, false);
+                }
+            }
+            catch
+            {
+                // Never break cloth initialization if MagicaCloth internals differ
             }
         }
 
@@ -2073,10 +2387,11 @@ namespace GameplayAndCombatQoL
             if (_customWindZone != null && windDir.sqrMagnitude > 0.0001f)
             {
                 _wzSetDirMethod.Invoke(_customWindZone, new object[] { windDir.normalized, false });
-                // Smooth additive breeze so light/moderate winds billow capes gracefully without supersonic whip/twist
-                _wzMainField.SetValue(_customWindZone, Mathf.Clamp(windIntensity * mult * 14f, 0f, 24f));
+                // Tapered additive breeze: fills in light/moderate wind where vanilla w^2 is weak, without over-boosting storms
+                float tapered = windIntensity * (1f - 0.55f * windIntensity);
+                _wzMainField.SetValue(_customWindZone, Mathf.Clamp(tapered * mult * 4.0f, 0f, 3.0f));
                 if (_wzTurbField != null)
-                    _wzTurbField.SetValue(_customWindZone, Mathf.Clamp(0.40f + windIntensity * 0.55f, 0f, 1.15f));
+                    _wzTurbField.SetValue(_customWindZone, Mathf.Clamp(0.12f + windIntensity * 0.18f, 0f, 0.35f));
             }
         }
 
@@ -2162,11 +2477,10 @@ namespace GameplayAndCombatQoL
                 return;
             }
 
-            // Keep vanilla's per-frame shelter updater aligned with our boosted Magica wind influence
-            // so PlayerClothWindShelter.Update() never stomps our billowing wind settings.
+            // Keep vanilla's per-frame shelter updater aligned with our restrained boosted Magica wind influence
             float windIntensity = EnvMan.instance != null ? Mathf.Clamp01(EnvMan.instance.GetWindIntensity()) : 0f;
             float mult = Mathf.Clamp(GameplayAndCombatQoLPlugin.CapeMagicaWindMultiplier.Value, 0f, 5f);
-            float boostedInfluence = Mathf.Clamp(Mathf.Max(baseline.BaseWindInfluence, Mathf.Lerp(0.60f, 1.25f, windIntensity)) * mult, 0f, 1.65f);
+            float boostedInfluence = Mathf.Clamp(Mathf.Lerp(0.20f, 0.28f, windIntensity) * mult, 0f, 0.36f);
             ShelterBaseWindField.SetValue(__instance, boostedInfluence);
 
             Player p = ShelterPlayerField?.GetValue(__instance) as Player;
@@ -2206,6 +2520,14 @@ namespace GameplayAndCombatQoL
                 if (_magicaGravityField != null)
                     st.BaseGravity = (float)_magicaGravityField.GetValue(sd);
                 if (st.BaseGravity < 1f) st.BaseGravity = 5f;
+                if (_magicaGravityFalloffField != null)
+                    st.BaseGravityFalloff = (float)_magicaGravityFalloffField.GetValue(sd);
+                if (_magicaWindField != null && _magicaDepthWeightField != null)
+                {
+                    object wObj = _magicaWindField.GetValue(sd);
+                    if (wObj != null)
+                        st.BaseDepthWeight = (float)_magicaDepthWeightField.GetValue(wObj);
+                }
                 st.BaseGravityDir = Vector3.down;
             }
 
@@ -2215,9 +2537,26 @@ namespace GameplayAndCombatQoL
                 {
                     _magicaGravityField.SetValue(sd, st.BaseGravity);
                     _magicaGravityDirField.SetValue(sd, _float3Ctor.Invoke(new object[] { 0f, -1f, 0f }));
+                    if (_magicaGravityFalloffField != null)
+                        _magicaGravityFalloffField.SetValue(sd, st.BaseGravityFalloff);
                     _magicaSetParamChangeMethod?.Invoke(mc, null);
                 }
                 return;
+            }
+
+            // Relax upper-cape stiffness/falloff once so cape movement starts high near the shoulders
+            // instead of hinging halfway down the back like a stiff vest.
+            if (!st.UpperFlexApplied)
+            {
+                st.UpperFlexApplied = true;
+                if (_magicaGravityFalloffField != null)
+                    _magicaGravityFalloffField.SetValue(sd, 0f);
+
+                RelaxUpperConstraintCurve(_magicaAngleRestField?.GetValue(sd), "stiffness", 0.35f, 0.30f, 0.12f);
+                SetFloatField(_magicaAngleRestField?.GetValue(sd), "gravityFalloff", 0f);
+                RelaxUpperMotionLimit(_magicaMotionField?.GetValue(sd));
+                RelaxUpperAngleLimit(_magicaAngleLimitField?.GetValue(sd));
+                ScaleFloatField(_magicaInertiaField?.GetValue(sd), "depthInertia", 0.4f);
             }
 
             // Throttle SetParameterChange to ~15Hz so billowing gusts animate smoothly with negligible CPU overhead
@@ -2229,49 +2568,115 @@ namespace GameplayAndCombatQoL
             Vector3 horizVel = new Vector3(playerVel.x, 0f, playerVel.z);
             float moveSpeedNorm = Mathf.Clamp01(horizVel.magnitude / 8f);
 
-            // 1. Let MagicaCloth2's 3D aerodynamic wind solver drive smooth, cohesive billowing waves
-            //    with high synchronization (0.82) so cape edges never cross over or twist into a pinched rope.
+            // 1. Weighty, restrained MagicaCloth2 aerodynamic wind (boosts light/moderate wind without horizontal flip)
             if (_magicaWindField != null && _magicaInfluenceField != null)
             {
                 object windObj = _magicaWindField.GetValue(sd);
                 if (windObj != null)
                 {
-                    float targetInfluence = Mathf.Clamp(Mathf.Lerp(0.60f, 1.25f, windIntensity) * mult * shelterFactor, 0f, 1.65f);
-                    float targetFreq = Mathf.Clamp(0.55f + windIntensity * 0.35f + moveSpeedNorm * 0.25f, 0.4f, 1.15f);
-                    float targetTurb = Mathf.Clamp(0.45f + windIntensity * 0.45f + moveSpeedNorm * 0.30f, 0.35f, 1.15f);
-                    float targetMoving = Mathf.Clamp(moveMult * 1.45f, 0f, 6.0f);
+                    float targetInfluence = Mathf.Clamp(Mathf.Lerp(0.20f, 0.28f, windIntensity) * mult * shelterFactor, 0f, 0.36f);
+                    float targetFreq = Mathf.Clamp(0.32f + windIntensity * 0.18f + moveSpeedNorm * 0.12f, 0.28f, 0.60f);
+                    float targetTurb = Mathf.Clamp(0.16f + windIntensity * 0.20f + moveSpeedNorm * 0.15f, 0.14f, 0.42f);
+                    float targetMoving = Mathf.Clamp(moveMult * 0.32f, 0f, 1.8f);
                     _magicaInfluenceField.SetValue(windObj, targetInfluence);
                     _magicaFrequencyField?.SetValue(windObj, targetFreq);
                     _magicaTurbulenceField?.SetValue(windObj, targetTurb);
-                    _magicaBlendField?.SetValue(windObj, 0.72f);
-                    _magicaSyncField?.SetValue(windObj, 0.82f);
+                    _magicaBlendField?.SetValue(windObj, 0.80f);
+                    _magicaSyncField?.SetValue(windObj, 0.90f);
+                    _magicaDepthWeightField?.SetValue(windObj, 0f);
                     _magicaMovingWindField?.SetValue(windObj, targetMoving);
                     _magicaWindField.SetValue(sd, windObj);
                 }
             }
 
-            // 2. Keep gravity magnitude CONSTANT at BaseGravity and apply a smooth, cohesive breeze lean
-            //    (~30-45 deg in strong wind) so the broad cloak lifts cleanly without stretching or pinching.
+            // 2. Preserve weighty fabric gravity (1.25x BaseGravity, zero upward lift) with a subtle breeze lean
+            //    so the full shoulder-to-hem cloak hangs and sweeps diagonally downward without bowtie twisting.
             if (_magicaGravityField != null && _magicaGravityDirField != null && _float3Ctor != null)
             {
-                float gust = 1f + (Mathf.Sin(now * 2.0f + st.Phase) * 0.18f + Mathf.Sin(now * 4.3f + st.Phase) * 0.08f);
+                float gust = 1f + (Mathf.Sin(now * 1.6f + st.Phase) * 0.14f + Mathf.Sin(now * 3.5f + st.Phase) * 0.06f);
                 Vector3 wDir = windDir.sqrMagnitude > 0.001f ? windDir.normalized : Vector3.forward;
 
-                float gentleWindRatio = Mathf.Clamp(windIntensity * shelterFactor * mult * 0.48f * gust, 0f, 0.78f);
-                Vector3 windTilt = (wDir + Vector3.up * (0.14f * windIntensity)) * (st.BaseGravity * gentleWindRatio);
+                float weightyGravity = st.BaseGravity * 1.25f;
+                float gentleWindRatio = Mathf.Clamp(windIntensity * shelterFactor * mult * 0.12f * gust, 0f, 0.20f);
+                Vector3 windTilt = wDir * (weightyGravity * gentleWindRatio);
 
                 // Player movement trailing tilt (not dampened under shelter)
-                float vertDrag = Mathf.Clamp(-playerVel.y * 0.35f, -3f, 4f);
-                Vector3 moveTilt = Vector3.ClampMagnitude((-horizVel * moveMult * 0.55f) + Vector3.up * vertDrag, st.BaseGravity * 0.75f);
+                float vertDrag = Mathf.Clamp(-playerVel.y * 0.08f, -1.2f, 1.8f);
+                Vector3 moveTilt = Vector3.ClampMagnitude((-horizVel * moveMult * 0.10f) + Vector3.up * vertDrag, weightyGravity * 0.18f);
 
-                Vector3 effVec = (Vector3.down * st.BaseGravity) + windTilt + moveTilt;
+                Vector3 effVec = (Vector3.down * weightyGravity) + windTilt + moveTilt;
                 Vector3 effDir = effVec.sqrMagnitude > 0.001f ? effVec.normalized : Vector3.down;
 
-                _magicaGravityField.SetValue(sd, st.BaseGravity);
+                _magicaGravityField.SetValue(sd, weightyGravity);
                 _magicaGravityDirField.SetValue(sd, _float3Ctor.Invoke(new object[] { effDir.x, effDir.y, effDir.z }));
             }
 
             _magicaSetParamChangeMethod?.Invoke(mc, null);
+        }
+
+        private static void SetFloatField(object obj, string fieldName, float val)
+        {
+            if (obj == null) return;
+            FieldInfo fi = obj.GetType().GetField(fieldName, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+            if (fi != null && fi.FieldType == typeof(float))
+                fi.SetValue(obj, val);
+        }
+
+        private static void ScaleFloatField(object obj, string fieldName, float scale)
+        {
+            if (obj == null) return;
+            FieldInfo fi = obj.GetType().GetField(fieldName, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+            if (fi != null && fi.FieldType == typeof(float))
+                fi.SetValue(obj, (float)fi.GetValue(obj) * scale);
+        }
+
+        private static void RelaxUpperConstraintCurve(object constraintObj, string curveFieldName, float valueScale, float startCurve, float endCurve)
+        {
+            if (constraintObj == null) return;
+            FieldInfo cfi = constraintObj.GetType().GetField(curveFieldName, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+            object curveObj = cfi?.GetValue(constraintObj);
+            if (curveObj == null) return;
+            FieldInfo valField = curveObj.GetType().GetField("value", BindingFlags.Public | BindingFlags.Instance);
+            MethodInfo setValMethod = curveObj.GetType().GetMethod("SetValue", new[] { typeof(float), typeof(float), typeof(float), typeof(bool) });
+            if (valField != null && setValMethod != null)
+            {
+                float curVal = (float)valField.GetValue(curveObj);
+                setValMethod.Invoke(curveObj, new object[] { curVal * valueScale, startCurve, endCurve, true });
+            }
+        }
+
+        private static void RelaxUpperMotionLimit(object motionObj)
+        {
+            if (motionObj == null) return;
+            FieldInfo useField = motionObj.GetType().GetField("useMaxDistance", BindingFlags.Public | BindingFlags.Instance);
+            if (useField == null || !(bool)useField.GetValue(motionObj)) return;
+            FieldInfo mdField = motionObj.GetType().GetField("maxDistance", BindingFlags.Public | BindingFlags.Instance);
+            object curveObj = mdField?.GetValue(motionObj);
+            if (curveObj == null) return;
+            FieldInfo valField = curveObj.GetType().GetField("value", BindingFlags.Public | BindingFlags.Instance);
+            MethodInfo setValMethod = curveObj.GetType().GetMethod("SetValue", new[] { typeof(float), typeof(float), typeof(float), typeof(bool) });
+            if (valField != null && setValMethod != null)
+            {
+                float curVal = (float)valField.GetValue(curveObj);
+                setValMethod.Invoke(curveObj, new object[] { Mathf.Max(curVal, 0.45f), 0.45f, 1.0f, true });
+            }
+        }
+
+        private static void RelaxUpperAngleLimit(object limitObj)
+        {
+            if (limitObj == null) return;
+            FieldInfo useField = limitObj.GetType().GetField("useAngleLimit", BindingFlags.Public | BindingFlags.Instance);
+            if (useField == null || !(bool)useField.GetValue(limitObj)) return;
+            FieldInfo laField = limitObj.GetType().GetField("limitAngle", BindingFlags.Public | BindingFlags.Instance);
+            object curveObj = laField?.GetValue(limitObj);
+            if (curveObj == null) return;
+            FieldInfo valField = curveObj.GetType().GetField("value", BindingFlags.Public | BindingFlags.Instance);
+            MethodInfo setValMethod = curveObj.GetType().GetMethod("SetValue", new[] { typeof(float), typeof(float), typeof(float), typeof(bool) });
+            if (valField != null && setValMethod != null)
+            {
+                float curVal = (float)valField.GetValue(curveObj);
+                setValMethod.Invoke(curveObj, new object[] { Mathf.Max(curVal, 65f), 0.45f, 1.0f, true });
+            }
         }
 
         internal static void UpdateAllTracked()
