@@ -2,7 +2,7 @@
   "name": "MinimalOledHud",
   "version_number": "1.0.0",
   "website_url": "https://github.com/wwwubster/valheim-mods",
-  "description": "Ultra-minimal, OLED-safe HUD redesign for Valheim: context-aware auto-fade to true black, pure-black translucent slim bars & borderless compact minimap, static clutter removal, and slow sub-pixel shift burn-in protection. Disabled by default; live-toggleable via ConfigurationManager (F1).",
+  "description": "Ultra-minimal OLED-safe HUD for Valheim: auto-fade to 0% idle, pure #000000 tiles, dimmed colors, slim bars, deeply dimmed borderless minimap, clutter removal, and slow pixel-shift burn-in protection. Disabled by default; live toggle via F1.",
   "dependencies": [
     "denikson-BepInExPack_Valheim-5.4.2360"
   ]
