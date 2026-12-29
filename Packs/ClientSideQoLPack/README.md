@@ -9,6 +9,7 @@ A curated 100% client-side Valheim quality-of-life modpack combining `wwwubster`
 - **BaseAndCraftingQoL** (`1.0.31`): Base frametime optimizer, dismantle boats/carts anywhere, smelter/oven/fireplace overfill, fermenter timer, fast teleports, precision pickaxe, friendly-animal safe builds/crops/vehicles, 1-click Repair All (optional auto-repair on open), Double Dragon Bed, universal snap points (chests & build pieces), `F8` ghost blueprints, storage hover contents (`H` + native `KeyHints`), plus optional Safe Idol Upgrade & `DISMANTLE` crafting tab (both off by default).
 - **GameplayAndCombatQoL** (`1.0.45`): Inventory Forsaken Power selector (no spoilers, overnight cooldown progression on sleep), attack animation cancel, auto re-equip after swim, status DoT survival (`1 HP` floor, Freezing death enabled), `3x` skill recovery with peak display, floating dropped items, dodge roll fall avoidance (air-start + downhill slope-hugging), staged crossbow reloads (keep loaded on holster), retrievable arrows/bolts, bow out-of-stamina auto-fire, VR-safe auto-equip shield, stop-drop-and-roll fire smothering, boosted cape wind & movement physics, and realistic projectile physics (arrows, bolts, grappling hooks).
 - **MapAndMarkers** (`1.0.28`): Compact top-left marker text toggle (`Vanilla` / `Always Show` / `Hidden`), auto-cross & grey out past death markers, world-wide ZDO auto portal pins with hub clustering, live ship & cart location pins, sight-based map reveal, large-map Quick Jump (`Jump: v` to players & recent locations + live teleport pin sync), and 100% client-side Portal Tag Dropdown with fog-of-war-safe hover mini-map preview.
+- **MinimalOledHud** (`1.0.0`, *disabled by default — enable live in `F1`*): Ultra-minimal, OLED-safe HUD redesign with context-aware auto-fade to `0%` (true black) when idle, opaque `#000000` hotbar/food/bar tiles with `0.74x` dimmed colors, slim numberless stat bars, compact deeply dimmed borderless minimap, static clutter removal, slow `±5 px` Lissajous pixel-shift burn-in protection, and full VR safety.
 
 ### Community QoL Mods
 - **PlantEverything** (`Advize-PlantEverything`)
@@ -19,6 +20,9 @@ A curated 100% client-side Valheim quality-of-life modpack combining `wwwubster`
 - **Dependencies**: `BepInExPack_Valheim`, `Jotunn`, `YamlDotNet`
 
 ## Demos
+
+### Minimal OLED HUD
+![Minimal OLED HUD](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/oled_minimal_hud.gif)
 
 ### Smart Storage & Factories
 ![Craft From Chests](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/ssf_craft_from_chests.gif)

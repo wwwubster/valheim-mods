@@ -1,0 +1,33 @@
+[config]
+schemaVersion = "0.0.1"
+
+[package]
+namespace = "wwwubster"
+name = "MinimalOledHud"
+versionNumber = "1.0.0"
+description = "Ultra-minimal, OLED-safe HUD redesign for Valheim: context-aware auto-fade to true black, pure-black translucent slim bars & borderless compact minimap, static clutter removal, and slow sub-pixel shift burn-in protection. Disabled by default; live-toggleable via ConfigurationManager (F1)."
+websiteUrl = "https://github.com/wwwubster/valheim-mods"
+containsNsfwContent = false
+
+[package.dependencies]
+denikson-BepInExPack_Valheim = "5.4.2360"
+
+[build]
+icon = "./icon.png"
+readme = "./README.md"
+outdir = "./build"
+
+[[build.copy]]
+source = "./bin/Release/net48/MinimalOledHud.dll"
+target = "./MinimalOledHud.dll"
+
+[[build.copy]]
+source = "./CHANGELOG.md"
+target = "./CHANGELOG.md"
+
+[publish]
+repository = "https://thunderstore.io"
+communities = ["valheim"]
+
+[publish.categories]
+valheim = ["mods", "client-side", "ai-generated"]

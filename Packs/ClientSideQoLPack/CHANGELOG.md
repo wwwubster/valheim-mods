@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.69
+- Added **`wwwubster-MinimalOledHud` `1.0.0`** (disabled by default — enable live anytime in ConfigurationManager `F1`): ultra-minimal OLED-safe HUD redesign with context-aware auto-fade to `0%` idle, true `#000000` tile backings, dimmed colors (`0.74x`), slim numberless stat bars, deeply dimmed borderless compact minimap, static clutter removal, and slow `±5 px` OLED pixel-shift protection.
+
 ## 1.0.68
 - Updated `wwwubster-MapAndMarkers` to `1.0.28` (fixed remote player map icons glitching/flickering between source and destination portals after teleporting by snapping to `ZNet.PlayerInfo.m_position` instead of stale out-of-zone ZDOs).
 
