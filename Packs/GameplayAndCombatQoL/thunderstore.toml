@@ -4,8 +4,8 @@ schemaVersion = "0.0.1"
 [package]
 namespace = "wwwubster"
 name = "GameplayAndCombatQoL"
-versionNumber = "1.0.43"
-description = "Client-side combat & gameplay QoL: Forsaken Power selector, attack cancel, swim re-equip, DoT survival, 3x skill recovery, floating items, fall/slope dodge roll, staged crossbow, arrow recovery, VR shield, stop-drop-roll, wind capes & physics."
+versionNumber = "1.0.44"
+description = "Client-side combat & gameplay QoL: Forsaken Power selector, attack cancel, swim re-equip, DoT survival, 3x skill recovery, floating items, fall/slope dodge roll, staged crossbow, arrow recovery, VR shield, stop-drop-roll, boosted cape wind, physics."
 websiteUrl = "https://github.com/wwwubster/valheim-mods"
 containsNsfwContent = false
 

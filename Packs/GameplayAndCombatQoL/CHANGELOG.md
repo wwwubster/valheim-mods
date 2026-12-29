@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.44
+- Removed top-left toast text notifications from **Stop, Drop, and Roll** (flames and the vanilla Burning status icon show extinguish state cleanly).
+- Updated **Boosted Cape Wind & Movement** config and mod descriptions to clarify that it amplifies Valheim's built-in cape cloth physics rather than adding cape physics from scratch.
+
 ## 1.0.43
 - Fixed **Wind-Blown Capes** (`13_WindBlownCapes`) on `MagicaClothV2` capes (`CapeDeerHide`, `CapeTrollHide`, `CapeWolf`, `CapeLox`, `CapeLinen`, `CapeFeather`, `CapeAsh`):
   - Track `MagicaCloth` components directly with auto-refresh when swapping capes, keep `PlayerClothWindShelter.Update()` aligned with boosted `wind.influence`, add a smooth global `MagicaWindZone` + high-synchronization `WindSettings` + gentle constant-gravity breeze tilt, and call `SetParameterChange()` so capes visibly billow and wave with ambient wind and player movement.

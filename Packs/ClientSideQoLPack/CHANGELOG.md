@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.65
+- Updated `wwwubster-GameplayAndCombatQoL` to `1.0.44` (removed Stop-Drop-and-Roll toast text and updated Boosted Cape Wind & Movement wording to clarify it amplifies vanilla cape physics).
+
 ## 1.0.64
 - Updated `wwwubster-GameplayAndCombatQoL` to `1.0.43` (fixed `MagicaClothV2` Wind-Blown Capes billowing physics, refined Stop-Drop-and-Roll ground-contact extinguish timing, and updated both demo GIFs).
 

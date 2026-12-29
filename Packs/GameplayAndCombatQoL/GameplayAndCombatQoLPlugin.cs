@@ -18,7 +18,7 @@ namespace GameplayAndCombatQoL
     {
         public const string PluginGuid = "com.wwwubster.gameplayandcombatqol";
         public const string PluginName = "Gameplay And Combat QoL";
-        public const string PluginVersion = "1.0.43";
+        public const string PluginVersion = "1.0.44";
 
         // 1. Forsaken Power Selector
         internal static ConfigEntry<bool> ForsakenEnabled;
@@ -86,9 +86,8 @@ namespace GameplayAndCombatQoL
         internal static ConfigEntry<float> StopDropAndRollFreshFraction;
         internal static ConfigEntry<float> StopDropAndRollHeavyDamageRef;
         internal static ConfigEntry<float> StopDropAndRollVariability;
-        internal static ConfigEntry<bool> StopDropAndRollShowMessages;
 
-        // 13. Wind-Blown Capes
+        // 13. Boosted Cape Wind & Movement Physics
         internal static ConfigEntry<bool> WindBlownCapesEnabled;
         internal static ConfigEntry<float> CapeWindStrength;
         internal static ConfigEntry<float> CapeTurbulenceStrength;
@@ -169,14 +168,13 @@ namespace GameplayAndCombatQoL
             StopDropAndRollFreshFraction = Config.Bind("12_StopDropAndRoll", "FreshBurnSmotherFraction", 0.35f, "Base fraction of fire damage smothered by one roll immediately after catching fire (scales linearly to 1.0 at OldBurnThresholdSeconds).");
             StopDropAndRollHeavyDamageRef = Config.Bind("12_StopDropAndRoll", "HeavyBurnDamageReference", 20.0f, "Remaining fire damage considered a heavy burn (reduces fresh-roll smother effectiveness slightly).");
             StopDropAndRollVariability = Config.Bind("12_StopDropAndRoll", "Variability", 0.10f, "Random +/- variation applied to partial smother rolls.");
-            StopDropAndRollShowMessages = Config.Bind("12_StopDropAndRoll", "ShowMessages", true, "Show a brief top-left message when smothering or extinguishing fire with a dodge roll.");
 
-            WindBlownCapesEnabled = Config.Bind("13_WindBlownCapes", "Enabled", true, "Make player capes blow dynamically based on ambient world wind direction and intensity (dampened under shelter).");
-            CapeWindStrength = Config.Bind("13_WindBlownCapes", "WindStrength", 18.0f, "Wind acceleration strength applied to Unity Cloth capes at full storm intensity.");
-            CapeTurbulenceStrength = Config.Bind("13_WindBlownCapes", "TurbulenceStrength", 4.0f, "Random billow/flutter strength applied to Unity Cloth capes at full wind intensity.");
-            CapeShelterWindFactor = Config.Bind("13_WindBlownCapes", "ShelterWindFactor", 0.15f, "Multiplier for ambient cape wind while sheltered (0 = calm indoors, 1 = ignore shelter).");
-            CapeMagicaWindMultiplier = Config.Bind("13_WindBlownCapes", "MagicaWindMultiplier", 1.8f, "Wind influence multiplier for MagicaClothV2 capes.");
-            CapeMovementWindMultiplier = Config.Bind("13_WindBlownCapes", "MovementWindMultiplier", 1.6f, "How strongly player movement (running, sprinting, jumping, falling) pushes and trails the cape.");
+            WindBlownCapesEnabled = Config.Bind("13_WindBlownCapes", "Enabled", true, "Boost Valheim's built-in cape wind and movement cloth physics so capes billow clearly in everyday breezes (dampened under shelter).");
+            CapeWindStrength = Config.Bind("13_WindBlownCapes", "WindStrength", 18.0f, "Additional wind acceleration boost applied to Unity Cloth capes at full storm intensity.");
+            CapeTurbulenceStrength = Config.Bind("13_WindBlownCapes", "TurbulenceStrength", 4.0f, "Additional billow/flutter turbulence boost applied to Unity Cloth capes at full wind intensity.");
+            CapeShelterWindFactor = Config.Bind("13_WindBlownCapes", "ShelterWindFactor", 0.15f, "Multiplier for boosted ambient cape wind while sheltered (0 = calm indoors, 1 = ignore shelter).");
+            CapeMagicaWindMultiplier = Config.Bind("13_WindBlownCapes", "MagicaWindMultiplier", 1.8f, "Boost multiplier for MagicaClothV2 cape wind response.");
+            CapeMovementWindMultiplier = Config.Bind("13_WindBlownCapes", "MovementWindMultiplier", 1.6f, "Boost multiplier for how strongly player movement (running, sprinting, jumping, falling) trails the cape.");
 
             ProjectilePhysicsEnabled = Config.Bind("14_ProjectilePhysics", "Enabled", true, "Faster initial launch speed with realistic gravity and quadratic air-friction deceleration for arrows, bolts, and grappling hooks.");
             ArrowSpeedMultiplier = Config.Bind("14_ProjectilePhysics", "ArrowSpeedMultiplier", 1.45f, "Initial velocity multiplier for bow arrows.");
@@ -1914,12 +1912,6 @@ namespace GameplayAndCombatQoL
             float scale = newFireLeft / fireLeft;
             FireDamageLeftField.SetValue(burning, newFireLeft);
             FireDamagePerHitField.SetValue(burning, Mathf.Max(0.1f, perHit * scale));
-
-            if (GameplayAndCombatQoLPlugin.StopDropAndRollShowMessages.Value)
-            {
-                int pctSmothered = Mathf.Clamp(Mathf.RoundToInt(smotherFraction * 100f), 1, 99);
-                player.Message(MessageHud.MessageType.TopLeft, $"Smothering fire ({pctSmothered}%)");
-            }
         }
 
         private static void ExtinguishFire(Player player, SEMan seman, SE_Burning burning)
@@ -1931,9 +1923,6 @@ namespace GameplayAndCombatQoL
             float spiritLeft = SpiritDamageLeftField != null ? (float)SpiritDamageLeftField.GetValue(burning) : 0f;
             if (spiritLeft <= 0f)
                 seman.RemoveStatusEffect(burning, false);
-
-            if (GameplayAndCombatQoLPlugin.StopDropAndRollShowMessages.Value)
-                player.Message(MessageHud.MessageType.TopLeft, "Fire extinguished");
         }
     }
     #endregion

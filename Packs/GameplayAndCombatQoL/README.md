@@ -16,7 +16,7 @@
 - **Bow Out-of-Stamina Auto-Fire**: Running out of stamina while drawing a bow fires the arrow at your current draw amount instead of canceling the shot.
 - **Auto-Equip Shield (VR-Safe)**: Automatically equips your last manually used (or highest block-power) shield whenever you equip a one-handed combat weapon with an empty left hand. Zero Jötunn dependency and no middle-click hooks.
 - **Stop, Drop, and Roll**: Dodge rolling smothers player burning similarly to water, with variability based on how recently you were lit on fire and how much fire damage remains. Older burns (`>= 3s`) extinguish in one roll; fresh or heavy burns take multiple rolls.
-- **Wind-Blown Capes**: Player capes (both `UnityEngine.Cloth` and `MagicaClothV2`) blow dynamically based on ambient world wind direction/intensity (dampened indoors) **and player movement** (running, sprinting, jumping, falling).
+- **Boosted Cape Wind & Movement**: Amplifies Valheim's built-in cape cloth physics (`UnityEngine.Cloth` and `MagicaClothV2`) so capes billow noticeably in everyday ambient breezes (dampened indoors) and trail more strongly during movement (running, sprinting, jumping, falling).
 - **Realistic Projectile Physics**: Arrows, crossbow bolts, and grappling hooks fire faster initially and decelerate naturally with gravity and quadratic air friction. Grappling hooks fly longer, droop/slack past `1.4s` or near max reach, and fail cleanly when stretched too long.
 
 ## Demos
@@ -57,5 +57,5 @@
 ### Stop, Drop, and Roll
 ![Stop, Drop, and Roll](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/gcq_stop_drop_roll.gif)
 
-### Wind-Blown Capes
-![Wind-Blown Capes](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/gcq_wind_blown_capes.gif)
+### Boosted Cape Wind & Movement
+![Boosted Cape Wind and Movement](https://raw.githubusercontent.com/wwwubster/valheim-mods/main/docs/screenshots/gcq_wind_blown_capes.gif)
