@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.64
+- Updated `wwwubster-GameplayAndCombatQoL` to `1.0.43` (fixed `MagicaClothV2` Wind-Blown Capes billowing physics, refined Stop-Drop-and-Roll ground-contact extinguish timing, and updated both demo GIFs).
+
 ## 1.0.63
 - Updated Thunderstore description, README (replacing outdated `SmartCraftStorage` reference with `SmartStorageAndFactories` and refreshing all feature lists/GIFs), and bumped bundled mod versions (`SmartStorageAndFactories 1.0.27`, `BaseAndCraftingQoL 1.0.31`, `GameplayAndCombatQoL 1.0.42`, `MapAndMarkers 1.0.27`).
 

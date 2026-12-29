@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.43
+- Fixed **Wind-Blown Capes** (`13_WindBlownCapes`) on `MagicaClothV2` capes (`CapeDeerHide`, `CapeTrollHide`, `CapeWolf`, `CapeLox`, `CapeLinen`, `CapeFeather`, `CapeAsh`):
+  - Track `MagicaCloth` components directly with auto-refresh when swapping capes, keep `PlayerClothWindShelter.Update()` aligned with boosted `wind.influence`, add a smooth global `MagicaWindZone` + high-synchronization `WindSettings` + gentle constant-gravity breeze tilt, and call `SetParameterChange()` so capes visibly billow and wave with ambient wind and player movement.
+- Refined **Stop, Drop, and Roll** (`12_StopDropAndRoll`): trigger fire extinguishing ~0.16s into the dodge roll (on ground contact/tumble, with fallback if a roll ends early) and cleaned up the HUD notification text (`"Fire extinguished"`).
+- Re-shot and verified `gcq_wind_blown_capes.gif` and `gcq_stop_drop_roll.gif` in open sunny Meadows (`640x360`).
+
 ## 1.0.42
 - Updated Thunderstore package description and README to reflect all 14 current modules and added Stop, Drop, and Roll + Wind-Blown Capes demo GIFs.
 
